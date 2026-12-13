@@ -45,7 +45,7 @@ Design decisions and their rationale are in [research.md](./research.md). The po
 
 | Principle | Gate | Status | How the plan meets it |
 |---|---|---|---|
-| I. Spec-First | Plan implements only what spec 001 describes | PASS, with follow-up | Six places where the plan makes the spec more precise are listed under [Spec amendments recommended](#spec-amendments-recommended). They must be added to the spec before `/speckit.tasks`. |
+| I. Spec-First | Plan implements only what spec 001 describes | PASS | Six places where planning made the spec more precise are listed under [Spec amendments](#spec-amendments). They were added to the spec before `/speckit.tasks`. |
 | II. Small, Traceable Slices | Work can be cut into reviewable slices; scenario IDs reach tests | PASS | Phasing follows the user stories. The traceability report (a contract of this feature) checks scenario-to-test coverage on main. |
 | III. Human Accountability | No automation merges or deploys on its own | PASS | The deploy workflow uses the protected `production` environment. The collector and the dashboard hold no write permission on the repository. |
 | IV. Least Privilege and Secure by Default | Minimum permissions; untrusted content is data; no secrets leak | PASS | GitHub App with five read-only permissions on one repository; OAuth App with no scopes; GitHub access token of the maintainer is discarded after login. PR, review, and issue text is parsed with strict patterns and Zod, never rendered as HTML, and never passed to an agent. Workflow scripts read untrusted text from environment variables, not from inline expressions. |
@@ -109,9 +109,9 @@ Metric tables store `author_type` (`person`, `agent`, or `bot`) and never a logi
 
 The fetch is stateless: every run re-reads all pull requests updated in the last 120 days and replaces their child rows. Repeated runs give identical results (FR-018, SC-005).
 
-## Spec amendments recommended
+## Spec amendments
 
-Principle I requires behavior to be described in the spec first. The plan makes these points more precise than the spec does. Each should be added to the spec's Assumptions before `/speckit.tasks`:
+Principle I requires behavior to be described in the spec first. Planning made these points more precise than the spec was. They were added to the spec's Assumptions and Edge Cases on 2026-12-13; no requirement ID changed:
 
 1. **Follow-up fix rate observation**: the rate covers only changes whose 14-day observation period has ended, attributed by the end of that period; pending changes are shown separately.
 2. **Window attribution for AI workflow and traceability metrics**: by merge time. The spec currently states only the rule for deployed changes.
