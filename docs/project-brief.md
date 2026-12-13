@@ -1,0 +1,55 @@
+# Project Brief: AI-Native SDLC Reference Kit
+
+Hand-over context for AI agents and contributors. Read this together with `.specify/memory/constitution.md` (principles, stack, workflow) and `specs/` (feature specs). If anything here conflicts with the constitution, the constitution wins.
+
+## Purpose
+
+A public reference repository that demonstrates an AI-native software development lifecycle end to end: spec-driven development, agentic implementation in small slices, AI and human review, security controls, auditability, and honest measurement. The demo application is itself built with the process it demonstrates (dogfooding).
+
+## Deliverables
+
+1. **Metrics dashboard** (spec `001-delivery-metrics`): the five DORA delivery metrics plus AI workflow and traceability metrics for this repository, deployed publicly.
+2. **Visible SDD trail**: `specs/` → `plan.md` → `tasks.md` → one pull request per slice, each referencing spec IDs.
+3. **Agent context**: `AGENTS.md` as the single source of agent instructions; `CLAUDE.md` and `.github/copilot-instructions.md` point to it. Project skills for recurring steps (write spec, implement slice, review slice).
+4. **Project MCP server**: TypeScript, local stdio only. Read-only tools for specs, ADRs, slice status, and metrics; state-changing tools require explicit human confirmation.
+5. **CI/CD with controls** (GitHub Actions):
+   - AI code review with `anthropics/claude-code-action` against the standards in `AGENTS.md`;
+   - CodeQL, dependency review, secret scanning (gitleaks), Renovate or Dependabot;
+   - workflow `permissions` read-only by default; third-party actions pinned to commit SHA;
+   - production deployment through a protected `production` environment with a required human reviewer;
+   - AI review output and CI results kept as workflow artifacts (audit trail).
+6. **Threat model** (`docs/threat-model.md`): prompt injection through issue and PR text, `pull_request_target` risks, fork PRs and secrets, token and MCP tool permissions, secrets handling, human-in-the-loop points.
+7. **Case study / write-up** of the process and what the metrics show, including their limitations.
+8. *(Optional, only if time allows)* Backstage software template that scaffolds a new repository with this AI-native setup. Run locally only; record a short video.
+
+## Decisions made so far
+
+- **Metrics**: the five DORA metrics follow DORA's published definitions. AI workflow metrics (findings per change, review–fix rounds, AI review escape rate, follow-up fix rate) and traceability metrics are project-specific and labelled as such.
+- **Nearly 100% AI-assisted repository**: the AI-vs-other comparison is kept as a capability but is expected to show "no comparison group available" here. The AI workflow metrics carry the story.
+- **AI-assistance marker**: `ai-assisted` PR label or an `Assisted-by:` commit trailer, optionally with a workflow version, for example `Assisted-by: claude-code; workflow=v2`.
+- **Traceability IDs**: PRs reference `001/US2`, `001/FR-003`; tests are named with scenario IDs such as `001/US1-AS3`.
+- **Source data access**: a dedicated GitHub App with read-only permissions limited to this repository (not a personal access token).
+- **Hosting**: Docker Compose behind Traefik on the existing netcup VPS; images in GHCR.
+- **Requirement IDs are now stable**: add new requirements at the end of the list; never renumber.
+
+## Timeline
+
+| Dates | Focus |
+|---|---|
+| Dec 13–20 | Repository skeleton, agent context files, skills, plan and tasks for spec 001; start building the dashboard with the workflow. |
+| Dec 21–27 | GitHub Actions (AI review, security gates, protected deployment), MCP server. |
+| Dec 28–31 | Deploy to the VPS, metrics live, threat model, README, case study, 3–5 minute demo video. |
+
+Hard deadline: **December 31**.
+
+## Next steps
+
+1. Install Spec Kit and initialize it in this folder; the existing constitution is preserved:
+   `uv tool install specify-cli` then `specify init --here --integration claude`
+2. Optionally run `/speckit.clarify` on spec 001 to challenge the assumptions.
+3. Run `/speckit.plan` for spec 001 (the stack is fixed in the constitution), then `/speckit.tasks`, sizing each task to one slice.
+4. Scaffold the Nx workspace. If you use `npx nx configure-ai-agents`, review its output so that `AGENTS.md` remains the single source of instructions.
+
+## Open items
+
+- Repository name, product name, and domain or subdomain for the public dashboard.
