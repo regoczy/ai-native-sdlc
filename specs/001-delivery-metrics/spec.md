@@ -94,6 +94,7 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 ### Edge Cases
 
 - **No deployments in the window**: metrics that depend on deployments show "no deployments in this period", not zero or an error.
+- **Deployments in the window, but nothing to measure for a metric**: the metric names what is missing; it does not show "no deployments in this period", zero, or an error. Change lead time shows "no changes deployed in this period" (for example when the only deployment was a rollback). Failed deployment recovery time shows "no resolved incidents in this period". Deployment rework rate shows "no deployments with complete deployment data in this period".
 - **Changes that span window boundaries**: for the delivery metrics, a change is counted in the window in which it was deployed to production. For the AI workflow metrics and the spec reference share, it is counted in the window in which it was merged. The same change can therefore fall into different windows for different metrics.
 - **Changes whose follow-up observation period has not ended**: they are excluded from the follow-up fix rate and shown as a separate "under observation" count, together with how many of them already have a fix.
 - **Changes merged but never deployed**: they are excluded from change lead time and listed as "awaiting deployment".

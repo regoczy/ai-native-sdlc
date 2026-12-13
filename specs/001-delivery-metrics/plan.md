@@ -123,6 +123,7 @@ Principle I requires behavior to be described in the spec first. Planning made t
 The analysis of the task list (`/speckit-analyze`) led to further changes of the spec, also on 2026-12-13; again no requirement ID changed:
 
 7. **Escaped findings**: the AI review escape rate counts a human finding if its review was submitted on a revision that the AI reviewer had already reviewed. The earlier wording ("after the last AI review round") would have counted no finding that was fixed, because every fix gets a new round. See [research.md R18](./research.md#r18-counting-rules-for-ai-review).
+8. **Delivery metrics with deployments but nothing to measure**: the metric names what is missing ("no changes deployed", "no resolved incidents", "no deployments with complete deployment data") instead of "no deployments in this period". Without this, a period with deployments and no incident would have shown a false text for failed deployment recovery time. See [contracts/dashboard-api.md](./contracts/dashboard-api.md).
 
 ## ADRs to write
 
