@@ -124,6 +124,8 @@ The analysis of the task list (`/speckit-analyze`) led to further changes of the
 8. **Delivery metrics with deployments but nothing to measure**: the metric names what is missing ("no changes deployed", "no resolved incidents", "no deployments with complete deployment data") instead of "no deployments in this period". Without this, a period with deployments and no incident would have shown a false text for failed deployment recovery time. See [contracts/dashboard-api.md](./contracts/dashboard-api.md).
 9. **Rate limit on sign-in and administrative requests**: a request rejected by the rate limit of the proxy does not reach the application and is recorded in the proxy's access log, not in the audit records. SC-007 now says "attempts that the application refuses". Before, this limit of SC-007 was stated only in [research.md R20](./research.md#r20-deployment-of-the-application).
 
+10. **Staleness warning when the source is unavailable**: User Story 3, scenario 2 and SC-004 now say that the warning appears once the last successful collection is older than twice the refresh interval, as FR-019 defines it. Before, they read as if the warning appeared after the first failed run, which contradicted FR-019.
+
 ## ADRs to write
 
 Created under `docs/adr/` as part of the implementation tasks (Principle VI):

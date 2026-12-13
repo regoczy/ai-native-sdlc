@@ -69,7 +69,7 @@ The maintainer needs the data to stay current without manual work, and visitors 
 **Acceptance Scenarios**:
 
 1. **Given** the system is running normally, **When** a visitor opens the dashboard, **Then** they see when the data was last updated, and that time is no older than the configured refresh interval.
-2. **Given** the source platform is unavailable during a collection run, **When** a visitor opens the dashboard, **Then** they see the last successfully collected data together with a visible staleness warning.
+2. **Given** the source platform is unavailable during collection runs, **When** a visitor opens the dashboard, **Then** they see the last successfully collected data, and a visible staleness warning once the last successful collection is older than twice the refresh interval.
 3. **Given** an authenticated maintainer, **When** they trigger a manual refresh, **Then** a collection run starts and is recorded with its trigger, start time, end time, outcome, and item counts.
 4. **Given** an unauthenticated visitor, **When** they attempt to trigger a refresh or any other administrative action, **Then** the action is refused and the attempt is recorded.
 
@@ -172,7 +172,7 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **SC-001**: A first-time visitor can find the current change lead time and its definition within 30 seconds, without help.
 - **SC-002**: For a sample of 10 changes and 5 deployments, every displayed metric value, including the AI workflow and traceability metrics, matches a manual calculation exactly.
 - **SC-003**: Under normal operation the displayed data is never older than the refresh interval plus 10 minutes.
-- **SC-004**: When the source platform is unavailable, the dashboard still loads with the last known data and a staleness warning in 100% of attempts.
+- **SC-004**: When the source platform is unavailable, the dashboard still loads with the last known data in 100% of attempts, and it shows a staleness warning in 100% of attempts once the last successful collection is older than twice the refresh interval.
 - **SC-005**: Repeating a collection run over the same period three times leaves all metric values unchanged.
 - **SC-006**: A security review finds no credentials in the repository, logs, or browser traffic, and confirms that the source-platform access is read-only.
 - **SC-007**: 100% of the administrative attempts that the application refuses appear in the audit records. Requests rejected by the rate limit are not part of this (see Assumptions).
