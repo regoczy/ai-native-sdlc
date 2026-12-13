@@ -1,0 +1,453 @@
+---
+
+description: "Task list for spec 001: Delivery and AI-Workflow Metrics Dashboard"
+---
+
+# Tasks: Delivery and AI-Workflow Metrics Dashboard
+
+**Input**: Design documents from `/specs/001-delivery-metrics/`
+
+**Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/](./contracts/), [quickstart.md](./quickstart.md)
+
+**Tests**: Requested. Every acceptance scenario has its own test task, and the test name contains the scenario ID (for example `001/US1-AS3`). See the [scenario test map](#scenario-test-map).
+
+**Organization**: Tasks follow the phases A to G of [plan.md](./plan.md#implementation-phasing). User Story 4 is the last phase and is optional.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel with other tasks of the same phase (different files, no dependency on an unfinished task)
+- **[Story]**: The user story the task belongs to (US1 to US4). Tasks of the foundation, workflow producer, and release phases have no story label.
+- Every description names the files the task creates or changes.
+
+## Slice rules
+
+These rules apply to every task:
+
+- **One task is one small pull request** (Principle II). The pull request description references the spec IDs the task names, in the form `001/US1` or `001/FR-003`, and carries the AI-assistance marker.
+- **Unit tests travel with the code.** A task that adds code also adds the unit or integration tests for that code in the same pull request.
+- **Scenario tests come right after the code they prove.** Every pull request must pass the CI gates (Principle V), so a failing test cannot be merged ahead of its implementation. The scenario test tasks therefore sit at the end of each story phase. This replaces the "write tests first" order of the task template.
+- **A skipped test covers nothing.** Do not merge a scenario test as skipped or `fixme`.
+- **Design documents are the source.** Tasks point to the design documents instead of repeating them. Field rules come from [data-model.md](./data-model.md); formats come from [contracts/](./contracts/).
+
+## Path conventions
+
+Nx monorepo, as defined in [plan.md](./plan.md#project-structure):
+
+| Nx project | Path | Content |
+|---|---|---|
+| `api` | `apps/api/` | NestJS application: API, collector, static files |
+| `web` | `apps/web/` | Angular dashboard |
+| `web-e2e` | `apps/web-e2e/` | Playwright tests |
+| `contracts` | `libs/contracts/` | Zod schemas |
+| `metrics` | `libs/metrics/` | Pure metric calculations and definitions |
+| `repo-ci` | `tools/repo-ci/` | Scripts run in GitHub Actions |
+| `seed` | `tools/seed/` | Golden dataset and its loader |
+
+Test files: unit tests are `*.spec.ts` next to the source file; integration tests are `*.integration.spec.ts`; end-to-end tests are `apps/web-e2e/src/*.spec.ts`.
+
+---
+
+## Phase 1: Setup (plan phase A, part 1)
+
+**Purpose**: An empty workspace in which every project builds, lints, and tests, locally and in CI.
+
+- [ ] T001 Create the Nx workspace at the repository root with pnpm and strict TypeScript: `package.json` (pinned `packageManager`, Node.js 26 in `engines`), `pnpm-workspace.yaml`, `nx.json`, `tsconfig.base.json`, `.node-version`, ESLint with the Nx module-boundary rule, Prettier, and the Nx and Node entries in `.gitignore`
+- [ ] T002 Scaffold the libraries `libs/contracts` (project `contracts`, depends on `zod`) and `libs/metrics` (project `metrics`, no I/O and no framework dependency; may import only `contracts`) with Vitest and `lint`, `typecheck`, and `test` targets; each exports from `src/index.ts`
+- [ ] T003 Scaffold `apps/api` (project `api`, NestJS) with Vitest and `unplugin-swc` (research.md R14), `lint`, `typecheck`, `test`, and `serve` targets, and `GET /api/health` answering `200` in `apps/api/src/health/health.controller.ts`
+- [ ] T004 Scaffold `apps/web` (project `web`, Angular with standalone components, signals, plain CSS, no UI or chart library) with a dev-server proxy from `/api` to `http://localhost:3000` in `apps/web/proxy.conf.json`, and `apps/web-e2e` (project `web-e2e`, Playwright with Chromium)
+- [ ] T005 Scaffold the tool projects `tools/repo-ci` (project `repo-ci`) and `tools/seed` (project `seed`) as Node TypeScript projects with Vitest and `lint`, `typecheck`, and `test` targets in `tools/repo-ci/project.json` and `tools/seed/project.json`
+- [ ] T006 [P] Add `deploy/compose.dev.yml` (PostgreSQL only) and `.env.example` with the local values listed in quickstart.md "Setup"; the file contains no real secret
+- [ ] T007 Add the CI skeleton `.github/workflows/ci.yml`: on pull requests and on pushes to main, install pnpm with npm (no Corepack) and run `pnpm nx run-many -t lint typecheck test` with a PostgreSQL service container; `permissions` read-only; every third-party action pinned to a full commit SHA
+
+---
+
+## Phase 2: Foundational (plan phase A, part 2)
+
+**Purpose**: Configuration, database schema, shared contracts, and the golden dataset. Every later phase builds on these.
+
+**⚠️ CRITICAL**: No user story work starts before this phase is complete.
+
+- [ ] T008 Implement environment parsing with Zod in `apps/api/src/config/config.ts` and `apps/api/src/config/config.module.ts` for `APP_ENV`, `DATABASE_URL`, `PRODUCT_NAME`, `GITHUB_REPOSITORY` (`owner/name`), `PUBLIC_BASE_URL`, `COLLECT_INTERVAL_MINUTES` (default 60), and `COLLECTOR_ENABLED`; the application fails at startup on invalid configuration, and the error names the variable but never prints its value (FR-023, research.md R6)
+- [ ] T009 Implement the database module in `apps/api/src/db/`: Kysely instance with `pg` (`db.module.ts`), a migration runner that runs at application start before the HTTP server (`migrate.ts`, research.md R20), the Nx target `api:migrate`, and a test helper that provides a migrated, empty database for integration tests (`testing.ts`)
+- [ ] T010 Add migration `apps/api/src/db/migrations/0001_deployments_incidents.ts` and the Kysely table types in `apps/api/src/db/tables.ts` for the tables `deployment`, `deployment_commit`, and `incident`
+  - Columns, types, nullability, keys, checks, and indexes follow data-model.md for: `deployment.run_number`, `deployment.run_id`, `deployment.sha`, `deployment.deployed_at`, `deployment.record_status`, `deployment.type`, `deployment.resolves_incident_number`, `deployment_commit.run_number`, `deployment_commit.sha`, `incident.issue_number`, `incident.opened_at`, `incident.closed_at`, `incident.caused_by_run_number`
+  - Task-specific addition: the migration test inserts one row that breaks each Validation rule of the `deployment` table and expects the database to reject it
+- [ ] T011 Add migration `apps/api/src/db/migrations/0002_changes_reviews.ts` and the table types in `apps/api/src/db/tables.ts` for `change`, `ai_review_round`, `review_finding`, and `change_fix_link`, and write ADR-0005 (author type only, research.md R12) in `docs/adr/0005-author-type-only.md`
+  - Columns, types, nullability, keys, checks, and indexes follow data-model.md for: `change.pr_number`, `change.opened_at`, `change.merged_at`, `change.first_commit_authored_at`, `change.merge_commit_sha`, `change.author_type`, `change.ai_assisted`, `change.workflow_version`, `change.spec_refs`, `change.first_deployment_run_number`, `change.source_updated_at`, `ai_review_round.pr_number`, `ai_review_round.commit_sha`, `ai_review_round.submitted_at`, `ai_review_round.result_status`, `review_finding.id`, `review_finding.pr_number`, `review_finding.source`, `review_finding.round_commit_sha`, `review_finding.severity`, `review_finding.attached_to_line`, `review_finding.raised_at`, `change_fix_link.fixing_pr_number`, `change_fix_link.fixed_pr_number`, `change_fix_link.kind`
+  - Task-specific addition: state each Validation rule as a `CHECK` constraint or a foreign key where SQL can express it; rules that need a look-up in another table's data (a finding's round must have a valid result) are enforced by the collector write step (T082)
+  - Task-specific addition: a test asserts that no fact table has a column for a login, user ID, name, avatar, title, or comment text (FR-026)
+- [ ] T012 Add migration `apps/api/src/db/migrations/0003_traceability_operations.ts` and the table types in `apps/api/src/db/tables.ts` for `acceptance_scenario`, `traceability_snapshot`, `collection_run`, and `audit_record`
+  - Columns, types, nullability, keys, checks, and indexes follow data-model.md for: `acceptance_scenario.scenario_id`, `acceptance_scenario.spec_id`, `acceptance_scenario.covering_tests`, `traceability_snapshot.id`, `traceability_snapshot.commit_sha`, `traceability_snapshot.generated_at`, `traceability_snapshot.unknown_scenario_ids`, `traceability_snapshot.report_available`, `collection_run.id`, `collection_run.trigger`, `collection_run.started_at`, `collection_run.finished_at`, `collection_run.outcome`, `collection_run.item_counts`, `collection_run.error_summary`, `audit_record.id`, `audit_record.occurred_at`, `audit_record.action`, `audit_record.actor`, `audit_record.outcome`, `audit_record.detail`
+- [ ] T013 Add the HTTP baseline of the API in `apps/api/src/main.ts`, `apps/api/src/http/error.filter.ts`, and `apps/api/src/http/logger.ts`: `helmet`, the error shape of contracts/dashboard-api.md "Common rules" without stack traces or upstream response bodies, and JSON logs that never contain request headers or environment values (FR-023, research.md R20)
+- [ ] T014 [P] Implement `aiReviewResultSchema` in `libs/contracts/src/lib/ai-review-result.ts` per contracts/ai-review-result.md "Fields", with the document's examples as valid cases and at least one invalid case per rule, and write ADR-0003 (the three workflow contracts, research.md R5) in `docs/adr/0003-workflow-contracts.md`
+- [ ] T015 [P] Implement `deploymentRecordSchema` in `libs/contracts/src/lib/deployment-record.ts` per contracts/deployment-record.md "Fields", including the rule that links `type` and `resolvesIncident`, with the document's examples as valid cases and invalid cases for a wrong `schemaVersion`, a missing field, and an unplanned deployment without an incident
+- [ ] T016 [P] Implement `traceabilityReportSchema` in `libs/contracts/src/lib/traceability-report.ts` per contracts/traceability-report.md "Fields", with the document's example as a valid case and at least one invalid case per rule
+- [ ] T017 [P] Implement the shared dashboard API building blocks in `libs/contracts/src/lib/dashboard/metric.ts` per contracts/dashboard-api.md: `Metric`, `TrendBucket`, `Comparison`, `Group`, `DataQualityCode`, the `meta` object, the `window` query parameter (7, 30, or 90; default 30), and the error shape
+- [ ] T018 [P] Define the input and definition types of the metrics library in `libs/metrics/src/lib/facts.ts` and `libs/metrics/src/lib/definition.ts`: the facts the calculations read (one type per fact table of data-model.md) and `MetricDefinition` (name, calculation, counted events, attribution rule, limitations, minimum sample size, DORA or project-specific)
+  - Value sets follow data-model.md for: `change.author_type`, `ai_review_round.result_status`, `review_finding.source`, `review_finding.severity`, `change_fix_link.kind`, `deployment.record_status`, `deployment.type`
+- [ ] T019 Create the golden dataset `base` in `tools/seed/golden/base.ts` and describe it in `tools/seed/golden/README.md` (research.md R7): rows for every fact table and for `collection_run`, built as a function of the load day so that all dates are offsets
+  - The dataset contains every display state named in research.md R7 and every expectation of quickstart.md V1 to V4, including two workflow versions of which one has fewer than 5 changes
+  - Anchor every timestamp to UTC midnight of the load day and put no fact where its window, bucket, or observation state would depend on the time of day of the load (for example no fact on the load day and no merge exactly 14 days before it)
+  - The README lists every row group and the display state it is there to produce; hand-calculated metric values are added by T041, T061, and T123
+- [ ] T020 Add the golden dataset variants `mixed` (at least 5 changes that are not AI-assisted in both comparison metrics) and `stale` (last successful run older than twice the refresh interval) in `tools/seed/golden/variants.ts`, each as a small difference to `base`, and describe them in `tools/seed/golden/README.md`
+- [ ] T021 Implement the seed loader in `tools/seed/src/load.ts` with the Nx target `seed:load` and the option `--variant=base|mixed|stale` (default `base`): it replaces the content of all fact tables and of `collection_run` in one transaction and refuses to run when `APP_ENV=production` (research.md R7); it may import the table types of `apps/api/src/db/tables.ts` as a type-only import
+- [ ] T022 Set up the end-to-end harness in `apps/web-e2e/playwright.config.ts`, `apps/web-e2e/src/global-setup.ts`, and `apps/web-e2e/src/support/seed.ts`, and add the `e2e` job to `.github/workflows/ci.yml`: the global setup migrates the database and loads `base`; API and web start with the collector disabled; a second Playwright project runs variant tests serially after the others, and each of those tests loads its variant first
+
+**Checkpoint**: `pnpm nx run-many -t lint typecheck test` passes, `pnpm nx run seed:load` fills a local database, and CI runs on every pull request.
+
+---
+
+## Phase 3: User Story 1 - See delivery performance at a glance (Priority: P1) 🎯 MVP (plan phase B)
+
+**Goal**: A visitor sees the five DORA delivery metrics for the selected window, each with its sample size, trend, and definition. Runs on seeded data.
+
+**Independent Test**: Load the golden dataset, open the dashboard, and compare the five delivery metrics and their trends with the hand-calculated values (quickstart.md V1).
+
+### Implementation for User Story 1
+
+Every metric task (T025 to T029) delivers three things in one file: the calculation with its trend buckets, the exported metric definition, and unit tests that compare the result with cases calculated by hand, including a sample of 0 and a sample of 1 to 4. Value, sample, and attribution follow data-model.md "Metric inputs" and plan.md "Window attribution".
+
+- [ ] T023 [P] [US1] Implement windows, trend buckets, and the status rule in `libs/metrics/src/lib/windows.ts` per research.md R4 (window of N UTC days ending with the day of `asOf`; daily buckets for 7 and 30 days; 13 weekly buckets for 90 days; `partial` and `lowSample` flags; minimum sample size 5; no value unless the status is `ok`), and write ADR-0004 (window attribution and the follow-up fix observation period, research.md R9 and R10) in `docs/adr/0004-window-attribution.md` (FR-002, FR-003, FR-005)
+- [ ] T024 [P] [US1] Implement the derived delivery values in `libs/metrics/src/lib/derived-delivery.ts` per data-model.md "Derived values": failed deployment, broken incident link, broken unplanned deployment link, change awaiting deployment, and the exclusion of bot changes (FR-021)
+- [ ] T025 [P] [US1] Implement change lead time (median, hours) in `libs/metrics/src/lib/delivery/change-lead-time.ts`; its definition states the author-date limitation from spec.md "Change lead time" (FR-001, FR-004, FR-006)
+- [ ] T026 [P] [US1] Implement deployment frequency (deployments per week; trend buckets are counts and never `lowSample`) in `libs/metrics/src/lib/delivery/deployment-frequency.ts` (FR-001, FR-004, FR-006)
+- [ ] T027 [P] [US1] Implement failed deployment recovery time (median, hours) in `libs/metrics/src/lib/delivery/failed-deployment-recovery-time.ts`, attributed by the deployment that caused the incident (FR-001, FR-004, FR-006)
+- [ ] T028 [P] [US1] Implement change fail rate in `libs/metrics/src/lib/delivery/change-fail-rate.ts`, including the edge case of an unplanned deployment that fails itself (FR-001, FR-004, FR-006)
+- [ ] T029 [P] [US1] Implement deployment rework rate in `libs/metrics/src/lib/delivery/deployment-rework-rate.ts`, with the exclusions for a deployment record that is not valid and for a broken incident link (FR-001, FR-004, FR-006)
+- [ ] T030 [P] [US1] Implement the first part of `DashboardResponse` in `libs/contracts/src/lib/dashboard/dashboard-response.ts` per contracts/dashboard-api.md: `meta`, `delivery`, `context` (`botChangesExcluded`, `awaitingDeployment`, `openIncidents`), and `dataQuality`; the remaining sections are added by T055
+- [ ] T031 [US1] Implement `computeDashboard` in `libs/metrics/src/lib/dashboard.ts` and the registry of definitions in `libs/metrics/src/lib/definitions.ts`: from facts, `asOf`, and the window length it returns the delivery section, the three context values of T030, and the data-quality warnings for deployment records and incident links (at most 20 references per warning); the function is pure (research.md R15)
+- [ ] T032 [P] [US1] Implement the facts repository in `apps/api/src/dashboard/facts.repository.ts`: reads the facts of the last 120 days and `asOf` (data-model.md `collection_run`: latest `finished_at` of a succeeded run) with Kysely; integration test against PostgreSQL
+- [ ] T033 [US1] Implement `GET /api/v1/dashboard` in `apps/api/src/dashboard/dashboard.controller.ts`, `dashboard.service.ts`, and `dashboard.module.ts` per contracts/dashboard-api.md: `window` validation (`400`, default 30), `meta` from configuration including `asOf` and `stale`, the response before the first successful run, `ETag`, and `Cache-Control`; the integration test validates the response against the schema of T030 (FR-001 to FR-005, FR-021)
+- [ ] T034 [P] [US1] Implement the dashboard page shell in `apps/web/src/app/dashboard/dashboard.service.ts`, `apps/web/src/app/dashboard/dashboard.page.ts`, `apps/web/src/app/app.routes.ts`, and `apps/web/src/styles.css`: one request per window, signals for loading, error, and data, a header with product name and repository, and the statement that all times are UTC (research.md R16)
+- [ ] T035 [US1] Implement the window selector in `apps/web/src/app/dashboard/window-selector.component.ts`: 7, 30, or 90 days, default 30, kept in the query parameter `?window=` (FR-002)
+- [ ] T036 [P] [US1] Implement the metric card in `apps/web/src/app/metric-card/metric-card.component.ts`: value formatted by unit, sample size with what it counts, the label DORA or project-specific, "insufficient data" with the sample size and no value, and a text for `no_data` given by the caller (FR-004, FR-005)
+- [ ] T037 [P] [US1] Implement the trend chart in `apps/web/src/app/trend-chart/trend-chart.component.ts`: one SVG series of up to 30 buckets, low-sample buckets drawn de-emphasized, empty buckets as gaps, partial buckets marked, and the same data as a table (FR-003, research.md R16)
+- [ ] T038 [US1] Implement the definition panel in `apps/web/src/app/metric-card/definition-panel.component.ts`: opens in place from the metric card with one interaction and shows calculation, counted events, attribution rule, limitations, and minimum sample size from `libs/metrics` (FR-006)
+- [ ] T039 [US1] Implement the delivery section in `apps/web/src/app/dashboard/delivery-section.component.ts`: five metric cards with trend chart and definition panel, grouped as throughput and instability, with "no deployments in this period" for `no_data` (FR-001)
+- [ ] T040 [US1] Implement the context panel in `apps/web/src/app/dashboard/context-panel.component.ts`: the "awaiting deployment" list, the count of excluded bot changes, open incidents, and the data-quality warnings with their references as plain text (FR-021)
+
+### Tests for User Story 1
+
+- [ ] T041 [P] [US1] Calculate the expected delivery values of the golden dataset by hand and record them in `tools/seed/golden/README.md` (with the working) and in `tools/seed/golden/expected-delivery.ts` (as constants for tests): value, sample size, and status of the five metrics for 7, 30, and 90 days, and every non-empty trend bucket; the values must not be produced by running `libs/metrics` (SC-002)
+- [ ] T042 [P] [US1] Add the end-to-end test `001/US1-AS1 shows the five delivery metrics with sample sizes` in `apps/web-e2e/src/us1-as1-delivery-metrics.spec.ts`: the default view shows the five metrics for 30 days, grouped as throughput and instability, each with its sample size, equal to `expected-delivery.ts`
+- [ ] T043 [P] [US1] Add the end-to-end test `001/US1-AS2 updates all metrics and trends for the selected window` in `apps/web-e2e/src/us1-as2-window-selection.spec.ts`: selecting 7 and 90 days changes all values and trends to the expected ones, the URL carries `?window=`, and the 90-day trend has weekly buckets
+- [ ] T044 [P] [US1] Add the end-to-end test `001/US1-AS3 shows a metric definition without leaving the page` in `apps/web-e2e/src/us1-as3-metric-definition.spec.ts`: one interaction on a metric shows its calculation, counted events, and limitations, and the page path does not change (SC-001)
+- [ ] T045 [P] [US1] Add the end-to-end test `001/US1-AS4 flags a metric below the minimum sample size as insufficient data` in `apps/web-e2e/src/us1-as4-insufficient-data.spec.ts`: in the 7-day window, failed deployment recovery time shows "insufficient data" with its sample size and no value
+
+**Checkpoint**: quickstart.md V1 passes on seeded data. This is the MVP.
+
+---
+
+## Phase 4: User Story 2 - Understand how well the AI-assisted workflow performs (Priority: P2) (plan phase C)
+
+**Goal**: A visitor sees the AI workflow metrics, the traceability metrics, the AI-assisted share as context, and the comparison between AI-assisted and other changes or its "no comparison group available" state. Runs on seeded data.
+
+**Independent Test**: Load the golden dataset (`base`, then `mixed`), open the AI workflow section, and compare every value with the hand-calculated values (quickstart.md V2).
+
+### Implementation for User Story 2
+
+Every metric task (T047 to T053) delivers the calculation, the exported definition labelled project-specific, and hand-calculated unit tests, as in phase 3.
+
+- [ ] T046 [P] [US2] Implement the derived review values in `libs/metrics/src/lib/derived-review.ts` per data-model.md "Derived values": reviewed change, incomplete AI review data, finding after the last AI round, change followed by a fix, and change under observation
+- [ ] T047 [P] [US2] Implement the AI-assisted share with its count in `libs/metrics/src/lib/ai-workflow/ai-assisted-share.ts`; its definition states that contributors apply the marker (FR-007, FR-008)
+- [ ] T048 [P] [US2] Implement AI review findings per reviewed change with the counts by severity (`high`, `medium`, `low`, `unspecified`) in `libs/metrics/src/lib/ai-workflow/ai-review-findings.ts`; changes with incomplete AI review data are left out; its definition states the limitations of research.md R18 (FR-009)
+- [ ] T049 [P] [US2] Implement review–fix rounds (mean and maximum, with trend) in `libs/metrics/src/lib/ai-workflow/review-fix-rounds.ts` (FR-010)
+- [ ] T050 [P] [US2] Implement the AI review escape rate with the number of human findings after the last AI round in `libs/metrics/src/lib/ai-workflow/ai-review-escape-rate.ts` (FR-011)
+- [ ] T051 [P] [US2] Implement the follow-up fix rate in `libs/metrics/src/lib/ai-workflow/follow-up-fix-rate.ts`, attributed by the end of the observation period, with the count of changes under observation and how many of them already have a fix; its definition states the 14-day lag (FR-012, research.md R10)
+- [ ] T052 [P] [US2] Implement the spec reference share in `libs/metrics/src/lib/traceability/spec-reference-share.ts` (FR-013)
+- [ ] T053 [P] [US2] Implement scenario coverage in `libs/metrics/src/lib/traceability/scenario-coverage.ts`: a snapshot without window and trend, with the snapshot's commit and time and the IDs of uncovered scenarios (FR-013, research.md R3)
+- [ ] T054 [US2] Implement the comparison between AI-assisted and other changes in `libs/metrics/src/lib/comparison.ts` for change lead time and follow-up fix rate: `available` only if both groups reach the minimum sample size under the metric's own attribution rule, otherwise `no_comparison_group` with a reason and both sample sizes; the note states correlation, not cause (FR-014, FR-016)
+- [ ] T055 [P] [US2] Complete `DashboardResponse` in `libs/contracts/src/lib/dashboard/dashboard-response.ts` per contracts/dashboard-api.md: `aiWorkflow`, `traceability`, `comparison`, and the context values `changesWithoutAiReview` and `changesWithIncompleteAiReviewData`
+- [ ] T056 [US2] Extend `computeDashboard` in `libs/metrics/src/lib/dashboard.ts` and the registry in `libs/metrics/src/lib/definitions.ts` with the sections of T055 and the data-quality warnings `ai_review_result_unreadable`, `traceability_report_unavailable`, and `unknown_scenario_id_in_tests`; extend the integration test of `apps/api/src/dashboard/` so that the full response passes the schema
+- [ ] T057 [P] [US2] Implement the AI workflow section in `apps/web/src/app/dashboard/ai-workflow-section.component.ts`: metric cards for AI review findings with the severity distribution, review–fix rounds with the maximum and a trend, escape rate with its finding count, follow-up fix rate with the changes under observation, and the AI-assisted share with its count as context (FR-008 to FR-012)
+- [ ] T058 [P] [US2] Implement the traceability section in `apps/web/src/app/dashboard/traceability-section.component.ts`: spec reference share, and scenario coverage with the commit and time of its snapshot, no trend, and the uncovered scenario IDs as plain text (FR-013)
+- [ ] T059 [P] [US2] Implement the comparison section in `apps/web/src/app/dashboard/comparison-section.component.ts`: both groups side by side with their sample sizes and the correlation note, or "no comparison group available" with the explanation and no chart (FR-014, FR-016)
+- [ ] T060 [US2] Extend the context panel in `apps/web/src/app/dashboard/context-panel.component.ts` with the count of changes without an AI review, the count of changes with incomplete AI review data, and the texts for the three warnings of T056
+
+### Tests for User Story 2
+
+- [ ] T061 [P] [US2] Calculate the expected AI workflow, traceability, and comparison values by hand and record them in `tools/seed/golden/README.md` (with the working) and in `tools/seed/golden/expected-ai-workflow.ts`: every value of T047 to T053 for 7, 30, and 90 days with its non-empty trend buckets for `base`, and the comparison values for `mixed` (SC-002)
+- [ ] T062 [P] [US2] Add the end-to-end test `001/US2-AS1 shows AI review findings per reviewed change and their severity distribution` in `apps/web-e2e/src/us2-as1-ai-review-findings.spec.ts`
+- [ ] T063 [P] [US2] Add the end-to-end test `001/US2-AS2 shows the average and maximum review-fix rounds with a trend` in `apps/web-e2e/src/us2-as2-review-fix-rounds.spec.ts`
+- [ ] T064 [P] [US2] Add the end-to-end test `001/US2-AS3 shows the AI review escape rate and the number of human findings` in `apps/web-e2e/src/us2-as3-escape-rate.spec.ts`
+- [ ] T065 [P] [US2] Add the end-to-end test `001/US2-AS4 shows the spec reference share and the scenario coverage` in `apps/web-e2e/src/us2-as4-traceability.spec.ts`, including the commit of the coverage snapshot
+- [ ] T066 [P] [US2] Add the end-to-end test `001/US2-AS5 shows the share and count of AI-assisted changes as context` in `apps/web-e2e/src/us2-as5-ai-assisted-share.spec.ts`
+- [ ] T067 [P] [US2] Add the end-to-end test `001/US2-AS6 compares AI-assisted and other changes side by side` in `apps/web-e2e/src/us2-as6-comparison.spec.ts` in the variant project with the `mixed` dataset: change lead time and follow-up fix rate for both groups, each with its sample size, and the note that the comparison shows correlation, not cause
+- [ ] T068 [P] [US2] Add the end-to-end test `001/US2-AS7 shows no comparison group available and no chart` in `apps/web-e2e/src/us2-as7-no-comparison-group.spec.ts` with the `base` dataset: the text, a short explanation, and no comparison chart in the page (SC-008)
+
+**Checkpoint**: quickstart.md V2 passes on seeded data.
+
+---
+
+## Phase 5: User Story 3 - Trust that the data is current and safely collected (Priority: P3) (plan phase D)
+
+**Goal**: The collector fills the database from GitHub on a schedule. Visitors see how fresh the data is. Only the maintainer can start a refresh, and every run and every administrative action is recorded.
+
+**Independent Test**: Run the collector and admin integration tests against fixtures, and check freshness, staleness, and the refused refresh as in quickstart.md V3.
+
+No test in this phase uses the network. GitHub is replaced by the fixture-backed `fetch` of T070 (research.md R19).
+
+### Implementation for User Story 3: collector
+
+- [ ] T069 [US3] Extend the configuration in `apps/api/src/config/config.ts` and `.env.example` with `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY`, `AGENT_ACCOUNT_ID`, `AI_REVIEWER_ACCOUNT_ID`, `DEPLOY_WORKFLOW_FILE`, and `CI_WORKFLOW_FILE`; they are required only when `COLLECTOR_ENABLED=true` (FR-022)
+- [ ] T070 [US3] Implement the GitHub client in `apps/api/src/collector/github/github.client.ts` with `octokit` (GitHub App installation token, pagination, throttling, retry) and an injectable `fetch`, and the fixture-backed `fetch` for tests in `apps/api/src/collector/testing/fixture-fetch.ts`, which can also answer with errors and rate-limit responses (research.md R13)
+- [ ] T071 [P] [US3] Implement the parser of the AI review result block in `apps/api/src/collector/parsers/ai-review-result.parser.ts` per contracts/ai-review-result.md "Syntax" and "Consumer behavior": it returns the status `valid`, `missing`, or `invalid` and, for a valid block, the severity and line attachment of each finding
+- [ ] T072 [P] [US3] Implement the description parsers in `apps/api/src/collector/parsers/description.parser.ts` per contracts/repository-conventions.md: removal of HTML comments, the length limit, spec references (data-model.md `change.spec_refs`), `Fixes-change` lines, and the revert text of a pull request (data-model.md `change_fix_link.kind`)
+- [ ] T073 [P] [US3] Implement the commit parsers in `apps/api/src/collector/parsers/commit.parser.ts` per contracts/repository-conventions.md: the `Assisted-by:` trailer, the workflow version where the latest commit wins (data-model.md `change.workflow_version`), `This reverts commit <sha>`, and the earliest author date (data-model.md `change.first_commit_authored_at`)
+- [ ] T074 [P] [US3] Implement the incident form parser in `apps/api/src/collector/parsers/incident.parser.ts` per contracts/repository-conventions.md "Incident" (data-model.md `incident.caused_by_run_number`)
+- [ ] T075 [P] [US3] Implement the account classification in `apps/api/src/collector/parsers/account.classifier.ts` per contracts/repository-conventions.md "Accounts": the author type of a pull request (data-model.md `change.author_type`) and the role of a review, matched by numeric ID and in the stated order; nothing that identifies the account is returned
+- [ ] T076 [P] [US3] Implement the artifact reader in `apps/api/src/collector/artifact.reader.ts` with `fflate`: reads a workflow artifact archive in memory, returns only the entry with the expected name, enforces the size limit given by the caller, and writes nothing to disk
+- [ ] T077 [US3] Implement the fetch of changes in `apps/api/src/collector/fetch/changes.fetcher.ts` per research.md R13: pull requests updated in the last 120 days, details and commits only for those merged into main; it returns in memory the `change` rows of data-model.md and the fix links, using T072, T073, and T075; fixtures in `apps/api/src/collector/testing/fixtures/` (FR-007, FR-017, FR-021)
+- [ ] T078 [US3] Implement the fetch of reviews in `apps/api/src/collector/fetch/reviews.fetcher.ts` per research.md R18: AI review rounds (one per reviewed commit, latest review wins; data-model.md `ai_review_round.result_status`), AI findings from valid blocks, and human findings (data-model.md `review_finding.source`, `review_finding.severity`, `review_finding.attached_to_line`, `review_finding.raised_at`), using T071 and T075 (FR-017)
+- [ ] T079 [P] [US3] Implement the fetch of incidents in `apps/api/src/collector/fetch/incidents.fetcher.ts`: issues with the label `incident` updated in the last 120 days, and the issues in the horizon that lost the label, using T074 (FR-017)
+- [ ] T080 [P] [US3] Implement the fetch of deployments in `apps/api/src/collector/fetch/deployments.fetcher.ts` per contracts/deployment-record.md "Consumer behavior" and research.md R17: successful runs of the deploy workflow, the deployment record for runs not yet stored with a valid record (data-model.md `deployment.record_status`, `deployment.deployed_at`), and the commit set of each new deployment, using T076 (FR-017)
+- [ ] T081 [P] [US3] Implement the fetch of the traceability report in `apps/api/src/collector/fetch/traceability.fetcher.ts` per contracts/traceability-report.md "Consumer behavior": the latest successful CI run on main, no download if that run is already stored, and "unavailable" as a result instead of an error (data-model.md `traceability_snapshot.report_available`), using T076 (FR-017)
+- [ ] T082 [US3] Implement steps 1 and 2 of data-model.md "Write strategy of a collection run" in `apps/api/src/collector/write/changes.writer.ts`: upsert changes, replace their rounds, findings, and fix links, resolve reverts named by commit, upsert incidents, and delete incidents that lost the label; enforce the Validation rules of data-model.md `review_finding.round_commit_sha` and `change_fix_link.fixed_pr_number`; the function takes an open transaction (FR-018)
+- [ ] T083 [US3] Implement steps 3 to 5 of data-model.md "Write strategy of a collection run" in `apps/api/src/collector/write/deployments.writer.ts`: insert and repair deployments with their commits, replace the scenario snapshot, and set data-model.md `change.first_deployment_run_number`; the function takes an open transaction (FR-018)
+- [ ] T084 [US3] Implement the collection run in `apps/api/src/collector/collection-run.service.ts` per plan.md "Collection run" and research.md R2, and write ADR-0001 in `docs/adr/0001-collector-in-api.md`: advisory lock on a dedicated connection, the run row and its transitions (data-model.md `collection_run.outcome`, `collection_run.item_counts`, `collection_run.error_summary`), fetch before write, one transaction, rollback on any error, a sanitized error summary, the 10-minute limit, and the repair of an orphaned `running` row (FR-018, FR-020, FR-023, FR-025)
+- [ ] T085 [US3] Implement the scheduler in `apps/api/src/collector/collector.scheduler.ts` and `collector.module.ts` with `@nestjs/schedule`: first run shortly after startup, then every `COLLECT_INTERVAL_MINUTES`, trigger `scheduled`, and nothing when `COLLECTOR_ENABLED=false` (FR-017)
+- [ ] T086 [US3] Add the integration test for repeated collection in `apps/api/src/collector/collection-idempotency.integration.spec.ts`: three runs over the same fixtures leave every table and every value of `GET /api/v1/dashboard` unchanged, and a marker changed after the merge is picked up by the next run (FR-018, SC-005)
+- [ ] T087 [US3] Add the integration test for failing collection in `apps/api/src/collector/collection-failure.integration.spec.ts`: an error in the middle of the fetch and a rate limit that outlasts the time limit both leave the facts untouched and record a failed run; a second run is refused while one holds the lock; neither the logs nor the error summary contain the fixture token or the private key (FR-020, FR-023, SC-006)
+
+### Implementation for User Story 3: freshness, sign-in, refresh, audit
+
+- [ ] T088 [P] [US3] Implement the freshness display in `apps/web/src/app/dashboard/freshness.component.ts` and place it in `apps/web/src/app/dashboard/dashboard.page.ts`: "last updated" from `meta.asOf` in UTC, a visible staleness warning when `meta.stale` is true, and a text for the time before the first successful run (FR-019, FR-020)
+- [ ] T089 [P] [US3] Implement the maintainer API schemas in `libs/contracts/src/lib/admin.ts` per contracts/dashboard-api.md: the session response, `CollectionRun`, `AuditRecord`, the list wrapper, and the `limit` parameter; value sets follow data-model.md `collection_run.trigger`, `collection_run.outcome`, `audit_record.action`, and `audit_record.outcome`
+- [ ] T090 [US3] Extend the configuration in `apps/api/src/config/config.ts` and `.env.example` with `SESSION_SECRET`, `MAINTAINER_GITHUB_USER_IDS`, and the client ID and client secret of the OAuth App (research.md R1)
+- [ ] T091 [P] [US3] Implement the audit writer in `apps/api/src/audit/audit.service.ts` and `audit.module.ts`: insert-only records with data-model.md `audit_record.action`, `audit_record.actor`, `audit_record.outcome`, and `audit_record.detail` (FR-025)
+- [ ] T092 [US3] Implement the session in `apps/api/src/auth/session.service.ts` and `GET /api/auth/session` in `apps/api/src/auth/auth.controller.ts`, with `cookie-parser` in `apps/api/src/main.ts`: a signed token with `jose`, valid for 30 minutes, in the cookie described in research.md R1; the response never contains an identity (FR-024)
+- [ ] T093 [US3] Implement `GET /api/auth/login` and `GET /api/auth/callback` in `apps/api/src/auth/oauth.service.ts` and `apps/api/src/auth/auth.controller.ts` per contracts/dashboard-api.md "Authentication", and write ADR-0002 in `docs/adr/0002-maintainer-authentication.md`: no scopes, the `state` cookie, the code exchange through the injectable `fetch`, the allowlist of numeric IDs, the GitHub token discarded after use, and an audit record for both outcomes (FR-024, FR-025)
+- [ ] T094 [US3] Implement the maintainer guard in `apps/api/src/auth/maintainer.guard.ts` and `POST /api/auth/logout` in `apps/api/src/auth/auth.controller.ts` per contracts/dashboard-api.md "Maintainer endpoints": the session check, the `Origin` check on `POST`, the responses `401` and `403`, and an audit record for every refused request (FR-024, FR-025)
+- [ ] T095 [US3] Implement the maintainer endpoints in `apps/api/src/admin/admin.controller.ts` and `admin.module.ts` per contracts/dashboard-api.md: `POST /api/admin/collection-runs` (starts a run with trigger `manual` and returns at once, or `409` while a run is in progress), `GET /api/admin/collection-runs`, and `GET /api/admin/audit-records`, each with its audit record (FR-024, FR-025)
+- [ ] T096 [US3] Implement the maintainer page in `apps/web/src/app/admin/admin.page.ts` and the route `/admin` in `apps/web/src/app/app.routes.ts`: the sign-in link, the "access denied" message, the refresh button, and the recent collection runs with trigger, times, outcome, and item counts (FR-024)
+
+### Tests for User Story 3
+
+- [ ] T097 [P] [US3] Add the end-to-end test `001/US3-AS1 shows when the data was last updated` in `apps/web-e2e/src/us3-as1-last-updated.spec.ts`: the dashboard shows the completion time of the seeded successful run, that time is no older than the refresh interval, and no staleness warning is visible
+- [ ] T098 [P] [US3] Add the integration test `001/US3-AS2 keeps the last collected data and reports it as stale when the source is unavailable` in `apps/api/src/collector/us3-as2-source-unavailable.integration.spec.ts`: after one successful run, a run in which every GitHub request fails is recorded as failed, and `GET /api/v1/dashboard` still answers `200` with the same values, the same `asOf`, and `stale: true` once twice the interval has passed (SC-004)
+- [ ] T099 [P] [US3] Add the end-to-end test `001/US3-AS2 shows a staleness warning with the last collected data` in `apps/web-e2e/src/us3-as2-staleness-warning.spec.ts` in the variant project with the `stale` dataset: the metric values are still shown, together with a visible staleness warning (SC-004)
+- [ ] T100 [P] [US3] Add the integration test `001/US3-AS3 records a manual refresh started by the maintainer` in `apps/api/src/admin/us3-as3-manual-refresh.integration.spec.ts`: with a valid session and the right `Origin`, the request answers `202`, and the run is stored with trigger `manual`, start time, end time, outcome, and item counts, together with a `collection.trigger` audit record
+- [ ] T101 [P] [US3] Add the integration test `001/US3-AS4 refuses and records administrative attempts without a session` in `apps/api/src/admin/us3-as4-refused-attempt.integration.spec.ts`: every maintainer endpoint answers `401` without a session, with an expired session, and with a session signed by another secret; a `POST` with a wrong `Origin` answers `403`; no run starts; and the number of new audit records with outcome `refused` equals the number of attempts (SC-007)
+- [ ] T102 [P] [US3] Add the end-to-end test of the maintainer page in `apps/web-e2e/src/us3-maintainer-page.spec.ts`: without a session the page offers the sign-in; with a session cookie created from the test environment's session secret it shows the refresh button and the seeded runs (research.md R19)
+
+**Checkpoint**: quickstart.md V3 passes. With credentials in `.env`, quickstart.md V6 can be run against the real repository.
+
+---
+
+## Phase 6: Workflow producers (plan phase E)
+
+**Purpose**: The producer side of the workflow contracts, so that real pull requests, deployments, and incidents carry the data the collector reads. Producers and the collector validate against the same schemas of `libs/contracts`.
+
+- [ ] T103 [P] Implement the scenario extraction and the test matching in `tools/repo-ci/src/traceability-report/scenarios.ts` per contracts/traceability-report.md "How the producer builds it": scenario IDs from every `specs/<NNN>-<name>/spec.md`, the whole-token match of an ID in a full test name, and the list of unknown scenario IDs; the unit tests include this repository's `specs/001-delivery-metrics/spec.md` with its 18 scenarios
+- [ ] T104 Implement the traceability report command in `tools/repo-ci/src/traceability-report/main.ts` with the Nx target `repo-ci:traceability-report`: reads the Vitest and Playwright JSON reports, keeps only passed tests, builds the report with T103, validates it with `traceabilityReportSchema`, and writes `traceability-report.json`; an invalid report fails the command (FR-013)
+- [ ] T105 Extend `.github/workflows/ci.yml` with JSON reports for the Vitest and Playwright runs and with a job on pushes to main that runs after the test jobs, runs `repo-ci:traceability-report`, and uploads the artifact `traceability-report` (contracts/traceability-report.md "Where it appears")
+- [ ] T106 [P] Implement the deployment record command in `tools/repo-ci/src/deployment-record/main.ts`: reads run number, run ID, commit, type, and incident reference from environment variables, validates the record with `deploymentRecordSchema`, and writes `deployment-record.json`; an invalid record fails the command (contracts/deployment-record.md obligation 5)
+- [ ] T107 [P] Implement the deploy input check in `tools/repo-ci/src/deployment-record/validate-inputs.ts` per contracts/deployment-record.md obligation 2: it fails for an unplanned deployment without a reference to an open issue labelled `incident`, for a planned deployment with a reference, and for a run attempt greater than 1; inputs come from environment variables and the issue is read with a read-only token
+- [ ] T108 Create `.github/workflows/deploy.yml` per contracts/deployment-record.md "Obligations of the deploy workflow": `workflow_dispatch` with the inputs `type` and `resolves-incident`; a first job that runs T107; a deploy job in the protected `production` environment; the deployment ID in the run summary; T106 and the upload of the artifact `deployment-record` with 90-day retention after the deploy step; inputs passed through environment variables; the deploy step itself fails with a clear message until T115 replaces it, so that no run can count as a deployment before a real one exists
+- [ ] T109 [P] Add the incident issue form `.github/ISSUE_TEMPLATE/incident.yml` with the label `incident` and the required text field "Caused by deployment" (contracts/repository-conventions.md "Incident")
+- [ ] T110 [P] Add `.github/pull_request_template.md` with a section for spec references and an empty `Fixes-change:` line; examples stand inside HTML comments so that the collector does not count them (contracts/repository-conventions.md)
+- [ ] T111 Implement the `Fixes-change` check in `tools/repo-ci/src/check-fixes-change/main.ts` and add it as a pull request job to `.github/workflows/ci.yml` per contracts/repository-conventions.md "Follow-up fix": it fails if a line names an issue, a pull request that is not merged, or the pull request itself; the description is read from an environment variable and matched with the same pattern as the collector
+
+**Checkpoint**: quickstart.md V5 passes: `pnpm nx test contracts` and `pnpm nx test repo-ci`.
+
+---
+
+## Phase 7: Release (plan phase F)
+
+**Purpose**: The dashboard runs in production and shows real data only. Needs phases 3 to 6.
+
+- [ ] T112 Serve the Angular build from the API with `@nestjs/serve-static` in `apps/api/src/app.module.ts`: the page and `/api` share one origin, unknown paths outside `/api` return the page, and the response headers of `helmet` allow the page to load its own scripts and styles only (research.md R14, R20)
+- [ ] T113 Add the multi-stage `Dockerfile` and `.dockerignore` at the repository root: the Angular build is copied into the NestJS image, the base image pins the Node.js version, the container runs as a non-root user, and the image contains neither the seed tool nor any `.env` file (research.md R20)
+- [ ] T114 [P] Add `deploy/compose.yml`: the services `app` and `db` on an internal network, only `app` attached to Traefik, a Traefik rate limit for `/api/auth/*` and `/api/admin/*`, configuration and secrets from an environment file that is not in the repository, and `APP_ENV=production` (research.md R20)
+- [ ] T115 Replace the placeholder deploy step in `.github/workflows/deploy.yml`: build the image, push it to GHCR tagged with the commit, and update the Compose stack on the VPS; secrets come from the `production` environment, and the job has only the permissions it needs to read the repository and write the package
+- [ ] T116 [P] Write the production setup guide `deploy/README.md`: the GitHub App with its five read-only permissions on this repository only, the OAuth App without scopes, the `production` environment with its required reviewer, the labels `incident` and `ai-assisted`, and every variable of the environment file with its meaning but without a value (FR-022)
+- [ ] T117 Run the validation scenarios V1 to V5 of `specs/001-delivery-metrics/quickstart.md` on a clean checkout and fix every deviation, in the code or in `quickstart.md`; this task opens a pull request only if something must change
+- [ ] T118 Deploy for the first time with human approval, then run V6 and "Production checks after deployment" of `specs/001-delivery-metrics/quickstart.md` against the public URL: the first real collection run succeeds, a second run leaves the values unchanged, and neither the logs nor the browser traffic contain a credential (SC-003, SC-005, SC-006); this task opens a pull request only if something must change
+
+**Checkpoint**: The public dashboard shows real data, and "last updated" stays within the refresh interval plus 10 minutes.
+
+---
+
+## Phase 8: User Story 4 - Compare versions of the AI workflow (Priority: P4, optional) (plan phase G)
+
+**Goal**: A visitor compares the workflow metrics between workflow versions. Built only if time allows. Nothing depends on this phase.
+
+**Independent Test**: With the golden dataset, open the version comparison and compare the per-version values with the hand-calculated values (quickstart.md V4).
+
+### Implementation for User Story 4
+
+- [ ] T119 [P] [US4] Implement `WorkflowVersionsResponse` and `VersionValue` in `libs/contracts/src/lib/dashboard/workflow-versions.ts` per contracts/dashboard-api.md "`GET /api/v1/workflow-versions`"
+- [ ] T120 [P] [US4] Implement the workflow version comparison in `libs/metrics/src/lib/workflow-versions.ts`: for each workflow version of the AI-assisted changes (`unversioned` if none is given), AI review findings per change, review–fix rounds, AI review escape rate, follow-up fix rate, and change lead time, each with its own attribution rule, sample size, and status; the note states correlation, not cause; hand-calculated unit tests (FR-015, FR-016)
+- [ ] T121 [US4] Implement `GET /api/v1/workflow-versions` in `apps/api/src/dashboard/workflow-versions.controller.ts` with the same `window` rules and cache headers as the dashboard endpoint; an integration test asserts that the response of `GET /api/v1/dashboard` is unchanged (FR-015)
+- [ ] T122 [US4] Implement the version comparison view in `apps/web/src/app/dashboard/workflow-versions.component.ts`, opened from the AI workflow section: one row per version with the five values and their sample sizes, "insufficient data" for a value below the minimum sample size, and the visible correlation note (FR-015, FR-016)
+
+### Tests for User Story 4
+
+- [ ] T123 [P] [US4] Calculate the expected per-version values of the golden dataset by hand and record them in `tools/seed/golden/README.md` (with the working) and in `tools/seed/golden/expected-workflow-versions.ts` (SC-002)
+- [ ] T124 [P] [US4] Add the end-to-end test `001/US4-AS1 shows the workflow metrics per workflow version with sample sizes` in `apps/web-e2e/src/us4-as1-version-comparison.spec.ts`
+- [ ] T125 [P] [US4] Add the end-to-end test `001/US4-AS2 flags a workflow version below the minimum sample size as insufficient data` in `apps/web-e2e/src/us4-as2-version-insufficient-data.spec.ts`
+- [ ] T126 [P] [US4] Add the end-to-end test `001/US4-AS3 shows the correlation note on the version comparison` in `apps/web-e2e/src/us4-as3-correlation-note.spec.ts`
+
+**Checkpoint**: quickstart.md V4 passes.
+
+---
+
+## Scenario test map
+
+Every acceptance scenario of spec 001 and the task that adds its test. The traceability report (T104) checks the same mapping on main.
+
+| Scenario | Test task | Layer | File |
+|---|---|---|---|
+| `001/US1-AS1` | T042 | End-to-end | `apps/web-e2e/src/us1-as1-delivery-metrics.spec.ts` |
+| `001/US1-AS2` | T043 | End-to-end | `apps/web-e2e/src/us1-as2-window-selection.spec.ts` |
+| `001/US1-AS3` | T044 | End-to-end | `apps/web-e2e/src/us1-as3-metric-definition.spec.ts` |
+| `001/US1-AS4` | T045 | End-to-end | `apps/web-e2e/src/us1-as4-insufficient-data.spec.ts` |
+| `001/US2-AS1` | T062 | End-to-end | `apps/web-e2e/src/us2-as1-ai-review-findings.spec.ts` |
+| `001/US2-AS2` | T063 | End-to-end | `apps/web-e2e/src/us2-as2-review-fix-rounds.spec.ts` |
+| `001/US2-AS3` | T064 | End-to-end | `apps/web-e2e/src/us2-as3-escape-rate.spec.ts` |
+| `001/US2-AS4` | T065 | End-to-end | `apps/web-e2e/src/us2-as4-traceability.spec.ts` |
+| `001/US2-AS5` | T066 | End-to-end | `apps/web-e2e/src/us2-as5-ai-assisted-share.spec.ts` |
+| `001/US2-AS6` | T067 | End-to-end (`mixed`) | `apps/web-e2e/src/us2-as6-comparison.spec.ts` |
+| `001/US2-AS7` | T068 | End-to-end | `apps/web-e2e/src/us2-as7-no-comparison-group.spec.ts` |
+| `001/US3-AS1` | T097 | End-to-end | `apps/web-e2e/src/us3-as1-last-updated.spec.ts` |
+| `001/US3-AS2` | T098, T099 | Integration; end-to-end (`stale`) | `apps/api/src/collector/us3-as2-source-unavailable.integration.spec.ts`, `apps/web-e2e/src/us3-as2-staleness-warning.spec.ts` |
+| `001/US3-AS3` | T100 | Integration | `apps/api/src/admin/us3-as3-manual-refresh.integration.spec.ts` |
+| `001/US3-AS4` | T101 | Integration | `apps/api/src/admin/us3-as4-refused-attempt.integration.spec.ts` |
+| `001/US4-AS1` | T124 | End-to-end | `apps/web-e2e/src/us4-as1-version-comparison.spec.ts` |
+| `001/US4-AS2` | T125 | End-to-end | `apps/web-e2e/src/us4-as2-version-insufficient-data.spec.ts` |
+| `001/US4-AS3` | T126 | End-to-end | `apps/web-e2e/src/us4-as3-correlation-note.spec.ts` |
+
+Success criteria that are not acceptance scenarios: SC-002 in T041, T061, and T123; SC-004 in T098 and T099; SC-005 in T086; SC-006 in T087 and T118; SC-007 in T101; SC-008 in T068; SC-003 in T118.
+
+---
+
+## Dependencies & Execution Order
+
+### Phase dependencies
+
+| Phase | Plan phase | Needs | Can run in parallel with |
+|---|---|---|---|
+| 1. Setup | A | — | — |
+| 2. Foundational | A | Phase 1 | — |
+| 3. US1 | B | Phase 2 | Phases 5 and 6 |
+| 4. US2 | C | Phase 3 | Phases 5 and 6 |
+| 5. US3 | D | Phase 2; T034 for T088, T096, T097, T099, and T102 | Phases 3, 4, and 6 |
+| 6. Workflow producers | E | Phase 2 | Phases 3, 4, and 5 |
+| 7. Release | F | Phases 3 to 6 | — |
+| 8. US4 (optional) | G | Phase 4 | Phase 7 |
+
+### User story dependencies
+
+- **US1 (P1)**: needs only the foundation. Runs on seeded data.
+- **US2 (P2)**: builds on the page, the endpoint, and the metric foundations of US1 (T023, T025, T031, T033, T034). Runs on seeded data.
+- **US3 (P3)**: its collector needs only the foundation and does not depend on US1 or US2. Its visible parts (freshness display, maintainer page) are placed in the page shell of US1 (T034).
+- **US4 (P4, optional)**: reuses the metric calculations of US1 and US2. Nothing depends on it.
+
+### Order within the phases
+
+- **Phase 1**: T001 → T002 → T003 → T004 → T005 → T007. T006 any time after T001.
+- **Phase 2**: T008 → T009 → T010 → T011 → T012 → T013. T014 to T018 any time after T002. T019 → T020 → T021 → T022 after T012.
+- **Phase 3**: T023 and T024 first; then T025 to T029; T031 after T025 to T030; T033 after T031 and T032; T035 after T034; T038 after T036; T039 after T035 to T038; T040 after T034. T041 after T019. T042 to T045 after T039, T040, and T041.
+- **Phase 4**: T046 first; then T047 to T053; T054 after T051 and T025; T056 after T047 to T055; T057 to T059 after T055; T060 after T056. T062 to T068 after T056 to T061.
+- **Phase 5**: T069 → T070; parsers T071 to T076 any time; T077 and T078 after T070 and their parsers; T079 to T081 after T070, T074, and T076; T082 and T083 after the fetchers; T084 → T085 → T086 → T087. T090 → T092 → T093 → T094 → T095 → T096; T091 before T093. T098 after T084; T100 and T101 after T095; T097 and T099 after T088; T102 after T096.
+- **Phase 6**: T103 → T104 → T105; T106 and T107 → T108; T111 after T105 (same workflow file).
+- **Phase 7**: T112 → T113 → T115; T114 and T116 any time; T117 → T118.
+- **Phase 8**: T119 and T120 first; T121 → T122; T124 to T126 after T122 and T123.
+
+### Parallel opportunities
+
+- After phase 2, three streams can run side by side: US1 then US2 (phases 3 and 4), the collector and sign-in (phase 5), and the workflow producers (phase 6).
+- Inside a phase, tasks marked [P] touch different files. Two tasks that add an export line to the same `src/index.ts`, or a component to `dashboard.page.ts`, can still meet in a one-line merge conflict; rebase the later one.
+- Tasks that change `.github/workflows/ci.yml` (T007, T022, T105, T111), `apps/api/src/db/tables.ts` (T010 to T012), or `apps/api/src/config/config.ts` (T008, T069, T090) are never parallel to each other.
+
+---
+
+## Parallel Example: User Story 1
+
+```bash
+# After T023 and T024, the five delivery metrics are five independent pull requests:
+Task: "T025 Change lead time in libs/metrics/src/lib/delivery/change-lead-time.ts"
+Task: "T026 Deployment frequency in libs/metrics/src/lib/delivery/deployment-frequency.ts"
+Task: "T027 Failed deployment recovery time in libs/metrics/src/lib/delivery/failed-deployment-recovery-time.ts"
+Task: "T028 Change fail rate in libs/metrics/src/lib/delivery/change-fail-rate.ts"
+Task: "T029 Deployment rework rate in libs/metrics/src/lib/delivery/deployment-rework-rate.ts"
+
+# At the same time, the front-end components that need only the contract types:
+Task: "T036 Metric card in apps/web/src/app/metric-card/metric-card.component.ts"
+Task: "T037 Trend chart in apps/web/src/app/trend-chart/trend-chart.component.ts"
+
+# After T039 to T041, the four scenario tests:
+Task: "T042 001/US1-AS1 in apps/web-e2e/src/us1-as1-delivery-metrics.spec.ts"
+Task: "T043 001/US1-AS2 in apps/web-e2e/src/us1-as2-window-selection.spec.ts"
+Task: "T044 001/US1-AS3 in apps/web-e2e/src/us1-as3-metric-definition.spec.ts"
+Task: "T045 001/US1-AS4 in apps/web-e2e/src/us1-as4-insufficient-data.spec.ts"
+```
+
+## Parallel Example: User Story 2
+
+```bash
+# After T046, the seven metrics:
+Task: "T047 AI-assisted share"          Task: "T051 Follow-up fix rate"
+Task: "T048 AI review findings"         Task: "T052 Spec reference share"
+Task: "T049 Review–fix rounds"          Task: "T053 Scenario coverage"
+Task: "T050 AI review escape rate"
+
+# After T055, the three page sections:
+Task: "T057 AI workflow section"   Task: "T058 Traceability section"   Task: "T059 Comparison section"
+
+# After T056 to T061, the seven scenario tests T062 to T068.
+```
+
+## Parallel Example: User Story 3
+
+```bash
+# The six parsers have no dependency on each other or on the GitHub client:
+Task: "T071 AI review result block"     Task: "T074 Incident form"
+Task: "T072 Pull request description"   Task: "T075 Account classification"
+Task: "T073 Commits"                    Task: "T076 Artifact reader"
+
+# The collector stream (T069 to T087) and the sign-in stream (T089 to T096) share no file except config.ts.
+```
+
+## Parallel Example: User Story 4
+
+```bash
+Task: "T119 WorkflowVersionsResponse in libs/contracts"
+Task: "T120 Workflow version comparison in libs/metrics"
+Task: "T123 Expected per-version values in tools/seed/golden/"
+```
+
+---
+
+## Implementation Strategy
+
+### MVP first (User Story 1 only)
+
+1. Complete phase 1 (Setup) and phase 2 (Foundational): 22 tasks.
+2. Complete phase 3 (US1): 23 tasks.
+3. **Stop and validate**: quickstart.md V1 on seeded data. The five delivery metrics match the hand calculation.
+
+The MVP is a demonstration on seeded data. It is not deployed to production, because production shows real data only (research.md R7).
+
+### Incremental delivery
+
+1. Setup and Foundational → workspace, schema, contracts, and golden dataset are ready.
+2. US1 → delivery metrics on seeded data (MVP).
+3. US2 → AI workflow, traceability, and comparison on seeded data.
+4. US3 and the workflow producers → real data, freshness, sign-in, refresh, and audit. These two phases can start right after the foundation and run beside US1 and US2.
+5. Release → public dashboard with real data.
+6. US4 → only if time allows.
+
+### Order for one maintainer with agents
+
+The workflow producers decide when real data starts to exist: every pull request merged before the template (T110), and every deployment made before the deployment record (T108), is collected with less information. Starting phase 6 early, beside US1, gives the dashboard more complete history at release time. A workable order is: phases 1 and 2, then T109 to T111 and T103 to T105, then phases 3, 4, and 5, then the rest of phase 6, then phase 7.
+
+---
+
+## Notes
+
+- 126 tasks: 7 setup, 15 foundational, 23 for US1, 23 for US2, 34 for US3, 9 for the workflow producers, 7 for the release, 8 for US4 (optional).
+- T117 and T118 are validation tasks. They are the only tasks that may end without a pull request.
+- A human approves every merge and every production deployment (Principle III). T118 cannot be completed by an agent alone.
+- If a task turns out to need a behavior that the spec does not describe, change the spec first (Principle I).
+- When a metric calculation changes, its definition changes in the same pull request.
