@@ -8,6 +8,16 @@
 
 **Input**: User description: "A public dashboard that shows how this repository is delivered: delivery performance (the DORA metrics) and how well the AI-assisted development workflow performs. Data comes from the repository's own development history and refreshes automatically. It should demonstrate measurable, honest KPIs for an AI-native development process."
 
+## Clarifications
+
+### Session 2026-12-13
+
+- Q: When the only human in the repo is also the person who opens every pull request, what should count as a "human finding" for the AI review escape rate? → A: The agent opens pull requests from a dedicated agent account; a human finding is a comment in a "request changes" review by a person; the agent account is a third author type ("agent") and is not excluded as a bot.
+- Q: How should the AI reviewer publish its findings, so the dashboard can count findings, severities and review rounds? → A: Each round is one GitHub review on the latest commit, with inline comments for line-specific findings; the review body contains a hidden `<!-- ai-review-result: {...} -->` block listing all findings with severity, including those not attached to a line; findings are counted from this block only; a round with no findings still submits a review with an empty list; the block format is defined as a contract in the plan.
+- Q: How should an incident record which deployment caused it, and how should a deployment record which incident it was made to fix? → A: Each production deployment has the ID `deploy-<run number>`; an incident issue is created from an issue form with a required "Caused by deployment" field; every deployment is started with a required type input (`planned` or `unplanned`), and an unplanned deployment also requires `resolves-incident: #<issue>`.
+- Q: What syntax should a pull request use to mark that it fixes an earlier merged change? → A: One or more `Fixes-change: #<PR number>` lines in the PR description, prompted by the PR template; a CI check fails if any such line points to an issue or to a pull request that is not merged. Reverts are recognized from GitHub's revert PR text or the `This reverts commit <sha>` commit message.
+- Q: Which timestamp should change lead time start from? → A: The author date of the earliest commit in the pull request.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - See delivery performance at a glance (Priority: P1)
@@ -86,10 +96,12 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **Changes that span window boundaries**: a change is counted in the window in which it was deployed to production.
 - **Changes merged but never deployed**: they are excluded from change lead time and listed as "awaiting deployment".
 - **Reverted changes**: a revert is a change in its own right; the reverted change counts as followed by a fix.
-- **Automated dependency updates**: changes opened by bots are excluded from all metrics by default and shown as a separate count.
+- **Automated dependency updates**: changes opened by bots are excluded from all metrics by default and shown as a separate count. Changes opened by the agent account are not bot changes and are included.
 - **Changes merged without an AI review**: they are excluded from AI review metrics and shown as a separate count.
 - **AI review re-run on the same revision**: it does not count as a new review–fix round.
+- **AI review with a missing or unreadable result block**: the round is counted, but its findings are not; the change is flagged as having incomplete AI review data instead of being counted as zero findings.
 - **A deployment that fixes an incident and then fails itself**: it counts as an unplanned deployment for deployment rework rate and as a failed deployment for change fail rate.
+- **Broken incident or deployment links**: an incident that names an unknown deployment ID, or an unplanned deployment that names an issue that is not an incident, is excluded from the affected metrics and shown as a data-quality warning.
 - **Repeated collection of the same data**: re-running collection never creates duplicates or changes already correct values.
 - **Marker added or removed after merge**: the AI-assistance status and workflow version are re-evaluated on the next collection run.
 - **Source platform rate limits**: collection slows down and resumes; it never produces a partial result presented as complete.
@@ -127,7 +139,7 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **FR-018**: Collection MUST be idempotent: repeated runs over the same period MUST NOT create duplicates.
 - **FR-019**: System MUST display the time of the last successful collection, and a staleness warning when the last successful collection is older than twice the refresh interval.
 - **FR-020**: System MUST keep showing the last successfully collected data when a collection run fails.
-- **FR-021**: System MUST exclude changes opened by bots from all metrics by default and show their count separately.
+- **FR-021**: System MUST exclude changes opened by bots (automation accounts other than the configured agent account, such as dependency-update bots) from all metrics by default and show their count separately.
 
 **Security and auditability**
 
@@ -141,9 +153,9 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 ### Key Entities
 
 - **Tracked Repository**: the single code repository whose delivery is measured; has a name and a refresh interval.
-- **Change**: a unit of work proposed and merged into the main branch (a pull request). Attributes: opened, merged, and deployed times; author type (person or bot); AI-assisted flag; workflow version; number of AI review rounds; referenced spec IDs; whether it was later followed by a fix.
-- **Review Finding**: a review comment that asks for a change. Attributes: the change it belongs to, source (AI reviewer or human reviewer), the AI review round it follows, severity (optional), time raised.
-- **Deployment**: a release of the main branch to production. Attributes: time, outcome, planned or unplanned, the incident it was made to resolve (if any), the changes it contains.
+- **Change**: a unit of work proposed and merged into the main branch (a pull request). Attributes: opened, merged, and deployed times; author type (person, agent, or bot); AI-assisted flag; workflow version; number of AI review rounds; referenced spec IDs; whether it was later followed by a fix.
+- **Review Finding**: a request for a change raised in review. AI findings are the entries of an AI review result block; human findings are comments in a "request changes" review by a person. Attributes: the change it belongs to, source (AI reviewer or human reviewer), the AI review round it belongs to or follows, severity (optional), whether it is attached to a line, time raised.
+- **Deployment**: a release of the main branch to production. Attributes: ID (`deploy-<run number>`), time, type (planned or unplanned), outcome, planned or unplanned, the incident it was made to resolve (if any), the changes it contains.
 - **Incident**: a production failure linked to a deployment. Attributes: start time, resolution time, the deployment that caused it.
 - **Acceptance Scenario**: a numbered scenario in a spec. Attributes: scenario ID, the spec it belongs to, the automated tests that cover it.
 - **Collection Run**: one execution of data collection. Attributes: trigger (scheduled or manual), start, end, outcome, item counts.
@@ -168,16 +180,17 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **Scope**: version 1 tracks exactly one repository: this project's own. Multiple repositories are out of scope.
 - **Expected data in this repository**: nearly all changes here are AI-assisted, so the comparison between AI-assisted and other changes is expected to show "no comparison group available". This is intended: the capability is for teams with mixed AI use, and the AI workflow metrics carry the story for this repository.
 - **AI-assistance marker**: a change is AI-assisted if its pull request carries the `ai-assisted` label or any of its commits has an `Assisted-by:` trailer. The trailer may name the workflow version, for example `Assisted-by: claude-code; workflow=v2`. Contributors are responsible for applying the marker; the definition page states this limitation.
-- **AI reviewer identity**: AI review findings are the review comments posted by the configured AI reviewer account. Severity is read from a `[severity: high|medium|low]` tag at the start of the comment when present.
-- **Review–fix round**: each completed AI review of a new revision of a change counts as one round.
-- **Human findings**: a human finding is a comment in a review that requests changes, posted by a person who is neither the AI reviewer nor a bot.
+- **AI review result**: each AI review round is one GitHub review, submitted by the configured AI reviewer account on the latest commit of a change. Line-specific findings also appear as inline comments for readers, but findings are counted only from a hidden `<!-- ai-review-result: {...} -->` block in the review body. The block lists all findings of the round with their severity (`high`, `medium`, or `low`), including findings that cannot be attached to a line. A round with no findings still submits a review with an empty list. The exact block format is a contract defined in the plan; blocks in reviews from any other account are ignored.
+- **Review–fix round**: each AI review submitted on a new revision (latest commit) of a change counts as one round.
+- **Agent account**: the coding agent opens pull requests from a dedicated agent account, separate from the human maintainer, so that the maintainer can review and approve them. Changes from this account have author type "agent".
+- **Human findings**: a human finding is a comment in a review that requests changes, posted by a person (not the AI reviewer, the agent account, or a bot).
 - **Spec references**: a change references a spec ID by naming it in its description, for example `001/FR-003` or `001/US2`.
 - **Scenario coverage**: an acceptance scenario is covered if the test suite on the main branch contains a test whose name includes the scenario ID, for example `001/US1-AS3`.
-- **Deployment**: a deployment is a successful run of the production deployment workflow. Its outcome is "failed" if it needed immediate intervention (a rollback or a hotfix), which is recorded by linking an incident to it.
-- **Unplanned deployment**: a deployment is unplanned if it was made to resolve an open incident, which is recorded by referencing that incident when the deployment is started.
-- **Incident**: an incident is an issue labelled `incident` that names the deployment it relates to. Recovery time runs from the incident's opening to its closing.
-- **Follow-up fix**: a change counts as followed by a fix if another change that references it with "fixes" or reverts it is merged within 14 days.
-- **Change lead time**: measured from the first commit of a change to its deployment to production.
+- **Deployment**: a deployment is a successful run of the production deployment workflow, identified as `deploy-<run number>`; the ID is shown in the run summary. Its outcome is "failed" if it needed immediate intervention (a rollback or a hotfix), which is recorded by an incident naming it.
+- **Deployment type**: every deployment is started with a required type input, `planned` or `unplanned`. An unplanned deployment is made to resolve an open incident and also requires the input `resolves-incident: #<issue>`; the workflow refuses to start an unplanned deployment without it.
+- **Incident**: an incident is an issue labelled `incident`, created from an issue form whose required "Caused by deployment" field holds the ID of the deployment that caused it. Recovery time runs from the incident's opening to its closing.
+- **Follow-up fix**: a change counts as followed by a fix if, within 14 days of its merge, another change is merged that either has a `Fixes-change: #<PR number>` line naming it in its description or reverts it. A revert is recognized from GitHub's revert pull request text (`Reverts <owner>/<repo>#<N>`) or a `This reverts commit <sha>` commit message. The pull request template contains a `Fixes-change:` line, and a CI check fails a pull request if any `Fixes-change:` line points to an issue or to a pull request that is not merged.
+- **Change lead time**: measured from the author date of the earliest commit in a change's pull request to the deployment that first delivers the change to production. The author date survives rebases and squash merges, but can be set or rewritten by the commit's author; the metric definition states this limitation.
 - **Metric definitions**: the five delivery metrics follow DORA's published definitions; the AI workflow and traceability metrics are project-specific and labelled as such.
 - **Audience**: the dashboard is public and contains only data that is already public in the repository.
 - **Maintainer authentication**: a single maintainer account is enough for version 1.
