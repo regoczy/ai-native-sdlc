@@ -180,7 +180,7 @@ Design: [research.md R1](../research.md#r1-maintainer-authentication).
 
 ## Maintainer endpoints
 
-Every request to `/api/admin/*` needs a valid session cookie. `POST` requests also need an `Origin` header equal to the public base URL.
+Every request to `/api/admin/*`, and `POST /api/auth/logout`, needs a valid session cookie. `POST` requests also need an `Origin` header equal to the public base URL.
 
 | Situation | Response | Audit record |
 |---|---|---|

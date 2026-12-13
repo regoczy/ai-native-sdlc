@@ -119,7 +119,7 @@ pnpm nx test repo-ci            # producers create documents that pass the same 
 Needs the GitHub App (read-only, installed on the tracked repository) and its credentials in `.env`. Do this against a database that holds no seed data.
 
 1. Set `COLLECTOR_ENABLED=true`, `GITHUB_REPOSITORY`, `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY`, `AGENT_ACCOUNT_ID`, `AI_REVIEWER_ACCOUNT_ID`, `DEPLOY_WORKFLOW_FILE`, `CI_WORKFLOW_FILE`.
-2. Start the API and wait for the first run (it starts shortly after startup).
+2. Start the API and wait for the first run (it starts 30 seconds after startup).
 3. **Expect**: one `collection_run` with outcome `succeeded` and plausible item counts; the dashboard shows real values and the time of that run.
 4. Restart the API so that a second run happens. **Expect**: identical values (SC-005).
 5. Inspect the API log. **Expect**: no token, key, or `Authorization` header (SC-006).

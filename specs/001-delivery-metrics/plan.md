@@ -4,8 +4,6 @@
 
 **Input**: Feature specification from `/specs/001-delivery-metrics/spec.md`
 
-**Note**: This template is filled in by the `/speckit-plan` command; its definition describes the execution workflow.
-
 ## Summary
 
 A public, read-only dashboard shows the five DORA delivery metrics and the project-specific AI workflow and traceability metrics for one GitHub repository (this one).
@@ -45,7 +43,7 @@ Design decisions and their rationale are in [research.md](./research.md). The po
 
 | Principle | Gate | Status | How the plan meets it |
 |---|---|---|---|
-| I. Spec-First | Plan implements only what spec 001 describes | PASS | Six places where planning made the spec more precise are listed under [Spec amendments](#spec-amendments). They were added to the spec before `/speckit.tasks`. |
+| I. Spec-First | Plan implements only what spec 001 describes | PASS | Six places where planning made the spec more precise are listed under [Spec amendments](#spec-amendments). They were added to the spec before `/speckit-tasks`. |
 | II. Small, Traceable Slices | Work can be cut into reviewable slices; scenario IDs reach tests | PASS | Phasing follows the user stories. The traceability report (a contract of this feature) checks scenario-to-test coverage on main. |
 | III. Human Accountability | No automation merges or deploys on its own | PASS | The deploy workflow uses the protected `production` environment. The collector and the dashboard hold no write permission on the repository. |
 | IV. Least Privilege and Secure by Default | Minimum permissions; untrusted content is data; no secrets leak | PASS | GitHub App with five read-only permissions on one repository; OAuth App with no scopes; GitHub access token of the maintainer is discarded after login. PR, review, and issue text is parsed with strict patterns and Zod, never rendered as HTML, and never passed to an agent. Workflow scripts read untrusted text from environment variables, not from inline expressions. |
@@ -114,7 +112,7 @@ The fetch is stateless: every run re-reads all pull requests updated in the last
 Principle I requires behavior to be described in the spec first. Planning made these points more precise than the spec was. They were added to the spec's Assumptions and Edge Cases on 2026-12-13; no requirement ID changed:
 
 1. **Follow-up fix rate observation**: the rate covers only changes whose 14-day observation period has ended, attributed by the end of that period; pending changes are shown separately.
-2. **Window attribution for AI workflow and traceability metrics**: by merge time. The spec currently states only the rule for deployed changes.
+2. **Window attribution for AI workflow and traceability metrics**: by merge time. Before, the spec stated only the rule for deployed changes.
 3. **Central value for durations**: change lead time and failed deployment recovery time use the median.
 4. **Scenario coverage**: only tests that passed on main count; skipped tests do not cover a scenario.
 5. **Human findings in a review without inline comments**: a "request changes" review counts as one finding if it has no inline comments, otherwise as one finding per inline comment.
@@ -168,7 +166,8 @@ apps/
 │       ├── auth/                 # OAuth login, session cookie, maintainer guard
 │       ├── admin/                # Manual refresh, run list, audit list
 │       ├── audit/                # Audit record writer
-│       └── health/
+│       ├── health/
+│       └── http/                 # Error filter and JSON logger
 ├── web/                          # Angular dashboard (built into the api image)
 │   └── src/app/
 │       ├── dashboard/            # Public page: window selector, metric cards, comparison
@@ -183,12 +182,14 @@ libs/
 
 tools/
 ├── repo-ci/                      # Scripts run in GitHub Actions: traceability-report,
-│                                 # deployment-record, check-fixes-change
+│                                 # deployment-record, check-fixes-change, ai-review-body
 └── seed/                         # Golden dataset loader for local development and E2E
 
 .github/
 ├── workflows/
 │   ├── ci.yml                    # Adds: traceability report artifact on main, Fixes-change check on PRs
+│   ├── security.yml              # Dependency review, secret scanning, CodeQL
+│   ├── ai-review.yml             # AI review of every pull request revision, with the result block
 │   └── deploy.yml                # Adds: input validation, re-run guard, deployment record artifact
 ├── ISSUE_TEMPLATE/incident.yml   # Issue form with the required "Caused by deployment" field
 └── pull_request_template.md      # Spec references and the Fixes-change line
@@ -211,11 +212,11 @@ Two parts of that CI/CD work are scheduled in this feature's [tasks.md](./tasks.
 
 ## Implementation phasing
 
-Each phase ends in a state that can be demonstrated. `/speckit.tasks` cuts each phase into slices of one pull request.
+Each phase ends in a state that can be demonstrated. `/speckit-tasks` cuts each phase into slices of one pull request.
 
 | Phase | Content | Depends on |
 |---|---|---|
-| A. Foundation | Nx workspace, `libs/contracts`, database schema and migrations, configuration, CI skeleton, golden dataset and seed tool | — |
+| A. Foundation | Nx workspace, `libs/contracts`, database schema and migrations, configuration, CI skeleton, security scan workflow, golden dataset and seed tool, AI review workflow | — |
 | B. US1 (P1) | Delivery metrics in `libs/metrics`; dashboard endpoint; Angular page with window selector, metric cards, trend chart, definitions, "insufficient data" and "no deployments" states | A |
 | C. US2 (P2) | AI workflow and traceability metrics; AI-assisted comparison with its "no comparison group available" state; context counts | B |
 | D. US3 (P3) | Collector (GitHub App client, parsers, run orchestration, schedule); freshness and staleness; OAuth sign-in; manual refresh; audit records; maintainer page | A (parallel to B and C after A) |

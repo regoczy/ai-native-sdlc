@@ -46,7 +46,7 @@ Details:
 4. writes everything in one transaction, including the update of the run row to `succeeded`;
 5. on any error rolls back, marks the run `failed` with a sanitized message, and releases the lock.
 
-The first run starts shortly after the application starts; later runs follow the interval. A manual refresh starts the same run with trigger `manual` and returns at once; if a run is already in progress it is refused.
+The first run starts 30 seconds after the application starts; later runs follow the interval. A manual refresh starts the same run with trigger `manual` and returns at once; if a run is already in progress it is refused.
 
 A run has an overall time limit of 10 minutes. A `running` row left by a crashed process is marked `failed` by the next run, which can tell it is orphaned because it holds the lock itself.
 

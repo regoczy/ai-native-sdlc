@@ -95,7 +95,7 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 
 - **No deployments in the window**: metrics that depend on deployments show "no deployments in this period", not zero or an error.
 - **Deployments in the window, but nothing to measure for a metric**: the metric names what is missing; it does not show "no deployments in this period", zero, or an error. Change lead time shows "no changes deployed in this period" (for example when the only deployment was a rollback). Failed deployment recovery time shows "no resolved incidents in this period". Deployment rework rate shows "no deployments with complete deployment data in this period".
-- **Changes that span window boundaries**: for the delivery metrics, a change is counted in the window in which it was deployed to production. For the AI workflow metrics and the spec reference share, it is counted in the window in which it was merged. The same change can therefore fall into different windows for different metrics.
+- **Changes that span window boundaries**: each metric assigns a change to a window by one point in time (see "Window attribution" under Assumptions). The same change can therefore fall into different windows for different metrics.
 - **Changes whose follow-up observation period has not ended**: they are excluded from the follow-up fix rate and shown as a separate "under observation" count, together with how many of them already have a fix.
 - **Changes merged but never deployed**: they are excluded from change lead time and listed as "awaiting deployment".
 - **Reverted changes**: a revert is a change in its own right; the reverted change counts as followed by a fix.
@@ -158,7 +158,7 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **Tracked Repository**: the single code repository whose delivery is measured; has a name and a refresh interval.
 - **Change**: a unit of work proposed and merged into the main branch (a pull request). Attributes: opened, merged, and deployed times; author type (person, agent, or bot); AI-assisted flag; workflow version; number of AI review rounds; referenced spec IDs; whether it was later followed by a fix.
 - **Review Finding**: a request for a change raised in review. AI findings are the entries of an AI review result block; human findings are comments in a "request changes" review by a person. Attributes: the change it belongs to, source (AI reviewer or human reviewer), the revision it was raised on (for an AI finding, the revision of its review round), severity (optional), whether it is attached to a line, time raised.
-- **Deployment**: a release of the main branch to production. Attributes: ID (`deploy-<run number>`), time, type (planned or unplanned), outcome, planned or unplanned, the incident it was made to resolve (if any), the changes it contains.
+- **Deployment**: a release of the main branch to production. Attributes: ID (`deploy-<run number>`), time, type (planned or unplanned), outcome, the incident it was made to resolve (if any), the changes it contains.
 - **Incident**: a production failure linked to a deployment. Attributes: start time, resolution time, the deployment that caused it.
 - **Acceptance Scenario**: a numbered scenario in a spec. Attributes: scenario ID, the spec it belongs to, the automated tests that cover it.
 - **Collection Run**: one execution of data collection. Attributes: trigger (scheduled or manual), start, end, outcome, item counts.
