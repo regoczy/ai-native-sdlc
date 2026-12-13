@@ -104,7 +104,7 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **AI review re-run on the same revision**: it does not count as a new review–fix round.
 - **AI review with a missing or unreadable result block**: the round is counted, but its findings are not; the change is flagged as having incomplete AI review data instead of being counted as zero findings.
 - **A deployment that fixes an incident and then fails itself**: it counts as an unplanned deployment for deployment rework rate and as a failed deployment for change fail rate.
-- **Incidents that are still open**: they are not part of failed deployment recovery time, which counts resolved incidents only. The deployment that caused an open incident already counts as failed. The number of open incidents is shown as a separate count.
+- **Incidents that are still open**: they are not part of failed deployment recovery time, which counts resolved incidents only. The deployment that caused an open incident already counts as failed. The number of open incidents is shown as a separate count. It covers every incident that is open at the time of the last successful collection and does not depend on the selected time window.
 - **Broken incident or deployment links**: an incident that names an unknown deployment ID, or an unplanned deployment that names an issue that is not an incident, is excluded from the affected metrics and shown as a data-quality warning.
 - **Repeated collection of the same data**: re-running collection never creates duplicates or changes already correct values.
 - **Marker added or removed after merge**: the AI-assistance status and workflow version are re-evaluated on the next collection run.

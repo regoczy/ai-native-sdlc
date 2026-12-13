@@ -79,7 +79,7 @@ type DashboardResponse = {
     awaitingDeployment: number[];           // pull request numbers
     changesWithoutAiReview: number;         // merged in the window
     changesWithIncompleteAiReviewData: number;
-    openIncidents: number;
+    openIncidents: number;                  // all incidents open at asOf; not windowed
   };
   dataQuality: Array<{
     code: DataQualityCode;

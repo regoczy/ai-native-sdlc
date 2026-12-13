@@ -129,7 +129,7 @@ The analysis of the task list (`/speckit-analyze`) led to further changes of the
 11. **Freshness in User Story 3, scenario 1**: "last updated" is no older than the refresh interval plus 10 minutes, as in SC-003. A run starts every interval and may take up to 10 minutes, so the earlier limit (the interval alone) could not be kept.
 12. **Administrative actions**: a sign-in, a sign-out, or a manual refresh. An allowed read of the run list or the audit list is not recorded; a refused one is. Before, this was stated only in [contracts/dashboard-api.md](./contracts/dashboard-api.md).
 13. **Comparison per metric**: FR-014, SC-008, and User Story 2, scenarios 6 and 7 now say that the minimum sample size is checked for each comparison metric on its own, because each metric has its own attribution rule and sample. One metric can be compared while the other shows "no comparison group available".
-14. **Open incidents**: they are not part of failed deployment recovery time and are shown as a separate count. Before, the count existed only in the API contract.
+14. **Open incidents**: they are not part of failed deployment recovery time and are shown as a separate count. Before, the count existed only in the API contract. The count covers every incident that is open at `asOf` and does not depend on the selected window.
 
 ## ADRs to write
 
