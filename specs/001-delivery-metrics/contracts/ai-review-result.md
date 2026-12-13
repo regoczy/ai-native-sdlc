@@ -22,7 +22,7 @@ An HTML comment, so it is invisible in the rendered review:
 
 - The comment starts with `<!--`, optional whitespace, the literal `ai-review-result:`, then one JSON object, then `-->`.
 - The JSON may span several lines.
-- The JSON must not contain the character sequence `-->`. The producer writes `>` inside strings as `>`.
+- The JSON must not contain the character sequence `-->`. The producer writes `>` inside strings as the JSON escape `\u003e`, which a JSON parser reads back as `>`.
 - Maximum size of the JSON: 64 KB.
 
 The consumer takes the text between `ai-review-result:` and the first following `-->`.
