@@ -31,7 +31,7 @@ Design decisions and their rationale are in [research.md](./research.md). The po
 
 **Project Type**: Web application (one deployable: API + scheduled collector + static front end) with shared libraries and CI helper tools in an Nx monorepo.
 
-**Performance Goals**: Dashboard API responds in under 300 ms at p95 on the VPS; the dashboard is usable within 2 seconds on a broadband connection (supports SC-001); a collection run finishes in under 10 minutes (required by SC-003) and typically in under 1 minute. The first two goals are measured once after the first deployment (quickstart.md, "Production checks after deployment"); they are not a CI gate.
+**Performance Goals**: Dashboard API responds in under 300 ms at p95 on the VPS; the dashboard shows the five delivery metrics within 2 seconds of the start of navigation, in desktop Chrome without network throttling (supports SC-001); a collection run finishes in under 10 minutes (required by SC-003) and typically in under 1 minute. The first two goals are measured once after the first deployment (quickstart.md, "Production checks after deployment"); they are not a CI gate.
 
 **Constraints**: Read-only GitHub access limited to the tracked repository (FR-022); no credentials in the browser, logs, or errors (FR-023); no per-person data stored or shown (FR-026); public pages need no sign-in (FR-027); all times in UTC; a failed collection run leaves no partial data (FR-020).
 
@@ -130,6 +130,8 @@ The analysis of the task list (`/speckit-analyze`) led to further changes of the
 12. **Administrative actions**: a sign-in, a sign-out, or a manual refresh. An allowed read of the run list or the audit list is not recorded; a refused one is. Before, this was stated only in [contracts/dashboard-api.md](./contracts/dashboard-api.md).
 13. **Comparison per metric**: FR-014, SC-008, and User Story 2, scenarios 6 and 7 now say that the minimum sample size is checked for each comparison metric on its own, because each metric has its own attribution rule and sample. One metric can be compared while the other shows "no comparison group available".
 14. **Open incidents**: they are not part of failed deployment recovery time and are shown as a separate count. Before, the count existed only in the API contract. The count covers every incident that is open at `asOf` and does not depend on the selected window.
+15. **Fewer than two workflow versions**: the version comparison shows the version that exists, if any, and the text "no other workflow version to compare in this period". Before, the spec described only the case with at least two versions.
+16. **Severity of AI findings**: the "AI review result" assumption now says that a finding carries a severity where the reviewer gave one, as FR-009 and [contracts/ai-review-result.md](./contracts/ai-review-result.md) already did.
 
 ## ADRs to write
 
@@ -194,10 +196,10 @@ tools/
 
 .github/
 ├── workflows/
-│   ├── ci.yml                    # Adds: traceability report artifact on main, Fixes-change check on PRs
+│   ├── ci.yml                    # Created by this feature: lint, type check, tests, traceability report artifact on main, Fixes-change check on PRs
 │   ├── security.yml              # Dependency review, secret scanning, CodeQL
 │   ├── ai-review.yml             # AI review of every pull request revision, with the result block
-│   └── deploy.yml                # Adds: input validation, re-run guard, deployment record artifact
+│   └── deploy.yml                # Created by this feature: input validation, re-run guard, deploy step, deployment record artifact
 ├── ISSUE_TEMPLATE/incident.yml   # Issue form with the required "Caused by deployment" field
 └── pull_request_template.md      # Spec references and the Fixes-change line
 

@@ -307,7 +307,7 @@ No test in this phase uses the network. GitHub is replaced by the fixture-backed
 - [ ] T122 [P] [US4] Implement `WorkflowVersionsResponse` and `VersionValue` in `libs/contracts/src/lib/dashboard/workflow-versions.ts` per contracts/dashboard-api.md "`GET /api/v1/workflow-versions`"
 - [ ] T123 [P] [US4] Implement the workflow version comparison in `libs/metrics/src/lib/workflow-versions.ts`: for each workflow version of the AI-assisted changes (`unversioned` if none is given), AI review findings per change, review–fix rounds, AI review escape rate, follow-up fix rate, and change lead time, each with its own attribution rule, sample size, and status; the note states correlation, not cause; hand-calculated unit tests (FR-015, FR-016)
 - [ ] T124 [US4] Implement `GET /api/v1/workflow-versions` in `apps/api/src/dashboard/workflow-versions.controller.ts` with the same `window` rules and cache headers as the dashboard endpoint; an integration test asserts that the response of `GET /api/v1/dashboard` is unchanged (FR-015)
-- [ ] T125 [US4] Implement the version comparison view in `apps/web/src/app/dashboard/workflow-versions.component.ts`, opened from the AI workflow section: one row per version with the five values and their sample sizes, "insufficient data" for a value below the minimum sample size, and the visible correlation note (FR-015, FR-016)
+- [ ] T125 [US4] Implement the version comparison view in `apps/web/src/app/dashboard/workflow-versions.component.ts`, opened from the AI workflow section: one row per version with the five values and their sample sizes, "insufficient data" for a value below the minimum sample size, the visible correlation note, and the text "no other workflow version to compare in this period" when the window has fewer than two versions; the component tests cover one version and no version (FR-015, FR-016)
 
 ### Tests for User Story 4
 
@@ -345,7 +345,7 @@ Every acceptance scenario of spec 001 and the task that adds its test. The trace
 | `001/US4-AS2` | T128 | End-to-end | `apps/web-e2e/src/us4-as2-version-insufficient-data.spec.ts` |
 | `001/US4-AS3` | T129 | End-to-end | `apps/web-e2e/src/us4-as3-correlation-note.spec.ts` |
 
-Success criteria that are not acceptance scenarios: SC-002 in T044, T064, and T126; SC-004 in T101 and T102; SC-005 in T089; SC-006 in T008, T090, and T121; SC-007 in T104; SC-008 in T071; SC-003 in T121. SC-001 is checked in two parts: T047 proves that the definition is one interaction away, and T121 runs the manual 30-second check of quickstart.md "Production checks after deployment".
+Success criteria that are not acceptance scenarios: SC-002 in T044, T064, and T126; SC-004 in T101 and T102; SC-005 in T089; SC-006 in T008, T090, and T121; SC-007 in T104 (refused requests to the maintainer endpoints), T096 (refused sign-in), and T098 (refused refresh while a run is in progress); SC-008 in T071; SC-003 in T121. SC-001 is checked in two parts: T047 proves that the definition is one interaction away, and T121 runs the manual 30-second check of quickstart.md "Production checks after deployment".
 
 ---
 
@@ -375,7 +375,7 @@ Success criteria that are not acceptance scenarios: SC-002 in T044, T064, and T1
 
 - **Phase 1**: T001 → T002 → T003 → T004 → T005 → T007. T006 any time after T001. T008 any time after T005.
 - **Phase 2**: T009 → T010 → T011 → T012 → T013 → T014. T015 to T019 any time after T002. T020 → T021 → T022 → T023 after T013. T024 after T005 and T015; T025 after T007 and T024.
-- **Phase 3**: T026 and T027 first; then T028 to T032; T034 after T028 to T033; T036 after T034 and T035; T038 after T037; T041 after T039; T042 after T038 to T041; T043 after T037. T044 after T020. T045 to T048 after T036, T042, T043, and T044.
+- **Phase 3**: T026 and T027 first; then T028 to T032; T034 after T028 to T033; T036 after T034 and T035; T037 after T033 (it uses the response type); T038 after T037; T041 after T039; T042 after T038 to T041; T043 after T037. T044 after T020. T045 to T048 after T036, T042, T043, and T044.
 - **Phase 4**: T049 first; then T050 to T056; T057 after T054 and T028; T059 after T050 to T058; T060 to T062 after T058; T063 after T059. T065 to T071 after T059 to T064.
 - **Phase 5**: T072 → T073; parsers T074 to T079 any time; T080 and T081 after T073 and their parsers; T082 to T084 after T073, T077, and T079; T085 and T086 after the fetchers; T087 → T088 → T089 → T090; T089 also after T036. T093 → T095 → T096 → T097 → T098 → T099; T094 before T096; T098 also after T087 and T092. T101 after T087 and T036; T103 and T104 after T098; T100 and T102 after T091 and T036; T102 also after T042; T105 after T099.
 - **Phase 6**: T106 → T107 → T108; T109 and T110 → T111; T114 after T108 (same workflow file).

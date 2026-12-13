@@ -133,5 +133,5 @@ Needs the GitHub App (read-only, installed on the tracked repository) and its cr
 5. A manual refresh creates a `manual` run and a `collection.trigger` audit record.
 6. Browser developer tools show no credential in any request, response, or script (SC-006).
 7. Read-only access: the installation page of the GitHub App shows this repository as the only repository and exactly five repository permissions, all read-only (Metadata, Contents, Pull requests, Issues, Actions) (SC-006, FR-022).
-8. Response times, measured once and not a CI gate: 50 requests to `GET /api/v1/dashboard` answer in under 300 ms at the 95th percentile, and the dashboard is usable within 2 seconds on a broadband connection ([plan.md, Technical Context](./plan.md#technical-context)).
+8. Response times, measured once and not a CI gate: 50 requests to `GET /api/v1/dashboard` answer in under 300 ms at the 95th percentile, and the dashboard shows the five delivery metrics within 2 seconds of the start of navigation, in desktop Chrome without network throttling ([plan.md, Technical Context](./plan.md#technical-context)).
 9. First-time visitor, checked once by hand: a person who has not seen the dashboard before opens the public URL and finds the current change lead time and its definition within 30 seconds, without help (SC-001).
