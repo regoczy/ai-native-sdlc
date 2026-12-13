@@ -179,12 +179,12 @@ Every metric task (T050 to T056) delivers the calculation, the exported definiti
 - [ ] T054 [P] [US2] Implement the follow-up fix rate in `libs/metrics/src/lib/ai-workflow/follow-up-fix-rate.ts`, attributed by the end of the observation period, with the count of changes under observation and how many of them already have a fix; its definition states the 14-day lag (FR-012, research.md R10)
 - [ ] T055 [P] [US2] Implement the spec reference share in `libs/metrics/src/lib/traceability/spec-reference-share.ts` (FR-013)
 - [ ] T056 [P] [US2] Implement scenario coverage in `libs/metrics/src/lib/traceability/scenario-coverage.ts`: a snapshot without window and trend, with the snapshot's commit and time and the IDs of uncovered scenarios (FR-013, research.md R3)
-- [ ] T057 [US2] Implement the comparison between AI-assisted and other changes in `libs/metrics/src/lib/comparison.ts` for change lead time and follow-up fix rate: `available` only if both groups reach the minimum sample size under the metric's own attribution rule, otherwise `no_comparison_group` with a reason and both sample sizes; the note states correlation, not cause (FR-014, FR-016)
+- [ ] T057 [US2] Implement the comparison between AI-assisted and other changes in `libs/metrics/src/lib/comparison.ts` for change lead time and follow-up fix rate: `available` only if both groups reach the minimum sample size under the metric's own attribution rule, otherwise `no_comparison_group` with a reason and both sample sizes; the unit tests include the case in which one metric is `available` and the other is not; the note states correlation, not cause (FR-014, FR-016)
 - [ ] T058 [P] [US2] Complete `DashboardResponse` in `libs/contracts/src/lib/dashboard/dashboard-response.ts` per contracts/dashboard-api.md: `aiWorkflow`, `traceability`, `comparison`, and the context values `changesWithoutAiReview` and `changesWithIncompleteAiReviewData`
 - [ ] T059 [US2] Extend `computeDashboard` in `libs/metrics/src/lib/dashboard.ts` and the registry in `libs/metrics/src/lib/definitions.ts` with the sections of T058 and the data-quality warnings `ai_review_result_unreadable`, `traceability_report_unavailable`, and `unknown_scenario_id_in_tests`; extend the integration test of `apps/api/src/dashboard/` so that the full response passes the schema
 - [ ] T060 [P] [US2] Implement the AI workflow section in `apps/web/src/app/dashboard/ai-workflow-section.component.ts`: metric cards, each with its trend chart and definition panel, for AI review findings with the severity distribution, review–fix rounds with the maximum, escape rate with its finding count, follow-up fix rate with the changes under observation, and the AI-assisted share with its count as context (FR-003, FR-008 to FR-012)
 - [ ] T061 [P] [US2] Implement the traceability section in `apps/web/src/app/dashboard/traceability-section.component.ts`: spec reference share with its trend chart, and scenario coverage with the commit and time of its snapshot, no trend, and the uncovered scenario IDs as plain text (FR-003, FR-013)
-- [ ] T062 [P] [US2] Implement the comparison section in `apps/web/src/app/dashboard/comparison-section.component.ts`: both groups side by side with their sample sizes and the correlation note, or "no comparison group available" with the explanation and no chart (FR-014, FR-016)
+- [ ] T062 [P] [US2] Implement the comparison section in `apps/web/src/app/dashboard/comparison-section.component.ts`: for each of the two metrics on its own, both groups side by side with their sample sizes, or "no comparison group available" with the explanation and no chart; the correlation note is always shown; the component tests cover the case in which one metric is compared and the other is not (FR-014, FR-016, SC-008)
 - [ ] T063 [US2] Extend the context panel in `apps/web/src/app/dashboard/context-panel.component.ts` with the count of changes without an AI review, the count of changes with incomplete AI review data, and the texts for the three warnings of T059
 
 ### Tests for User Story 2
@@ -246,7 +246,7 @@ No test in this phase uses the network. GitHub is replaced by the fixture-backed
 
 ### Tests for User Story 3
 
-- [ ] T100 [P] [US3] Add the end-to-end test `001/US3-AS1 shows when the data was last updated` in `apps/web-e2e/src/us3-as1-last-updated.spec.ts`: the dashboard shows the completion time of the seeded successful run, that time is no older than the refresh interval, and no staleness warning is visible
+- [ ] T100 [P] [US3] Add the end-to-end test `001/US3-AS1 shows when the data was last updated` in `apps/web-e2e/src/us3-as1-last-updated.spec.ts`: the dashboard shows the completion time of the seeded successful run, that time is no older than the refresh interval plus 10 minutes, and no staleness warning is visible
 - [ ] T101 [P] [US3] Add the integration test `001/US3-AS2 keeps the last collected data and reports it as stale when the source is unavailable` in `apps/api/src/collector/us3-as2-source-unavailable.integration.spec.ts`: after one successful run, a run in which every GitHub request fails is recorded as failed, and `GET /api/v1/dashboard` still answers `200` with the same values, the same `asOf`, and `stale: true` once twice the interval has passed (SC-004)
 - [ ] T102 [P] [US3] Add the end-to-end test `001/US3-AS2 shows a staleness warning with the last collected data` in `apps/web-e2e/src/us3-as2-staleness-warning.spec.ts` in the variant project with the `stale` dataset: the metric values are still shown, together with a visible staleness warning (SC-004)
 - [ ] T103 [P] [US3] Add the integration test `001/US3-AS3 records a manual refresh started by the maintainer` in `apps/api/src/admin/us3-as3-manual-refresh.integration.spec.ts`: with a valid session and the right `Origin`, the request answers `202`, and the run is stored with trigger `manual`, start time, end time, outcome, and item counts, together with a `collection.trigger` audit record
@@ -354,7 +354,7 @@ Success criteria that are not acceptance scenarios: SC-002 in T044, T064, and T1
 | 2. Foundational | A | Phase 1 | — |
 | 3. US1 | B | Phase 2 | Phases 5 and 6 |
 | 4. US2 | C | Phase 3 | Phases 5 and 6 |
-| 5. US3 | D | Phase 2; T036 for T089 and T101; T037 for T091, T099, T100, T102, and T105 | Phases 3, 4, and 6 |
+| 5. US3 | D | Phase 2; T036 for T089, T100, T101, and T102; T037 for T091, T099, T100, T102, and T105; T042 for T102 | Phases 3, 4, and 6 |
 | 6. Workflow producers | E | Phase 2 | Phases 3, 4, and 5 |
 | 7. Release | F | Phases 3 to 6 | — |
 | 8. US4 (optional) | G | Phase 4 | Phase 7 |
@@ -363,16 +363,16 @@ Success criteria that are not acceptance scenarios: SC-002 in T044, T064, and T1
 
 - **US1 (P1)**: needs only the foundation. Runs on seeded data.
 - **US2 (P2)**: builds on the page, the endpoint, and the metric foundations of US1 (T026, T028, T034, T036, T037). Runs on seeded data.
-- **US3 (P3)**: its collector needs only the foundation and does not depend on US1 or US2. Two of its tests (T089, T101) compare the answers of `GET /api/v1/dashboard` and need T036. Its visible parts (freshness display, maintainer page) are placed in the page shell of US1 (T037).
+- **US3 (P3)**: its collector needs only the foundation and does not depend on US1 or US2. Two of its tests (T089, T101) compare the answers of `GET /api/v1/dashboard` and need T036. Its visible parts (freshness display, maintainer page) are placed in the page shell of US1 (T037). Its end-to-end tests T100 and T102 read the dashboard endpoint (T036), and T102 also checks the metric values of the delivery section (T042).
 - **US4 (P4, optional)**: reuses the metric calculations of US1 and US2. Nothing depends on it.
 
 ### Order within the phases
 
 - **Phase 1**: T001 → T002 → T003 → T004 → T005 → T007. T006 any time after T001. T008 any time after T005.
 - **Phase 2**: T009 → T010 → T011 → T012 → T013 → T014. T015 to T019 any time after T002. T020 → T021 → T022 → T023 after T013. T024 after T005 and T015; T025 after T007 and T024.
-- **Phase 3**: T026 and T027 first; then T028 to T032; T034 after T028 to T033; T036 after T034 and T035; T038 after T037; T041 after T039; T042 after T038 to T041; T043 after T037. T044 after T020. T045 to T048 after T042, T043, and T044.
+- **Phase 3**: T026 and T027 first; then T028 to T032; T034 after T028 to T033; T036 after T034 and T035; T038 after T037; T041 after T039; T042 after T038 to T041; T043 after T037. T044 after T020. T045 to T048 after T036, T042, T043, and T044.
 - **Phase 4**: T049 first; then T050 to T056; T057 after T054 and T028; T059 after T050 to T058; T060 to T062 after T058; T063 after T059. T065 to T071 after T059 to T064.
-- **Phase 5**: T072 → T073; parsers T074 to T079 any time; T080 and T081 after T073 and their parsers; T082 to T084 after T073, T077, and T079; T085 and T086 after the fetchers; T087 → T088 → T089 → T090; T089 also after T036. T093 → T095 → T096 → T097 → T098 → T099; T094 before T096; T098 also after T087 and T092. T101 after T087 and T036; T103 and T104 after T098; T100 and T102 after T091; T105 after T099.
+- **Phase 5**: T072 → T073; parsers T074 to T079 any time; T080 and T081 after T073 and their parsers; T082 to T084 after T073, T077, and T079; T085 and T086 after the fetchers; T087 → T088 → T089 → T090; T089 also after T036. T093 → T095 → T096 → T097 → T098 → T099; T094 before T096; T098 also after T087 and T092. T101 after T087 and T036; T103 and T104 after T098; T100 and T102 after T091 and T036; T102 also after T042; T105 after T099.
 - **Phase 6**: T106 → T107 → T108; T109 and T110 → T111; T114 after T108 (same workflow file).
 - **Phase 7**: T115 → T116 → T118; T117 and T119 any time; T120 → T121.
 - **Phase 8**: T122 and T123 first; T124 → T125; T127 to T129 after T125 and T126.

@@ -53,8 +53,8 @@ A visitor wants to know whether the AI-assisted development process is under con
 3. **Given** human reviewers raised findings on revisions that the AI reviewer had already reviewed, **When** the visitor views the workflow metrics, **Then** they see the AI review escape rate (the share of reviewed changes with at least one escaped finding) and the number of those findings.
 4. **Given** merged changes in the window, **When** the visitor views the traceability metrics, **Then** they see the share of changes that reference at least one spec ID, and the share of acceptance scenarios covered by at least one automated test.
 5. **Given** merged changes in the window, **When** the visitor views the AI workflow section, **Then** they see the share and count of AI-assisted changes as context.
-6. **Given** both AI-assisted and other changes reach the minimum sample size in the window, **When** the visitor views the comparison, **Then** change lead time and follow-up fix rate are shown side by side for both groups, each with its sample size and a note that the comparison shows correlation, not cause.
-7. **Given** either the AI-assisted or the other group is below the minimum sample size, **When** the visitor views the comparison, **Then** they see "no comparison group available" with a short explanation, and no comparison chart.
+6. **Given** both AI-assisted and other changes reach the minimum sample size for both comparison metrics in the window, **When** the visitor views the comparison, **Then** change lead time and follow-up fix rate are shown side by side for both groups, each with its sample size and a note that the comparison shows correlation, not cause.
+7. **Given** either the AI-assisted or the other group is below the minimum sample size for a comparison metric, **When** the visitor views the comparison, **Then** they see "no comparison group available" with a short explanation, and no comparison chart, for that metric.
 
 ---
 
@@ -68,7 +68,7 @@ The maintainer needs the data to stay current without manual work, and visitors 
 
 **Acceptance Scenarios**:
 
-1. **Given** the system is running normally, **When** a visitor opens the dashboard, **Then** they see when the data was last updated, and that time is no older than the configured refresh interval.
+1. **Given** the system is running normally, **When** a visitor opens the dashboard, **Then** they see when the data was last updated, and that time is no older than the configured refresh interval plus 10 minutes.
 2. **Given** the source platform is unavailable during collection runs, **When** a visitor opens the dashboard, **Then** they see the last successfully collected data, and a visible staleness warning once the last successful collection is older than twice the refresh interval.
 3. **Given** an authenticated maintainer, **When** they trigger a manual refresh, **Then** a collection run starts and is recorded with its trigger, start time, end time, outcome, and item counts.
 4. **Given** an unauthenticated visitor, **When** they attempt to trigger a refresh or any other administrative action, **Then** the action is refused and the attempt is recorded.
@@ -104,6 +104,7 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **AI review re-run on the same revision**: it does not count as a new review–fix round.
 - **AI review with a missing or unreadable result block**: the round is counted, but its findings are not; the change is flagged as having incomplete AI review data instead of being counted as zero findings.
 - **A deployment that fixes an incident and then fails itself**: it counts as an unplanned deployment for deployment rework rate and as a failed deployment for change fail rate.
+- **Incidents that are still open**: they are not part of failed deployment recovery time, which counts resolved incidents only. The deployment that caused an open incident already counts as failed. The number of open incidents is shown as a separate count.
 - **Broken incident or deployment links**: an incident that names an unknown deployment ID, or an unplanned deployment that names an issue that is not an incident, is excluded from the affected metrics and shown as a data-quality warning.
 - **Repeated collection of the same data**: re-running collection never creates duplicates or changes already correct values.
 - **Marker added or removed after merge**: the AI-assistance status and workflow version are re-evaluated on the next collection run.
@@ -132,7 +133,7 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **FR-011**: System MUST display the AI review escape rate: the share of reviewed changes with at least one escaped finding (a human finding raised on a revision that the AI reviewer had already reviewed), together with the number of those findings.
 - **FR-012**: System MUST display the follow-up fix rate of merged changes.
 - **FR-013**: System MUST display the share of merged changes that reference at least one spec ID, and the share of acceptance scenarios covered by at least one automated test.
-- **FR-014**: System MUST compare change lead time and follow-up fix rate between AI-assisted and other changes only when both groups reach the minimum sample size; otherwise it MUST show "no comparison group available" with a short explanation and no comparison chart.
+- **FR-014**: System MUST compare change lead time and follow-up fix rate between AI-assisted and other changes. The rule applies to each of the two metrics on its own: a metric is compared only when both groups reach the minimum sample size for that metric; otherwise the system MUST show "no comparison group available" with a short explanation and no comparison chart for that metric.
 - **FR-015**: System MUST allow comparing the metrics in FR-009 to FR-012 and change lead time between workflow versions, each version with its sample size. *(User Story 4, optional)*
 - **FR-016**: System MUST show a note on every comparison, between AI-assisted and other changes or between workflow versions, stating that it shows correlation, not cause.
 
@@ -176,7 +177,7 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **SC-005**: Repeating a collection run over the same period three times leaves all metric values unchanged.
 - **SC-006**: A security review finds no credentials in the repository, logs, or browser traffic, and confirms that the source-platform access is read-only.
 - **SC-007**: 100% of the administrative attempts that the application refuses appear in the audit records. Requests rejected by the rate limit are not part of this (see Assumptions).
-- **SC-008**: Whenever a comparison group is below the minimum sample size, the dashboard shows "no comparison group available" and no comparison chart, in 100% of cases.
+- **SC-008**: Whenever a comparison group is below the minimum sample size for a comparison metric, the dashboard shows "no comparison group available" and no comparison chart for that metric, in 100% of cases.
 
 ## Assumptions
 
@@ -201,4 +202,5 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **Metric definitions**: the five delivery metrics follow DORA's published definitions; the AI workflow and traceability metrics are project-specific and labelled as such.
 - **Audience**: the dashboard is public and contains only data that is already public in the repository.
 - **Maintainer authentication**: a single maintainer account is enough for version 1.
+- **Administrative actions**: an administrative action in the sense of FR-025 is a sign-in, a sign-out, or a manual refresh. Reading the lists of collection runs and audit records also needs an authenticated maintainer (FR-024), but an allowed read changes nothing and is not recorded. A refused read is recorded like every other refused attempt.
 - **Rate limit on sign-in and administrative requests**: requests to the sign-in and administrative functions are rate-limited before they reach the application, so that an anonymous client cannot fill the audit records with refused attempts. A request rejected by the rate limit never reaches the application. It is not an administrative attempt in the sense of FR-025 and SC-007, and it is recorded in the access log of the proxy in front of the application, not in the audit records. Every attempt that reaches the application and is refused there is recorded in the audit records.
