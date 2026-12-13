@@ -118,7 +118,7 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 
 - **FR-001**: System MUST display the five DORA software delivery metrics for one tracked repository, grouped as throughput (change lead time, deployment frequency, failed deployment recovery time) and instability (change fail rate, deployment rework rate).
 - **FR-002**: Users MUST be able to choose a time window of 7, 30, or 90 days; the default MUST be 30 days.
-- **FR-003**: System MUST show a trend over time for each metric within the selected window.
+- **FR-003**: System MUST show a trend over time for each metric within the selected window. This applies to the delivery metrics and to the AI workflow and traceability metrics alike; only scenario coverage has no trend, because it is a snapshot (see Assumptions).
 - **FR-004**: System MUST show the sample size for every metric value.
 - **FR-005**: System MUST flag a metric as "insufficient data" when its sample size in the window is below 5.
 - **FR-006**: System MUST provide a definition for every metric that states the calculation, the counted events, and the known limitations, reachable in one interaction from the metric.

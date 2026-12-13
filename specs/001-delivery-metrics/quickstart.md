@@ -132,3 +132,4 @@ Needs the GitHub App (read-only, installed on the tracked repository) and its cr
 4. Signing in with the maintainer's GitHub account reaches the maintainer page; signing in with any other account is refused and recorded.
 5. A manual refresh creates a `manual` run and a `collection.trigger` audit record.
 6. Browser developer tools show no credential in any request, response, or script (SC-006).
+7. Response times, measured once and not a CI gate: 50 requests to `GET /api/v1/dashboard` answer in under 300 ms at the 95th percentile, and the dashboard is usable within 2 seconds on a broadband connection ([plan.md, Technical Context](./plan.md#technical-context)).

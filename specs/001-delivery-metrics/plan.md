@@ -33,7 +33,7 @@ Design decisions and their rationale are in [research.md](./research.md). The po
 
 **Project Type**: Web application (one deployable: API + scheduled collector + static front end) with shared libraries and CI helper tools in an Nx monorepo.
 
-**Performance Goals**: Dashboard API responds in under 300 ms at p95 on the VPS; the dashboard is usable within 2 seconds on a broadband connection (supports SC-001); a collection run finishes in under 10 minutes (required by SC-003) and typically in under 1 minute.
+**Performance Goals**: Dashboard API responds in under 300 ms at p95 on the VPS; the dashboard is usable within 2 seconds on a broadband connection (supports SC-001); a collection run finishes in under 10 minutes (required by SC-003) and typically in under 1 minute. The first two goals are measured once after the first deployment (quickstart.md, "Production checks after deployment"); they are not a CI gate.
 
 **Constraints**: Read-only GitHub access limited to the tracked repository (FR-022); no credentials in the browser, logs, or errors (FR-023); no per-person data stored or shown (FR-026); public pages need no sign-in (FR-027); all times in UTC; a failed collection run leaves no partial data (FR-020).
 
