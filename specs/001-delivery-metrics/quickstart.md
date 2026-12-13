@@ -63,7 +63,7 @@ The expected numbers for the golden dataset are hand-calculated and documented n
 ### V2. AI workflow and traceability metrics (US2)
 
 1. On the same page, open the AI workflow section.
-2. **Expect**: AI review findings per reviewed change with the severity distribution; mean and maximum review–fix rounds with a trend; escape rate with the number of human findings; spec reference share; scenario coverage with the commit of its snapshot; AI-assisted share with its count. All match the golden dataset (`001/US2-AS1` to `AS5`).
+2. **Expect**: AI review findings per reviewed change with the severity distribution; mean and maximum review–fix rounds with a trend; escape rate with the number of escaped findings; spec reference share; scenario coverage with the commit of its snapshot; AI-assisted share with its count. All match the golden dataset (`001/US2-AS1` to `AS5`).
 3. **Expect**: follow-up fix rate shows the number of changes still under observation, and its definition states the 14-day lag.
 4. **Expect**: the comparison shows "no comparison group available" with an explanation and no chart, because the golden dataset has fewer than 5 changes that are not AI-assisted (`001/US2-AS7`, SC-008).
 5. Load the variant with a comparison group and reload:

@@ -17,6 +17,7 @@
 - Q: How should an incident record which deployment caused it, and how should a deployment record which incident it was made to fix? → A: Each production deployment has the ID `deploy-<run number>`; an incident issue is created from an issue form with a required "Caused by deployment" field; every deployment is started with a required type input (`planned` or `unplanned`), and an unplanned deployment also requires `resolves-incident: #<issue>`.
 - Q: What syntax should a pull request use to mark that it fixes an earlier merged change? → A: One or more `Fixes-change: #<PR number>` lines in the PR description, prompted by the PR template; a CI check fails if any such line points to an issue or to a pull request that is not merged. Reverts are recognized from GitHub's revert PR text or the `This reverts commit <sha>` commit message.
 - Q: Which timestamp should change lead time start from? → A: The author date of the earliest commit in the pull request.
+- Q: Every revision of a pull request gets a new AI review round, so a human finding that is fixed is always followed by a later round. When does a human finding count for the AI review escape rate? → A: When its review was submitted on a revision that the AI reviewer had already reviewed at that time (an "escaped finding"). Later rounds on newer revisions do not change this. A human finding on a revision the AI reviewer had not yet reviewed is not an escaped finding.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -43,13 +44,13 @@ A visitor wants to know whether the AI-assisted development process is under con
 
 **Why this priority**: This is what makes the dashboard about AI adoption rather than generic delivery. These measures stay meaningful even when all work is AI-assisted, which is the case for this repository.
 
-**Independent Test**: Can be fully tested with a data set containing changes with AI review findings, several review rounds, human findings raised after the AI review, follow-up fixes, and spec references, and checking every value by hand.
+**Independent Test**: Can be fully tested with a data set containing changes with AI review findings, several review rounds, human findings raised on revisions before and after their AI review, follow-up fixes, and spec references, and checking every value by hand.
 
 **Acceptance Scenarios**:
 
 1. **Given** AI review findings exist on changes in the window, **When** the visitor opens the AI workflow section, **Then** they see the average number of AI review findings per reviewed change and their distribution by severity where a severity was given.
 2. **Given** changes went through more than one AI review round, **When** the visitor views the workflow metrics, **Then** they see the average and maximum number of review–fix rounds per reviewed change, with a trend over the window.
-3. **Given** human reviewers raised findings on changes after the AI review had finished, **When** the visitor views the workflow metrics, **Then** they see the AI review escape rate (the share of reviewed changes with at least one human finding raised after the last AI review round) and the number of those findings.
+3. **Given** human reviewers raised findings on revisions that the AI reviewer had already reviewed, **When** the visitor views the workflow metrics, **Then** they see the AI review escape rate (the share of reviewed changes with at least one escaped finding) and the number of those findings.
 4. **Given** merged changes in the window, **When** the visitor views the traceability metrics, **Then** they see the share of changes that reference at least one spec ID, and the share of acceptance scenarios covered by at least one automated test.
 5. **Given** merged changes in the window, **When** the visitor views the AI workflow section, **Then** they see the share and count of AI-assisted changes as context.
 6. **Given** both AI-assisted and other changes reach the minimum sample size in the window, **When** the visitor views the comparison, **Then** change lead time and follow-up fix rate are shown side by side for both groups, each with its sample size and a note that the comparison shows correlation, not cause.
@@ -127,7 +128,7 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **FR-008**: System MUST display the share and the absolute count of AI-assisted merged changes in the selected window, as context.
 - **FR-009**: System MUST display the average number of AI review findings per reviewed change, and their distribution by severity where a severity was given.
 - **FR-010**: System MUST display the average and maximum number of review–fix rounds per reviewed change, with a trend over the window.
-- **FR-011**: System MUST display the AI review escape rate: the share of reviewed changes with at least one human finding raised after the last AI review round, together with the number of those findings.
+- **FR-011**: System MUST display the AI review escape rate: the share of reviewed changes with at least one escaped finding (a human finding raised on a revision that the AI reviewer had already reviewed), together with the number of those findings.
 - **FR-012**: System MUST display the follow-up fix rate of merged changes.
 - **FR-013**: System MUST display the share of merged changes that reference at least one spec ID, and the share of acceptance scenarios covered by at least one automated test.
 - **FR-014**: System MUST compare change lead time and follow-up fix rate between AI-assisted and other changes only when both groups reach the minimum sample size; otherwise it MUST show "no comparison group available" with a short explanation and no comparison chart.
@@ -155,7 +156,7 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 
 - **Tracked Repository**: the single code repository whose delivery is measured; has a name and a refresh interval.
 - **Change**: a unit of work proposed and merged into the main branch (a pull request). Attributes: opened, merged, and deployed times; author type (person, agent, or bot); AI-assisted flag; workflow version; number of AI review rounds; referenced spec IDs; whether it was later followed by a fix.
-- **Review Finding**: a request for a change raised in review. AI findings are the entries of an AI review result block; human findings are comments in a "request changes" review by a person. Attributes: the change it belongs to, source (AI reviewer or human reviewer), the AI review round it belongs to or follows, severity (optional), whether it is attached to a line, time raised.
+- **Review Finding**: a request for a change raised in review. AI findings are the entries of an AI review result block; human findings are comments in a "request changes" review by a person. Attributes: the change it belongs to, source (AI reviewer or human reviewer), the revision it was raised on (for an AI finding, the revision of its review round), severity (optional), whether it is attached to a line, time raised.
 - **Deployment**: a release of the main branch to production. Attributes: ID (`deploy-<run number>`), time, type (planned or unplanned), outcome, planned or unplanned, the incident it was made to resolve (if any), the changes it contains.
 - **Incident**: a production failure linked to a deployment. Attributes: start time, resolution time, the deployment that caused it.
 - **Acceptance Scenario**: a numbered scenario in a spec. Attributes: scenario ID, the spec it belongs to, the automated tests that cover it.
@@ -185,6 +186,7 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **Review–fix round**: each AI review submitted on a new revision (latest commit) of a change counts as one round.
 - **Agent account**: the coding agent opens pull requests from a dedicated agent account, separate from the human maintainer, so that the maintainer can review and approve them. Changes from this account have author type "agent".
 - **Human findings**: a human finding is a comment in a review that requests changes, posted by a person (not the AI reviewer, the agent account, or a bot). Each comment attached to a line counts as one finding. A review that requests changes without any line comment counts as one finding.
+- **Escaped findings**: a human finding is an escaped finding if its review was submitted on a revision (latest commit) that the AI reviewer had already reviewed at that time. The first AI review of that revision decides; a re-run on the same revision does not change it. A later round on a newer revision does not change it either: fixing an escaped finding creates a new revision and a new round, and the finding stays escaped. A human finding on a revision that the AI reviewer had not yet reviewed is not an escaped finding, because the AI review had no chance to raise it. The AI review escape rate counts only escaped findings; the metric definition states this rule.
 - **Spec references**: a change references a spec ID by naming it in its description, for example `001/FR-003` or `001/US2`.
 - **Scenario coverage**: an acceptance scenario is covered if the test suite on the main branch contains a test whose name includes the scenario ID, for example `001/US1-AS3`, and that test passed on the main branch. A skipped test does not cover a scenario. Scenario coverage describes the current state of the main branch; it does not depend on the selected time window and has no trend.
 - **Deployment**: a deployment is a successful run of the production deployment workflow, identified as `deploy-<run number>`; the ID is shown in the run summary. Its outcome is "failed" if it needed immediate intervention (a rollback or a hotfix), which is recorded by an incident naming it. A deployment run is never re-run: a new deployment is always a new run, so one ID identifies exactly one deployment.

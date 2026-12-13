@@ -68,16 +68,16 @@ Indexes: `merged_at`; `merge_commit_sha` (unique); `first_deployment_run_number`
 
 ### `ai_review_round`
 
-One row per commit of a change on which the AI reviewer account submitted a review. Several reviews on the same commit give one row, taken from the latest review.
+One row per commit of a change on which the AI reviewer account submitted a review. Several reviews on the same commit give one row: the result and the findings come from the latest review, the time from the first.
 
 | Column | Type | Null | Description |
 |---|---|---|---|
 | `pr_number` | integer | no | Foreign key to `change`, delete cascades. |
 | `commit_sha` | text | no | Reviewed commit. Primary key together with `pr_number`. |
-| `submitted_at` | timestamptz | no | Submission time of the latest AI review on this commit. |
-| `result_status` | text | no | `valid`, `missing` (no block or more than one), or `invalid` (block fails validation). |
+| `first_submitted_at` | timestamptz | no | Submission time of the first AI review on this commit. A later review on the same commit replaces the result and the findings, but not this time. |
+| `result_status` | text | no | `valid`, `missing` (no block or more than one), or `invalid` (block fails validation). Taken from the latest review on this commit. |
 
-The number of rounds of a change is its number of rows. The "last AI round" is the row with the greatest `submitted_at`.
+The number of rounds of a change is its number of rows.
 
 ### `review_finding`
 
@@ -86,12 +86,12 @@ The number of rounds of a change is its number of rows. The "last AI round" is t
 | `id` | bigint, generated | no | Primary key. Has no meaning outside the database. |
 | `pr_number` | integer | no | Foreign key to `change`, delete cascades. |
 | `source` | text | no | `ai` or `human`. |
-| `round_commit_sha` | text | yes | For `ai`: the round the finding belongs to. Null for `human`. |
+| `commit_sha` | text | yes | The revision the finding was raised on. For `ai`: the commit of the round the finding belongs to. For `human`: the commit the review was submitted on (the review's `commit_id` at GitHub); null if GitHub no longer reports it. |
 | `severity` | text | yes | `high`, `medium`, `low`, or null if none was given. Always null for `human`. |
 | `attached_to_line` | boolean | no | For `ai`: the block entry has a path and a line. For `human`: true for an inline comment, false for a review without inline comments. |
 | `raised_at` | timestamptz | no | Submission time of the review the finding belongs to. |
 
-Validation: `source = 'ai'` requires `round_commit_sha` and an existing `ai_review_round` with `result_status = 'valid'`; `source = 'human'` requires `round_commit_sha` and `severity` to be null.
+Validation: `source = 'ai'` requires `commit_sha` and an existing `ai_review_round` of the same change and commit with `result_status = 'valid'`; `source = 'human'` requires `severity` to be null. A human finding needs no round on its commit, so `commit_sha` is not a foreign key.
 
 Index: `pr_number`.
 
@@ -237,7 +237,7 @@ Calculated in `libs/metrics`, not stored:
 | Unplanned deployment link is **broken** | `resolves_incident_number` names no stored incident. The deployment is excluded from deployment rework rate. |
 | Change is **reviewed** | It has at least one `ai_review_round`. |
 | Change has **incomplete AI review data** | At least one of its rounds has a `result_status` other than `valid`. Excluded from the findings average. |
-| Finding is **after the last AI round** | `source = 'human'` and `raised_at` is later than the greatest `submitted_at` of the change's rounds. |
+| Finding is **escaped** | `source = 'human'`, and the change has an `ai_review_round` with the same `commit_sha` whose `first_submitted_at` is earlier than the finding's `raised_at`. The round's `result_status` does not matter. A finding with a null `commit_sha` is never escaped. |
 | Change is **followed by a fix** | Another change has a `change_fix_link` to it and was merged no more than 14 days after it. |
 | Change is **under observation** | `merged_at + 14 days` is later than `asOf`. |
 | Change is **awaiting deployment** | `first_deployment_run_number` is null. |
@@ -257,7 +257,7 @@ Changes with `author_type = 'bot'` are left out of every metric and reported as 
 | AI-assisted share | AI-assisted changes ÷ changes | Non-bot changes merged in the window |
 | AI review findings per change | Mean of AI findings per change; counts by severity | Reviewed changes merged in the window with complete AI review data |
 | Review–fix rounds | Mean and maximum of rounds per change | Reviewed changes merged in the window |
-| AI review escape rate | Changes with at least one human finding after the last AI round ÷ changes; number of those findings | Reviewed changes merged in the window |
+| AI review escape rate | Changes with at least one escaped finding ÷ changes; number of escaped findings | Reviewed changes merged in the window |
 | Follow-up fix rate | Changes followed by a fix ÷ changes | Non-bot changes whose observation period ended in the window |
 | Spec reference share | Changes with at least one spec reference ÷ changes | Non-bot changes merged in the window |
 | Scenario coverage | Covered scenarios ÷ scenarios | All acceptance scenarios in the snapshot |

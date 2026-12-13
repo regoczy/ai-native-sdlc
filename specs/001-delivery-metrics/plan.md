@@ -120,6 +120,10 @@ Principle I requires behavior to be described in the spec first. Planning made t
 5. **Human findings in a review without inline comments**: a "request changes" review counts as one finding if it has no inline comments, otherwise as one finding per inline comment.
 6. **Deployment re-runs**: a deployment run cannot be re-run; a new deployment always gets a new run number.
 
+The analysis of the task list (`/speckit-analyze`) led to further changes of the spec, also on 2026-12-13; again no requirement ID changed:
+
+7. **Escaped findings**: the AI review escape rate counts a human finding if its review was submitted on a revision that the AI reviewer had already reviewed. The earlier wording ("after the last AI review round") would have counted no finding that was fixed, because every fix gets a new round. See [research.md R18](./research.md#r18-counting-rules-for-ai-review).
+
 ## ADRs to write
 
 Created under `docs/adr/` as part of the implementation tasks (Principle VI):

@@ -57,7 +57,7 @@ type DashboardResponse = {
       bySeverity: { high: number; medium: number; low: number; unspecified: number };
     };
     reviewFixRounds: Metric & { max: number | null };   // unit "per_change", mean
-    aiReviewEscapeRate: Metric & { findingCount: number };
+    aiReviewEscapeRate: Metric & { findingCount: number };   // findingCount: escaped findings
     followUpFixRate: Metric & {
       underObservation: { count: number; alreadyFixed: number };
     };

@@ -317,13 +317,17 @@ Tooling notes for the scaffold:
 - A **round** is one distinct commit on which the AI reviewer account submitted at least one review. If the same commit was reviewed more than once, the latest review is used.
 - **AI findings** of a change are the sum of the findings in the result blocks of its rounds.
 - A review with no block, more than one block, or a block that fails validation gives the round the status `missing` or `invalid`. The round counts; the change is excluded from the findings average and counted as "incomplete AI review data".
-- A **human finding** is an inline comment of a review with state "changes requested" by a person; a review of that kind with no inline comments counts as one finding. It is "after the last AI round" if the review was submitted later than the last AI review.
+- A **human finding** is an inline comment of a review with state "changes requested" by a person; a review of that kind with no inline comments counts as one finding.
+- An **escaped finding** is a human finding whose review was submitted on a commit (the review's `commit_id`) that has an AI review round, later than the first AI review on that commit. The escape rate counts only escaped findings.
 - A **reviewed change** is a merged non-bot change with at least one round.
+
+Why the escape rule compares per revision: the AI review runs on every revision, so the fix of a human finding creates a new revision and a new round. A rule that counts only human findings after the last round of the change would count no finding that was fixed, and the rate would stay near zero. The time of the first AI review on the commit is used, so that a re-run of the AI review on the same commit cannot turn an escaped finding into one that is not.
 
 Known limitations, stated in the metric definitions:
 
 - A finding that the AI reviewer repeats in a later round is counted again.
 - A dismissed review no longer has the state "changes requested" in the API and is not counted.
+- A human review submitted on a revision before the AI review of that revision has arrived is not counted as escaped, even if the AI review then misses the same problem. The same holds for a review for which GitHub no longer reports a commit.
 - The AI reviewer reads untrusted pull request content. A crafted pull request could influence the block it writes. Only blocks in reviews from the configured reviewer account are read, which stops direct forgery but not this indirect path.
 
 ### R19. Tests
