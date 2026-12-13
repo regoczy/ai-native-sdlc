@@ -198,6 +198,8 @@ docs/adr/                         # ADR-0001 to ADR-0005
 
 The AI review workflow itself, the security scans, and the Traefik setup on the VPS belong to the CI/CD work described in the project brief. This feature owns the parts of the workflows listed above and the contract the AI review must follow.
 
+One part of that CI/CD work is scheduled in this feature's [tasks.md](./tasks.md), at the end of the foundation phase: the first version of the AI review workflow (`.github/workflows/ai-review.yml`) and the `tools/repo-ci` script that builds and validates its review body. The AI workflow metrics count only changes that received an AI review, so the review must exist before the first user story pull request.
+
 ## Implementation phasing
 
 Each phase ends in a state that can be demonstrated. `/speckit.tasks` cuts each phase into slices of one pull request.
