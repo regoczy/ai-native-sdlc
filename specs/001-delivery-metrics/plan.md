@@ -49,7 +49,7 @@ Design decisions and their rationale are in [research.md](./research.md). The po
 | II. Small, Traceable Slices | Work can be cut into reviewable slices; scenario IDs reach tests | PASS | Phasing follows the user stories. The traceability report (a contract of this feature) checks scenario-to-test coverage on main. |
 | III. Human Accountability | No automation merges or deploys on its own | PASS | The deploy workflow uses the protected `production` environment. The collector and the dashboard hold no write permission on the repository. |
 | IV. Least Privilege and Secure by Default | Minimum permissions; untrusted content is data; no secrets leak | PASS | GitHub App with five read-only permissions on one repository; OAuth App with no scopes; GitHub access token of the maintainer is discarded after login. PR, review, and issue text is parsed with strict patterns and Zod, never rendered as HTML, and never passed to an agent. Workflow scripts read untrusted text from environment variables, not from inline expressions. |
-| V. Test-Backed Quality | Acceptance scenarios automated; CI gates before review | PASS | Test layers are defined in Technical Context; the golden dataset makes SC-002 checkable. |
+| V. Test-Backed Quality | Acceptance scenarios automated; CI gates before review | PASS | Test layers are defined in Technical Context; the golden dataset makes SC-002 checkable. The security scans are a CI gate from the end of the setup phase. |
 | VI. Auditability | AI involvement declared; actions retained; ADRs for lasting decisions | PASS | Collection runs and audit records are stored and never deleted in version 1 (meets the 90-day minimum). Five ADRs are listed under [ADRs to write](#adrs-to-write). |
 | VII. Honest Metrics | No per-person metrics; definitions, sample sizes, flags, correlation notes | PASS | Author identity is not stored at all, only author type. The API returns no value for a headline metric below the minimum sample size. Every metric states its attribution rule and limitations in its definition. |
 | VIII. Simplicity | Only the constitution's stack; nothing speculative | PASS | No technology outside the stack. One deployable instead of three. Charts are one small SVG component. Supporting libraries are listed with reasons in research.md. |
@@ -198,7 +198,10 @@ docs/adr/                         # ADR-0001 to ADR-0005
 
 The AI review workflow itself, the security scans, and the Traefik setup on the VPS belong to the CI/CD work described in the project brief. This feature owns the parts of the workflows listed above and the contract the AI review must follow.
 
-One part of that CI/CD work is scheduled in this feature's [tasks.md](./tasks.md), at the end of the foundation phase: the first version of the AI review workflow (`.github/workflows/ai-review.yml`) and the `tools/repo-ci` script that builds and validates its review body. The AI workflow metrics count only changes that received an AI review, so the review must exist before the first user story pull request.
+Two parts of that CI/CD work are scheduled in this feature's [tasks.md](./tasks.md):
+
+- At the end of the setup phase: the security scan workflow (`.github/workflows/security.yml`) with dependency review, secret scanning, and CodeQL. The constitution makes the security scans a gate for every slice (Principles IV and V), so they must exist before the first pull request of the foundation phase. Automated dependency updates (Renovate or Dependabot) stay in the CI/CD work.
+- At the end of the foundation phase: the first version of the AI review workflow (`.github/workflows/ai-review.yml`) and the `tools/repo-ci` script that builds and validates its review body. The AI workflow metrics count only changes that received an AI review, so the review must exist before the first user story pull request.
 
 ## Implementation phasing
 
