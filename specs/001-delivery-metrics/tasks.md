@@ -97,9 +97,10 @@ The AI review workflow (T024, T025) belongs to the CI/CD work of the project bri
 - [ ] T020 Create the golden dataset `base` in `tools/seed/golden/base.ts` and describe it in `tools/seed/golden/README.md` (research.md R7): rows for every fact table and for `collection_run`, built as a function of the load day so that all dates are offsets
   - The dataset contains every display state named in research.md R7 and every expectation of quickstart.md V1 to V4, including two workflow versions of which one has fewer than 5 changes
   - The human findings cover both sides of the escape rule (data-model.md "Derived values"): an escaped finding whose fix is followed by a later AI review round, and a finding on a revision that the AI reviewer had not yet reviewed
-  - Anchor every timestamp to UTC midnight of the load day and put no fact where its window, bucket, or observation state would depend on the time of day of the load (for example no fact on the load day and no merge exactly 14 days before it)
+  - Anchor every fact timestamp to UTC midnight of the load day and put no fact where its window, bucket, or observation state would depend on the time of day of the load (for example no fact on the load day and no merge exactly 14 days before it)
+  - The one exception is the last successful `collection_run`: it finishes at the load time, so that `asOf` lies within the refresh interval and the data is not stale (T100)
   - The README lists every row group and the display state it is there to produce; hand-calculated metric values are added by T044, T064, and T126
-- [ ] T021 Add the golden dataset variants `mixed` (at least 5 changes that are not AI-assisted in both comparison metrics) and `stale` (last successful run older than twice the refresh interval) in `tools/seed/golden/variants.ts`, each as a small difference to `base`, and describe them in `tools/seed/golden/README.md`
+- [ ] T021 Add the golden dataset variants `mixed` (at least 5 changes that are not AI-assisted in both comparison metrics) and `stale` (every timestamp of `base` moved back by 24 hours, so that the last successful run is older than twice the refresh interval and all metric values equal those of `base`) in `tools/seed/golden/variants.ts`, each as a small difference to `base`, and describe them in `tools/seed/golden/README.md`
 - [ ] T022 Implement the seed loader in `tools/seed/src/load.ts` with the Nx target `seed:load` and the option `--variant=base|mixed|stale` (default `base`): it replaces the content of all fact tables and of `collection_run` in one transaction and refuses to run when `APP_ENV=production` (research.md R7); it may import the table types of `apps/api/src/db/tables.ts` as a type-only import
 - [ ] T023 Set up the end-to-end harness in `apps/web-e2e/playwright.config.ts`, `apps/web-e2e/src/global-setup.ts`, and `apps/web-e2e/src/support/seed.ts`, and add the `e2e` job to `.github/workflows/ci.yml`: the global setup migrates the database and loads `base`; API and web start with the collector disabled; a second Playwright project runs variant tests serially after the others, and each of those tests loads its variant first
 
@@ -347,7 +348,7 @@ Success criteria that are not acceptance scenarios: SC-002 in T044, T064, and T1
 | 2. Foundational | A | Phase 1 | — |
 | 3. US1 | B | Phase 2 | Phases 5 and 6 |
 | 4. US2 | C | Phase 3 | Phases 5 and 6 |
-| 5. US3 | D | Phase 2; T037 for T091, T099, T100, T102, and T105 | Phases 3, 4, and 6 |
+| 5. US3 | D | Phase 2; T036 for T089 and T101; T037 for T091, T099, T100, T102, and T105 | Phases 3, 4, and 6 |
 | 6. Workflow producers | E | Phase 2 | Phases 3, 4, and 5 |
 | 7. Release | F | Phases 3 to 6 | — |
 | 8. US4 (optional) | G | Phase 4 | Phase 7 |
@@ -356,7 +357,7 @@ Success criteria that are not acceptance scenarios: SC-002 in T044, T064, and T1
 
 - **US1 (P1)**: needs only the foundation. Runs on seeded data.
 - **US2 (P2)**: builds on the page, the endpoint, and the metric foundations of US1 (T026, T028, T034, T036, T037). Runs on seeded data.
-- **US3 (P3)**: its collector needs only the foundation and does not depend on US1 or US2. Its visible parts (freshness display, maintainer page) are placed in the page shell of US1 (T037).
+- **US3 (P3)**: its collector needs only the foundation and does not depend on US1 or US2. Two of its tests (T089, T101) compare the answers of `GET /api/v1/dashboard` and need T036. Its visible parts (freshness display, maintainer page) are placed in the page shell of US1 (T037).
 - **US4 (P4, optional)**: reuses the metric calculations of US1 and US2. Nothing depends on it.
 
 ### Order within the phases
@@ -365,7 +366,7 @@ Success criteria that are not acceptance scenarios: SC-002 in T044, T064, and T1
 - **Phase 2**: T009 → T010 → T011 → T012 → T013 → T014. T015 to T019 any time after T002. T020 → T021 → T022 → T023 after T013. T024 after T005 and T015; T025 after T007 and T024.
 - **Phase 3**: T026 and T027 first; then T028 to T032; T034 after T028 to T033; T036 after T034 and T035; T038 after T037; T041 after T039; T042 after T038 to T041; T043 after T037. T044 after T020. T045 to T048 after T042, T043, and T044.
 - **Phase 4**: T049 first; then T050 to T056; T057 after T054 and T028; T059 after T050 to T058; T060 to T062 after T058; T063 after T059. T065 to T071 after T059 to T064.
-- **Phase 5**: T072 → T073; parsers T074 to T079 any time; T080 and T081 after T073 and their parsers; T082 to T084 after T073, T077, and T079; T085 and T086 after the fetchers; T087 → T088 → T089 → T090. T093 → T095 → T096 → T097 → T098 → T099; T094 before T096. T101 after T087; T103 and T104 after T098; T100 and T102 after T091; T105 after T099.
+- **Phase 5**: T072 → T073; parsers T074 to T079 any time; T080 and T081 after T073 and their parsers; T082 to T084 after T073, T077, and T079; T085 and T086 after the fetchers; T087 → T088 → T089 → T090; T089 also after T036. T093 → T095 → T096 → T097 → T098 → T099; T094 before T096; T098 also after T087 and T092. T101 after T087 and T036; T103 and T104 after T098; T100 and T102 after T091; T105 after T099.
 - **Phase 6**: T106 → T107 → T108; T109 and T110 → T111; T114 after T108 (same workflow file).
 - **Phase 7**: T115 → T116 → T118; T117 and T119 any time; T120 → T121.
 - **Phase 8**: T122 and T123 first; T124 → T125; T127 to T129 after T125 and T126.
@@ -423,6 +424,7 @@ Task: "T075 Pull request description"   Task: "T078 Account classification"
 Task: "T076 Commits"                    Task: "T079 Artifact reader"
 
 # The collector stream (T072 to T090) and the sign-in stream (T092 to T099) share no file except config.ts.
+# The sign-in stream needs the collector only once: T098 starts the collection run of T087.
 ```
 
 ## Parallel Example: User Story 4
