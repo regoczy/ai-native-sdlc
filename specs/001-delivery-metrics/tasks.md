@@ -139,7 +139,11 @@ Every metric task (T028 to T032) delivers three things in one file: the calculat
 - [ ] T032 [P] [US1] Implement deployment rework rate in `libs/metrics/src/lib/delivery/deployment-rework-rate.ts`, with the exclusions for a deployment record that is not valid and for a broken incident link (FR-001, FR-004, FR-006)
 - [ ] T033 [P] [US1] Implement the first part of `DashboardResponse` in `libs/contracts/src/lib/dashboard/dashboard-response.ts` per contracts/dashboard-api.md: `meta`, `delivery`, `context` (`botChangesExcluded`, `awaitingDeployment`, `openIncidents`), and `dataQuality`; the remaining sections are added by T058
 - [ ] T034 [US1] Implement `computeDashboard` in `libs/metrics/src/lib/dashboard.ts` and the registry of definitions in `libs/metrics/src/lib/definitions.ts`: from facts, `asOf`, and the window length it returns the delivery section, the three context values of T033, and the data-quality warnings for deployment records and incident links (at most 20 references per warning); the function is pure (research.md R15)
-- [ ] T035 [P] [US1] Implement the facts repository in `apps/api/src/dashboard/facts.repository.ts`: reads the facts of the last 120 days and `asOf` (data-model.md `collection_run`: latest `finished_at` of a succeeded run) with Kysely; integration test against PostgreSQL
+- [ ] T035 [P] [US1] Implement the facts repository in `apps/api/src/dashboard/facts.repository.ts`: reads `asOf` (data-model.md `collection_run`: latest `finished_at` of a succeeded run) and the facts of the 120 days before it with Kysely; integration test against PostgreSQL
+  - Deployments are selected by `deployed_at`, with their commits
+  - Changes are selected by `merged_at`, with their rounds, their findings, and the fix links that name them; an older change is also read if its first deployment is among the selected deployments or if it is still awaiting deployment
+  - Incidents are selected by `opened_at`; an older incident is also read if a selected deployment caused it or was made to resolve it
+  - The scenario snapshot is read whole
 - [ ] T036 [US1] Implement `GET /api/v1/dashboard` in `apps/api/src/dashboard/dashboard.controller.ts`, `dashboard.service.ts`, and `dashboard.module.ts` per contracts/dashboard-api.md: `window` validation (`400`, default 30), `meta` from configuration including `asOf` and `stale`, the response before the first successful run, `ETag`, and `Cache-Control`; the integration test validates the response against the schema of T033 and sends no cookie, because the public endpoints need no sign-in (FR-001 to FR-005, FR-021, FR-027)
 - [ ] T037 [P] [US1] Implement the dashboard page shell in `apps/web/src/app/dashboard/dashboard.service.ts`, `apps/web/src/app/dashboard/dashboard.page.ts`, `apps/web/src/app/app.routes.ts`, and `apps/web/src/styles.css`: one request per window, signals for loading, error, and data, a header with product name and repository, and the statement that all times are UTC (research.md R16)
 - [ ] T038 [US1] Implement the window selector in `apps/web/src/app/dashboard/window-selector.component.ts`: 7, 30, or 90 days, default 30, kept in the query parameter `?window=` (FR-002)
@@ -285,7 +289,7 @@ No test in this phase uses the network. GitHub is replaced by the fixture-backed
 - [ ] T118 Replace the placeholder deploy step in `.github/workflows/deploy.yml`: build the image, push it to GHCR tagged with the commit, and update the Compose stack on the VPS; secrets come from the `production` environment, and the job has only the permissions it needs to read the repository and write the package
 - [ ] T119 [P] Write the production setup guide `deploy/README.md`: the GitHub App with its five read-only permissions on this repository only, the OAuth App without scopes, the `production` environment with its required reviewer, the labels `incident` and `ai-assisted`, the access log of Traefik (it is the only record of requests that the rate limit rejects; spec.md "Rate limit on sign-in and administrative requests"), and every variable of the environment file with its meaning but without a value (FR-022, FR-025)
 - [ ] T120 Run the validation scenarios V1 to V5 of `specs/001-delivery-metrics/quickstart.md` on a clean checkout and fix every deviation, in the code or in `quickstart.md`; this task opens a pull request only if something must change
-- [ ] T121 Deploy for the first time with human approval, then run V6 and "Production checks after deployment" of `specs/001-delivery-metrics/quickstart.md` against the public URL: the first real collection run succeeds, a second run leaves the values unchanged, neither the logs nor the browser traffic contain a credential, and the response times meet the performance goals of plan.md "Technical Context" (SC-003, SC-005, SC-006); this task opens a pull request only if something must change
+- [ ] T121 Deploy for the first time with human approval, then run V6 and "Production checks after deployment" of `specs/001-delivery-metrics/quickstart.md` against the public URL: the first real collection run succeeds, a second run leaves the values unchanged, neither the logs nor the browser traffic contain a credential, and the response times meet the performance goals of plan.md "Technical Context", and a first-time visitor finds the change lead time and its definition within 30 seconds (SC-001, SC-003, SC-005, SC-006); this task opens a pull request only if something must change
 
 **Checkpoint**: The public dashboard shows real data, and "last updated" stays within the refresh interval plus 10 minutes.
 
@@ -340,7 +344,7 @@ Every acceptance scenario of spec 001 and the task that adds its test. The trace
 | `001/US4-AS2` | T128 | End-to-end | `apps/web-e2e/src/us4-as2-version-insufficient-data.spec.ts` |
 | `001/US4-AS3` | T129 | End-to-end | `apps/web-e2e/src/us4-as3-correlation-note.spec.ts` |
 
-Success criteria that are not acceptance scenarios: SC-002 in T044, T064, and T126; SC-004 in T101 and T102; SC-005 in T089; SC-006 in T008, T090, and T121; SC-007 in T104; SC-008 in T071; SC-003 in T121.
+Success criteria that are not acceptance scenarios: SC-002 in T044, T064, and T126; SC-004 in T101 and T102; SC-005 in T089; SC-006 in T008, T090, and T121; SC-007 in T104; SC-008 in T071; SC-003 in T121. SC-001 is checked in two parts: T047 proves that the definition is one interaction away, and T121 runs the manual 30-second check of quickstart.md "Production checks after deployment".
 
 ---
 
@@ -464,7 +468,7 @@ The MVP is a demonstration on seeded data. It is not deployed to production, bec
 
 ### Order for one maintainer with agents
 
-The workflow producers decide when real data starts to exist: every pull request merged before the template (T113), and every deployment made before the deployment record (T111), is collected with less information. Starting phase 6 early, beside US1, gives the dashboard more complete history at release time. A workable order is: phases 1 and 2, then T112 to T114 and T106 to T108, then phases 3, 4, and 5, then the rest of phase 6, then phase 7.
+The workflow producers decide when real data starts to exist: every pull request merged before the template (T113), and every deployment made before the deployment record (T111), is collected with less information. Starting phase 6 early, beside US1, gives the dashboard more complete history at release time. A workable order is: phases 1 and 2, then T112, T113, T106 to T108, and T114, then phases 3, 4, and 5, then the rest of phase 6, then phase 7.
 
 ---
 

@@ -43,7 +43,7 @@ Design decisions and their rationale are in [research.md](./research.md). The po
 
 | Principle | Gate | Status | How the plan meets it |
 |---|---|---|---|
-| I. Spec-First | Plan implements only what spec 001 describes | PASS | Six places where planning made the spec more precise are listed under [Spec amendments](#spec-amendments). They were added to the spec before `/speckit-tasks`. |
+| I. Spec-First | Plan implements only what spec 001 describes | PASS | The places where planning and the analysis of the task list made the spec more precise are listed under [Spec amendments](#spec-amendments). All of them were added to the spec before implementation started. |
 | II. Small, Traceable Slices | Work can be cut into reviewable slices; scenario IDs reach tests | PASS | Phasing follows the user stories. The traceability report (a contract of this feature) checks scenario-to-test coverage on main. |
 | III. Human Accountability | No automation merges or deploys on its own | PASS | The deploy workflow uses the protected `production` environment. The collector and the dashboard hold no write permission on the repository. |
 | IV. Least Privilege and Secure by Default | Minimum permissions; untrusted content is data; no secrets leak | PASS | GitHub App with five read-only permissions on one repository; OAuth App with no scopes; GitHub access token of the maintainer is discarded after login. PR, review, and issue text is parsed with strict patterns and Zod, never rendered as HTML, and never passed to an agent. Workflow scripts read untrusted text from environment variables, not from inline expressions. |
@@ -226,7 +226,7 @@ Each phase ends in a state that can be demonstrated. `/speckit-tasks` cuts each 
 | A. Foundation | Nx workspace, `libs/contracts`, database schema and migrations, configuration, CI skeleton, security scan workflow, golden dataset and seed tool, AI review workflow | — |
 | B. US1 (P1) | Delivery metrics in `libs/metrics`; dashboard endpoint; Angular page with window selector, metric cards, trend chart, definitions, "insufficient data" and "no deployments" states | A |
 | C. US2 (P2) | AI workflow and traceability metrics; AI-assisted comparison with its "no comparison group available" state; context counts | B |
-| D. US3 (P3) | Collector (GitHub App client, parsers, run orchestration, schedule); freshness and staleness; OAuth sign-in; manual refresh; audit records; maintainer page | A (parallel to B and C after A) |
+| D. US3 (P3) | Collector (GitHub App client, parsers, run orchestration, schedule); freshness and staleness; OAuth sign-in; manual refresh; audit records; maintainer page | A (parallel to B and C after A). Only its end-to-end tests and its visible parts need the dashboard endpoint and the page of B. |
 | E. Workflow producers | `tools/repo-ci` scripts; deploy record step and re-run guard; traceability report job; incident form; PR template; `Fixes-change` check | A (parallel to B–D) |
 | F. Release | Container image, Compose file, Traefik labels, production configuration; first real collection | B–E |
 | G. US4 (P4, optional) | Workflow version comparison endpoint and view | C. Nothing depends on G. |

@@ -9,6 +9,7 @@ Rules that apply to every table:
 - All timestamps are `timestamptz` in UTC.
 - Fact tables hold no login, user ID, name, avatar, pull request title, or comment text ([research.md R12](./research.md#r12-author-type-only)).
 - Fact tables are written only by the collector, inside the single transaction of a run.
+- A column whose description lists a closed set of values (for example `valid`, `missing`, or `invalid`) accepts only these values. The migration states this as a `CHECK` constraint, like the rules in the "Validation" lines.
 
 ## Overview
 
@@ -121,7 +122,7 @@ One row per successful run of the production deploy workflow.
 | `type` | text | yes | `planned` or `unplanned`. Null unless `record_status = 'valid'`. |
 | `resolves_incident_number` | integer | yes | Issue number from the record. Set only for `unplanned`. |
 
-Validation: `type = 'unplanned'` requires `resolves_incident_number`; `type = 'planned'` requires it to be null.
+Validation: `type` is set if and only if `record_status = 'valid'`; `type = 'unplanned'` requires `resolves_incident_number`; any other `type`, including null, requires it to be null.
 
 A stored deployment with `record_status = 'valid'` is never read from GitHub again. One with `missing` or `invalid` is retried on later runs while it is inside the collection horizon.
 
