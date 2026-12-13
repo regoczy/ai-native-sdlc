@@ -63,7 +63,7 @@ The expected numbers for the golden dataset are hand-calculated and documented n
 ### V2. AI workflow and traceability metrics (US2)
 
 1. On the same page, open the AI workflow section.
-2. **Expect**: AI review findings per reviewed change with the severity distribution; mean and maximum review–fix rounds with a trend; escape rate with the number of human findings; spec reference share; scenario coverage with the commit of its snapshot; AI-assisted share with its count. All match the golden dataset (`001/US2-AS1` to `AS5`).
+2. **Expect**: AI review findings per reviewed change with the severity distribution; mean and maximum review–fix rounds with a trend; escape rate with the number of escaped findings; spec reference share; scenario coverage with the commit of its snapshot; AI-assisted share with its count. All match the golden dataset (`001/US2-AS1` to `AS5`).
 3. **Expect**: follow-up fix rate shows the number of changes still under observation, and its definition states the 14-day lag.
 4. **Expect**: the comparison shows "no comparison group available" with an explanation and no chart, because the golden dataset has fewer than 5 changes that are not AI-assisted (`001/US2-AS7`, SC-008).
 5. Load the variant with a comparison group and reload:
@@ -119,7 +119,7 @@ pnpm nx test repo-ci            # producers create documents that pass the same 
 Needs the GitHub App (read-only, installed on the tracked repository) and its credentials in `.env`. Do this against a database that holds no seed data.
 
 1. Set `COLLECTOR_ENABLED=true`, `GITHUB_REPOSITORY`, `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY`, `AGENT_ACCOUNT_ID`, `AI_REVIEWER_ACCOUNT_ID`, `DEPLOY_WORKFLOW_FILE`, `CI_WORKFLOW_FILE`.
-2. Start the API and wait for the first run (it starts shortly after startup).
+2. Start the API and wait for the first run (it starts 30 seconds after startup).
 3. **Expect**: one `collection_run` with outcome `succeeded` and plausible item counts; the dashboard shows real values and the time of that run.
 4. Restart the API so that a second run happens. **Expect**: identical values (SC-005).
 5. Inspect the API log. **Expect**: no token, key, or `Authorization` header (SC-006).
@@ -132,3 +132,6 @@ Needs the GitHub App (read-only, installed on the tracked repository) and its cr
 4. Signing in with the maintainer's GitHub account reaches the maintainer page; signing in with any other account is refused and recorded.
 5. A manual refresh creates a `manual` run and a `collection.trigger` audit record.
 6. Browser developer tools show no credential in any request, response, or script (SC-006).
+7. Read-only access: the installation page of the GitHub App shows this repository as the only repository and exactly five repository permissions, all read-only (Metadata, Contents, Pull requests, Issues, Actions) (SC-006, FR-022).
+8. Response times, measured once and not a CI gate: 50 requests to `GET /api/v1/dashboard` answer in under 300 ms at the 95th percentile, and the dashboard shows the five delivery metrics within 2 seconds of the start of navigation, in desktop Chrome without network throttling ([plan.md, Technical Context](./plan.md#technical-context)).
+9. First-time visitor, checked once by hand: a person who has not seen the dashboard before opens the public URL and finds the current change lead time and its definition within 30 seconds, without help (SC-001).

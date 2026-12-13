@@ -57,7 +57,7 @@ type DashboardResponse = {
       bySeverity: { high: number; medium: number; low: number; unspecified: number };
     };
     reviewFixRounds: Metric & { max: number | null };   // unit "per_change", mean
-    aiReviewEscapeRate: Metric & { findingCount: number };
+    aiReviewEscapeRate: Metric & { findingCount: number };   // findingCount: escaped findings
     followUpFixRate: Metric & {
       underObservation: { count: number; alreadyFixed: number };
     };
@@ -79,7 +79,7 @@ type DashboardResponse = {
     awaitingDeployment: number[];           // pull request numbers
     changesWithoutAiReview: number;         // merged in the window
     changesWithIncompleteAiReviewData: number;
-    openIncidents: number;
+    openIncidents: number;                  // all incidents open at asOf; not windowed
   };
   dataQuality: Array<{
     code: DataQualityCode;
@@ -126,7 +126,17 @@ type DataQualityCode =
 
 Rules:
 
-- **Status** (FR-005): `sampleSize` 0 gives `no_data`; 1 to 4 gives `insufficient_data`; 5 or more gives `ok`. `value` is `null` unless the status is `ok`. For the delivery metrics, `no_data` is shown as "no deployments in this period".
+- **Status** (FR-005): `sampleSize` 0 gives `no_data`; 1 to 4 gives `insufficient_data`; 5 or more gives `ok`. `value` is `null` unless the status is `ok`.
+- **Text for `no_data` in the delivery section**: the page chooses the text; the response carries no text.
+
+  | Situation | Shown as |
+  |---|---|
+  | The window has no deployments (`deploymentFrequency.sampleSize` is 0) | All five metrics: "no deployments in this period" |
+  | Deployments exist, `changeLeadTime` is `no_data` | "no changes deployed in this period" |
+  | Deployments exist, `failedDeploymentRecoveryTime` is `no_data` | "no resolved incidents in this period" |
+  | Deployments exist, `deploymentReworkRate` is `no_data` | "no deployments with complete deployment data in this period" |
+
+  `deploymentFrequency` and `changeFailRate` count all deployments, so they are `no_data` only in the first situation.
 - **Trend**: daily buckets for 7 and 30 days; 7-day buckets counted back from the window end for 90 days (13 buckets, the oldest marked `partial`). The bucket that contains `asOf` is `partial`. For `deploymentFrequency` the bucket value is the number of deployments and `lowSample` is always `false`.
 - **Comparison** (FR-014): a metric is `available` only if both groups have a sample of at least 5 under that metric's own attribution rule; otherwise it is `no_comparison_group` and the page draws no chart for it.
 - **Attribution** follows [plan.md](../plan.md#window-attribution).
@@ -170,7 +180,7 @@ Design: [research.md R1](../research.md#r1-maintainer-authentication).
 
 ## Maintainer endpoints
 
-Every request to `/api/admin/*` needs a valid session cookie. `POST` requests also need an `Origin` header equal to the public base URL.
+Every request to `/api/admin/*`, and `POST /api/auth/logout`, needs a valid session cookie. `POST` requests also need an `Origin` header equal to the public base URL.
 
 | Situation | Response | Audit record |
 |---|---|---|
@@ -178,6 +188,8 @@ Every request to `/api/admin/*` needs a valid session cookie. `POST` requests al
 | `Origin` missing or different on a `POST` | `403` | `admin.access`, `refused` |
 | `POST /api/admin/collection-runs`, no run in progress | `202 { "runId": number }` | `collection.trigger`, `allowed` |
 | `POST /api/admin/collection-runs`, a run is in progress | `409` | `collection.trigger`, `refused`, `run_already_in_progress` |
+
+In production the proxy in front of the application rate-limits `/api/auth/*` and `/api/admin/*` ([research.md R20](../research.md#r20-deployment-of-the-application)). A request it rejects gets `429` from the proxy, does not reach the application, and writes no audit record; it appears in the access log of the proxy.
 
 ```ts
 type CollectionRun = {

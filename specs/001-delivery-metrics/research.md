@@ -46,7 +46,7 @@ Details:
 4. writes everything in one transaction, including the update of the run row to `succeeded`;
 5. on any error rolls back, marks the run `failed` with a sanitized message, and releases the lock.
 
-The first run starts shortly after the application starts; later runs follow the interval. A manual refresh starts the same run with trigger `manual` and returns at once; if a run is already in progress it is refused.
+The first run starts 30 seconds after the application starts; later runs follow the interval. A manual refresh starts the same run with trigger `manual` and returns at once; if a run is already in progress it is refused.
 
 A run has an overall time limit of 10 minutes. A `running` row left by a crashed process is marked `failed` by the next run, which can tell it is orphaned because it holds the lock itself.
 
@@ -317,13 +317,17 @@ Tooling notes for the scaffold:
 - A **round** is one distinct commit on which the AI reviewer account submitted at least one review. If the same commit was reviewed more than once, the latest review is used.
 - **AI findings** of a change are the sum of the findings in the result blocks of its rounds.
 - A review with no block, more than one block, or a block that fails validation gives the round the status `missing` or `invalid`. The round counts; the change is excluded from the findings average and counted as "incomplete AI review data".
-- A **human finding** is an inline comment of a review with state "changes requested" by a person; a review of that kind with no inline comments counts as one finding. It is "after the last AI round" if the review was submitted later than the last AI review.
+- A **human finding** is an inline comment of a review with state "changes requested" by a person; a review of that kind with no inline comments counts as one finding.
+- An **escaped finding** is a human finding whose review was submitted on a commit (the review's `commit_id`) that has an AI review round, later than the first AI review on that commit. The escape rate counts only escaped findings.
 - A **reviewed change** is a merged non-bot change with at least one round.
+
+Why the escape rule compares per revision: the AI review runs on every revision, so the fix of a human finding creates a new revision and a new round. A rule that counts only human findings after the last round of the change would count no finding that was fixed, and the rate would stay near zero. The time of the first AI review on the commit is used, so that a re-run of the AI review on the same commit cannot turn an escaped finding into one that is not.
 
 Known limitations, stated in the metric definitions:
 
 - A finding that the AI reviewer repeats in a later round is counted again.
 - A dismissed review no longer has the state "changes requested" in the API and is not counted.
+- A human review submitted on a revision before the AI review of that revision has arrived is not counted as escaped, even if the AI review then misses the same problem. The same holds for a review for which GitHub no longer reports a commit.
 - The AI reviewer reads untrusted pull request content. A crafted pull request could influence the block it writes. Only blocks in reviews from the configured reviewer account are read, which stops direct forgery but not this indirect path.
 
 ### R19. Tests
@@ -346,6 +350,6 @@ User Story 3 scenarios that need a GitHub response (manual refresh, source unava
 
 - One origin for page and API: no CORS, simple cookie rules.
 - The database is not reachable from outside the Compose network.
-- The rate limit bounds how fast an anonymous client can create audit records for refused attempts. Requests stopped by the proxy never reach the application and appear in the proxy's access log instead; SC-007 applies to attempts the application refuses.
+- The rate limit bounds how fast an anonymous client can create audit records for refused attempts. Requests stopped by the proxy never reach the application and appear in the proxy's access log instead; SC-007 applies to attempts the application refuses. The spec states this under Assumptions ("Rate limit on sign-in and administrative requests"), and the production setup guide says how to enable the access log.
 
 **Alternatives considered**: *Separate web server container for the front end* (one more image and routing rules); *separate database roles for migration and runtime* (little gain for a database that holds only public data and audit records).
