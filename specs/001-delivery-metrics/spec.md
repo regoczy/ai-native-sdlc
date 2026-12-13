@@ -175,7 +175,7 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **SC-004**: When the source platform is unavailable, the dashboard still loads with the last known data and a staleness warning in 100% of attempts.
 - **SC-005**: Repeating a collection run over the same period three times leaves all metric values unchanged.
 - **SC-006**: A security review finds no credentials in the repository, logs, or browser traffic, and confirms that the source-platform access is read-only.
-- **SC-007**: 100% of refused administrative attempts appear in the audit records.
+- **SC-007**: 100% of the administrative attempts that the application refuses appear in the audit records. Requests rejected by the rate limit are not part of this (see Assumptions).
 - **SC-008**: Whenever a comparison group is below the minimum sample size, the dashboard shows "no comparison group available" and no comparison chart, in 100% of cases.
 
 ## Assumptions
@@ -201,3 +201,4 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **Metric definitions**: the five delivery metrics follow DORA's published definitions; the AI workflow and traceability metrics are project-specific and labelled as such.
 - **Audience**: the dashboard is public and contains only data that is already public in the repository.
 - **Maintainer authentication**: a single maintainer account is enough for version 1.
+- **Rate limit on sign-in and administrative requests**: requests to the sign-in and administrative functions are rate-limited before they reach the application, so that an anonymous client cannot fill the audit records with refused attempts. A request rejected by the rate limit never reaches the application. It is not an administrative attempt in the sense of FR-025 and SC-007, and it is recorded in the access log of the proxy in front of the application, not in the audit records. Every attempt that reaches the application and is refused there is recorded in the audit records.

@@ -189,6 +189,8 @@ Every request to `/api/admin/*` needs a valid session cookie. `POST` requests al
 | `POST /api/admin/collection-runs`, no run in progress | `202 { "runId": number }` | `collection.trigger`, `allowed` |
 | `POST /api/admin/collection-runs`, a run is in progress | `409` | `collection.trigger`, `refused`, `run_already_in_progress` |
 
+In production the proxy in front of the application rate-limits `/api/auth/*` and `/api/admin/*` ([research.md R20](../research.md#r20-deployment-of-the-application)). A request it rejects gets `429` from the proxy, does not reach the application, and writes no audit record; it appears in the access log of the proxy.
+
 ```ts
 type CollectionRun = {
   id: number;

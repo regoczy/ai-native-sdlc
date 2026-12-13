@@ -350,6 +350,6 @@ User Story 3 scenarios that need a GitHub response (manual refresh, source unava
 
 - One origin for page and API: no CORS, simple cookie rules.
 - The database is not reachable from outside the Compose network.
-- The rate limit bounds how fast an anonymous client can create audit records for refused attempts. Requests stopped by the proxy never reach the application and appear in the proxy's access log instead; SC-007 applies to attempts the application refuses.
+- The rate limit bounds how fast an anonymous client can create audit records for refused attempts. Requests stopped by the proxy never reach the application and appear in the proxy's access log instead; SC-007 applies to attempts the application refuses. The spec states this under Assumptions ("Rate limit on sign-in and administrative requests"), and the production setup guide says how to enable the access log.
 
 **Alternatives considered**: *Separate web server container for the front end* (one more image and routing rules); *separate database roles for migration and runtime* (little gain for a database that holds only public data and audit records).

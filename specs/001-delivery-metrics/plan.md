@@ -124,6 +124,7 @@ The analysis of the task list (`/speckit-analyze`) led to further changes of the
 
 7. **Escaped findings**: the AI review escape rate counts a human finding if its review was submitted on a revision that the AI reviewer had already reviewed. The earlier wording ("after the last AI review round") would have counted no finding that was fixed, because every fix gets a new round. See [research.md R18](./research.md#r18-counting-rules-for-ai-review).
 8. **Delivery metrics with deployments but nothing to measure**: the metric names what is missing ("no changes deployed", "no resolved incidents", "no deployments with complete deployment data") instead of "no deployments in this period". Without this, a period with deployments and no incident would have shown a false text for failed deployment recovery time. See [contracts/dashboard-api.md](./contracts/dashboard-api.md).
+9. **Rate limit on sign-in and administrative requests**: a request rejected by the rate limit of the proxy does not reach the application and is recorded in the proxy's access log, not in the audit records. SC-007 now says "attempts that the application refuses". Before, this limit of SC-007 was stated only in [research.md R20](./research.md#r20-deployment-of-the-application).
 
 ## ADRs to write
 
