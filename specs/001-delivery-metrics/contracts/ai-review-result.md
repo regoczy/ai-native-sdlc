@@ -1,0 +1,81 @@
+# Contract: AI review result block
+
+**Producer**: the AI review workflow (the AI reviewer account) | **Consumer**: the collector | **Schema**: `libs/contracts` → `aiReviewResultSchema` | **Version**: 1
+
+The block is how the dashboard counts AI review findings, severities, and review–fix rounds (FR-009, FR-010). Inline review comments are for human readers and are not counted.
+
+## Where it appears
+
+- In the **body of a GitHub pull request review** submitted by the configured AI reviewer account (`AI_REVIEWER_ACCOUNT_ID`) on the latest commit of the pull request.
+- Exactly **one block per review**.
+- Every review round submits a review with a block, also when there are no findings (empty list).
+
+Blocks in any other place (pull request description, comments, reviews by other accounts) are ignored.
+
+## Syntax
+
+An HTML comment, so it is invisible in the rendered review:
+
+```text
+<!-- ai-review-result: {"schemaVersion":1,"findings":[ ... ]} -->
+```
+
+- The comment starts with `<!--`, optional whitespace, the literal `ai-review-result:`, then one JSON object, then `-->`.
+- The JSON may span several lines.
+- The JSON must not contain the character sequence `-->`. The producer writes `>` inside strings as `>`.
+- Maximum size of the JSON: 64 KB.
+
+The consumer takes the text between `ai-review-result:` and the first following `-->`.
+
+## Fields
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `schemaVersion` | number | yes | Must be `1`. |
+| `findings` | array | yes | 0 to 200 entries. |
+| `findings[].title` | string | yes | 1 to 200 characters. One-line summary. Not stored by the collector. |
+| `findings[].severity` | string | no | `high`, `medium`, or `low`. Omitted if the reviewer gives none. |
+| `findings[].path` | string | no | Repository-relative file path, up to 500 characters. |
+| `findings[].line` | number | no | Integer ≥ 1. Allowed only together with `path`. |
+
+A finding counts as "attached to a line" if it has both `path` and `line`. Unknown fields are ignored.
+
+## Examples
+
+Two findings, one attached to a line:
+
+```text
+<!-- ai-review-result: {
+  "schemaVersion": 1,
+  "findings": [
+    { "title": "Session cookie is missing the Secure attribute", "severity": "high",
+      "path": "apps/api/src/auth/session.ts", "line": 42 },
+    { "title": "No test covers the empty-window case", "severity": "medium" }
+  ]
+} -->
+```
+
+No findings:
+
+```text
+<!-- ai-review-result: {"schemaVersion":1,"findings":[]} -->
+```
+
+## Consumer behavior
+
+| Situation | Round counted | Findings counted | Change flagged "incomplete AI review data" |
+|---|---|---|---|
+| One valid block | yes | yes | no |
+| No block in the review body | yes | no | yes |
+| More than one block | yes | no | yes |
+| JSON does not parse, fails validation, or is too large | yes | no | yes |
+| Several AI reviews on the same commit | once; the latest review is used | from the latest review | by the latest review |
+| Review by any other account | no | no | no |
+
+The collector stores, per finding, only the severity and whether it is attached to a line.
+
+## Security notes
+
+- The block is untrusted input. It is parsed as JSON, validated against the schema, and never rendered as HTML or passed to an agent.
+- The reviewer account is matched by numeric account ID, not by name.
+- The AI reviewer reads untrusted pull request content, so the content of a block can be influenced indirectly. This is a stated limitation of the findings metrics and an item for the threat model.

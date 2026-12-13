@@ -1,0 +1,206 @@
+# Contract: Dashboard HTTP API
+
+**Provider**: `apps/api` | **Consumers**: `apps/web`, and anyone who reads the public endpoints | **Schemas**: `libs/contracts` (request and response DTOs as Zod schemas)
+
+All endpoints are under `/api` on the same origin as the dashboard. Responses are JSON. Times are ISO 8601 in UTC. Shapes below are written as TypeScript types; the Zod schemas in `libs/contracts` are the source of truth once they exist.
+
+No endpoint returns a login, user ID, name, or any other per-person field in a public response (FR-026).
+
+## Endpoints
+
+| Method and path | Access | Purpose | Requirements |
+|---|---|---|---|
+| `GET /api/v1/dashboard?window=7\|30\|90` | Public | Everything the dashboard page shows | FR-001 to FR-014, FR-016, FR-019 to FR-021 |
+| `GET /api/v1/workflow-versions?window=7\|30\|90` | Public | Workflow version comparison (US4, optional) | FR-015, FR-016 |
+| `GET /api/health` | Public | Liveness for the container platform | — |
+| `GET /api/auth/login` | Public | Starts the GitHub sign-in | FR-024 |
+| `GET /api/auth/callback` | Public | Finishes the sign-in, sets the session cookie | FR-024, FR-025 |
+| `GET /api/auth/session` | Public | Tells the page whether a maintainer is signed in | — |
+| `POST /api/auth/logout` | Maintainer | Clears the session cookie | FR-025 |
+| `POST /api/admin/collection-runs` | Maintainer | Starts a manual collection run | FR-024, FR-025 |
+| `GET /api/admin/collection-runs?limit=` | Maintainer | Recent collection runs | FR-025 |
+| `GET /api/admin/audit-records?limit=` | Maintainer | Recent audit records | FR-025 |
+
+Common rules:
+
+- An invalid `window` gives `400`. A missing `window` means 30 (FR-002).
+- Errors have the shape `{ "error": { "code": string, "message": string } }`. Messages never contain credentials, stack traces, or upstream response bodies (FR-023).
+- Public `GET` responses carry an `ETag` and `Cache-Control: public, max-age=60`.
+
+## `GET /api/v1/dashboard`
+
+Always answers `200`, also when collection is failing: it returns the last successfully collected data with `stale: true` (FR-020, SC-004). Before the first successful run, `asOf` is `null`, the window ends at the request time, and all metrics have status `no_data`.
+
+```ts
+type DashboardResponse = {
+  meta: {
+    productName: string;
+    repository: string;               // "owner/name"
+    timezone: "UTC";
+    asOf: string | null;              // completion time of the last successful collection run
+    stale: boolean;                   // asOf older than 2 × refreshIntervalMinutes
+    refreshIntervalMinutes: number;
+    minSampleSize: 5;
+    window: { days: 7 | 30 | 90; from: string; to: string };
+    bucket: "day" | "week";           // "week" for the 90-day window
+  };
+  delivery: {
+    changeLeadTime: Metric;                 // unit "hours", median
+    deploymentFrequency: Metric;            // unit "per_week"
+    failedDeploymentRecoveryTime: Metric;   // unit "hours", median
+    changeFailRate: Metric;                 // unit "ratio"
+    deploymentReworkRate: Metric;           // unit "ratio"
+  };
+  aiWorkflow: {
+    aiAssistedShare: Metric & { count: number };
+    aiReviewFindings: Metric & {            // unit "per_change", mean
+      bySeverity: { high: number; medium: number; low: number; unspecified: number };
+    };
+    reviewFixRounds: Metric & { max: number | null };   // unit "per_change", mean
+    aiReviewEscapeRate: Metric & { findingCount: number };
+    followUpFixRate: Metric & {
+      underObservation: { count: number; alreadyFixed: number };
+    };
+  };
+  traceability: {
+    specReferenceShare: Metric;
+    scenarioCoverage: Metric & {            // trend is always null: snapshot of main
+      snapshot: { commitSha: string; generatedAt: string } | null;
+      uncoveredScenarioIds: string[];
+    };
+  };
+  comparison: {                             // AI-assisted and other changes (FR-014)
+    changeLeadTime: Comparison;
+    followUpFixRate: Comparison;
+    note: string;                           // correlation, not cause (FR-016)
+  };
+  context: {
+    botChangesExcluded: number;             // merged in the window
+    awaitingDeployment: number[];           // pull request numbers
+    changesWithoutAiReview: number;         // merged in the window
+    changesWithIncompleteAiReviewData: number;
+    openIncidents: number;
+  };
+  dataQuality: Array<{
+    code: DataQualityCode;
+    count: number;
+    refs: string[];                         // for example ["deploy-57", "#142"], at most 20
+  }>;
+};
+
+type Metric = {
+  status: "ok" | "insufficient_data" | "no_data";
+  value: number | null;                     // null unless status is "ok"
+  unit: "hours" | "per_week" | "ratio" | "per_change";
+  sampleSize: number;
+  sampleOf: "changes" | "deployments" | "incidents" | "scenarios";
+  attribution: "deployment_time" | "merge_time" | "observation_end" | "snapshot";
+  trend: TrendBucket[] | null;              // oldest first
+};
+
+type TrendBucket = {
+  from: string;                             // first day of the bucket (date)
+  to: string;                               // last day of the bucket (date)
+  value: number | null;                     // null: no items in the bucket
+  sampleSize: number;
+  lowSample: boolean;                       // sampleSize below minSampleSize; drawn de-emphasized
+  partial: boolean;                         // bucket shorter than the others, or still in progress
+};
+
+type Comparison =
+  | { status: "available"; aiAssisted: Group; other: Group }
+  | { status: "no_comparison_group"; reason: string; sampleSizes: { aiAssisted: number; other: number } };
+
+type Group = { value: number; sampleSize: number };
+
+type DataQualityCode =
+  | "deployment_record_missing"
+  | "deployment_record_invalid"
+  | "unplanned_deployment_not_incident"
+  | "incident_missing_deployment"
+  | "incident_unknown_deployment"
+  | "ai_review_result_unreadable"
+  | "traceability_report_unavailable"
+  | "unknown_scenario_id_in_tests";
+```
+
+Rules:
+
+- **Status** (FR-005): `sampleSize` 0 gives `no_data`; 1 to 4 gives `insufficient_data`; 5 or more gives `ok`. `value` is `null` unless the status is `ok`. For the delivery metrics, `no_data` is shown as "no deployments in this period".
+- **Trend**: daily buckets for 7 and 30 days; 7-day buckets counted back from the window end for 90 days (13 buckets, the oldest marked `partial`). The bucket that contains `asOf` is `partial`. For `deploymentFrequency` the bucket value is the number of deployments and `lowSample` is always `false`.
+- **Comparison** (FR-014): a metric is `available` only if both groups have a sample of at least 5 under that metric's own attribution rule; otherwise it is `no_comparison_group` and the page draws no chart for it.
+- **Attribution** follows [plan.md](../plan.md#window-attribution).
+- Metric definitions (FR-006) are not part of the response. They are constants in `libs/metrics` that the page imports, keyed by the same metric names.
+
+## `GET /api/v1/workflow-versions` (US4, optional)
+
+```ts
+type WorkflowVersionsResponse = {
+  meta: DashboardResponse["meta"];
+  versions: Array<{
+    workflowVersion: string;                // "unversioned" for AI-assisted changes without a version
+    aiReviewFindings: VersionValue;
+    reviewFixRounds: VersionValue;
+    aiReviewEscapeRate: VersionValue;
+    followUpFixRate: VersionValue;
+    changeLeadTime: VersionValue;
+  }>;
+  note: string;                             // correlation, not cause (FR-016)
+};
+
+type VersionValue = {
+  status: "ok" | "insufficient_data" | "no_data";
+  value: number | null;
+  sampleSize: number;
+};
+```
+
+Each value uses the attribution rule of its metric. The main dashboard response does not change when this endpoint is added.
+
+## Authentication
+
+Design: [research.md R1](../research.md#r1-maintainer-authentication).
+
+| Step | Behavior |
+|---|---|
+| `GET /api/auth/login` | Sets the `state` cookie (10 minutes) and redirects to GitHub's authorization page with no scopes. |
+| `GET /api/auth/callback?code&state` | Checks `state`; exchanges the code; reads the user's numeric ID; discards the GitHub token. On the allowlist: sets `__Host-session` (30 minutes) and redirects to `/admin`. Not on the allowlist, or any failure: no session, redirect to `/admin?error=access_denied`. Both outcomes write an audit record. |
+| `GET /api/auth/session` | `200 { "authenticated": boolean, "expiresAt": string \| null }`. Never returns an identity. |
+| `POST /api/auth/logout` | Clears the cookie; `204`; audit record. |
+
+## Maintainer endpoints
+
+Every request to `/api/admin/*` needs a valid session cookie. `POST` requests also need an `Origin` header equal to the public base URL.
+
+| Situation | Response | Audit record |
+|---|---|---|
+| No session, or an expired or invalid one | `401` | `admin.access`, `anonymous`, `refused` |
+| `Origin` missing or different on a `POST` | `403` | `admin.access`, `refused` |
+| `POST /api/admin/collection-runs`, no run in progress | `202 { "runId": number }` | `collection.trigger`, `allowed` |
+| `POST /api/admin/collection-runs`, a run is in progress | `409` | `collection.trigger`, `refused`, `run_already_in_progress` |
+
+```ts
+type CollectionRun = {
+  id: number;
+  trigger: "scheduled" | "manual";
+  startedAt: string;
+  finishedAt: string | null;
+  outcome: "running" | "succeeded" | "failed";
+  itemCounts: {
+    changes: number; aiReviewRounds: number; findings: number;
+    deployments: number; incidents: number; scenarios: number;
+  } | null;
+  errorSummary: string | null;
+};
+
+type AuditRecord = {
+  id: number;
+  occurredAt: string;
+  action: "auth.login" | "auth.logout" | "collection.trigger" | "admin.access";
+  actor: string;                            // "maintainer:<id>", "github:<id>", or "anonymous"
+  outcome: "allowed" | "refused";
+  detail: string | null;
+};
+```
+
+`GET /api/admin/collection-runs` and `GET /api/admin/audit-records` return `{ "items": [...] }`, newest first, `limit` 1 to 200 (default 50).
