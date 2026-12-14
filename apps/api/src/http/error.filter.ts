@@ -8,15 +8,8 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { HttpAdapterHost } from '@nestjs/core';
+import type { ErrorResponse } from '@ai-native-sdlc/contracts';
 import { toLoggableError } from './logger';
-
-/** The error body of every API response (contracts/dashboard-api.md). */
-export interface ErrorBody {
-  readonly error: {
-    readonly code: string;
-    readonly message: string;
-  };
-}
 
 /**
  * Turns every exception into the error shape of contracts/dashboard-api.md
@@ -58,7 +51,7 @@ export class ErrorFilter implements ExceptionFilter {
       this.logger.error(`${method} ${path} failed: ${summary}`, stack);
     }
 
-    const body: ErrorBody = {
+    const body: ErrorResponse = {
       error: {
         code: toCode(statusName),
         message:
