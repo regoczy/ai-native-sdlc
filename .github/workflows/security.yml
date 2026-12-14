@@ -4,7 +4,7 @@
 # No job uses a repository secret; only the CodeQL job has a write permission.
 #
 # A human must set up the following in the repository settings:
-# - Code security: enable the dependency graph and Dependabot alerts. The dependency review
+# - Advanced Security: enable the dependency graph and Dependabot alerts. The dependency review
 #   needs the dependency graph, and the alerts cover the dependencies that were added
 #   before this workflow existed.
 # - Branch protection of main: make the jobs of this workflow ("Dependency review",
