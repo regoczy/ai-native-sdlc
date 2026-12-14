@@ -37,18 +37,29 @@ Pull requests and issues share one number range at GitHub, so no change has the 
 
 ### Changes and windows
 
-| Rows                               | Window                             | Display state                                                                                                                      |
-| ---------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| #101                               | none (day -97)                     | Older than the 90-day window; merged before the AI review existed, so it has no review round                                       |
-| #102 to #112                       | 90 days                            | Values that differ between the 30- and 90-day windows                                                                              |
-| #113 to #122                       | 30 days                            | The normal values of the default view                                                                                              |
-| #123 to #133                       | 30 days; #126 to #133 also 7 days  | Changes under observation (merged after day -14)                                                                                   |
-| #132, #133                         | 7 days                             | Awaiting deployment                                                                                                                |
-| #108, #117                         | 90 days; #117 also 30 days         | Bot changes, excluded from every metric and counted                                                                                |
-| #103, #110, #124                   | 90 days; #124 also 30 days         | The only changes that are not AI-assisted: fewer than 5, so "no comparison group available" in every window                        |
-| #114                               | 30 days                            | AI-assisted by label only: no workflow version (`unversioned` in the version comparison)                                           |
-| #125, #127, #128                   | 30 days; #127 and #128 also 7 days | Workflow version `v2`: 3 changes, below the minimum sample size in the version comparison; every other AI-assisted change has `v1` |
-| #103, #110, #121, #124, #130, bots | various                            | No spec reference                                                                                                                  |
+A change can be in different windows for different metrics ([research.md R9](../../../specs/001-delivery-metrics/research.md#r9-window-attribution)). The column "Merged in" gives the windows by merge time, which the AI workflow and traceability metrics use. The two other rules are in the next table.
+
+| Rows                               | Merged in                          | Display state                                                                                                                                            |
+| ---------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #101                               | none (day -97)                     | Merged before the 90-day window and before the AI review existed, so it has no review round; it still counts for follow-up fix rate in the 90-day window |
+| #102 to #112                       | 90 days                            | Values that differ between the 30- and 90-day windows                                                                                                    |
+| #113 to #122                       | 30 days                            | The normal values of the default view                                                                                                                    |
+| #123 to #133                       | 30 days; #126 to #133 also 7 days  | Changes under observation (merged after day -14)                                                                                                         |
+| #132, #133                         | 7 days                             | Awaiting deployment                                                                                                                                      |
+| #108, #117                         | 90 days; #117 also 30 days         | Bot changes, excluded from every metric and counted                                                                                                      |
+| #103, #110, #124                   | 90 days; #124 also 30 days         | The only changes that are not AI-assisted: fewer than 5, so "no comparison group available" in every window                                              |
+| #114                               | 30 days                            | AI-assisted by label only: no workflow version (`unversioned` in the version comparison)                                                                 |
+| #125, #127, #128                   | 30 days; #127 and #128 also 7 days | Workflow version `v2`: 3 changes, below the minimum sample size in the version comparison; every other AI-assisted change has `v1`                       |
+| #103, #110, #121, #124, #130, bots | various                            | No spec reference                                                                                                                                        |
+
+The changes that are not bots, by the attribution rules that do not use the merge time:
+
+| Rule                                                                        | 90 days      | 30 days      | 7 days       |
+| --------------------------------------------------------------------------- | ------------ | ------------ | ------------ |
+| Change lead time: first deployment in the window                            | #102 to #131 | #113 to #131 | #124 to #131 |
+| Follow-up fix rate: observation period (merge + 14 days) ends in the window | #101 to #122 | #109 to #122 | #119 to #122 |
+
+#101 is deployed by `deploy-51` on day -95, so it is in no window for change lead time, but its observation period ends on day -83. #123 to #133 are still under observation and in no window for follow-up fix rate; #132 and #133 await deployment and are in no window for change lead time.
 
 ### Review rounds and findings
 
