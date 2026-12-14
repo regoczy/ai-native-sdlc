@@ -19,7 +19,7 @@ The workflow runs API does not return `workflow_dispatch` inputs. The deploy wor
 | `deploymentId` | string | yes | `deploy-<runNumber>`. |
 | `runNumber` | number | yes | `github.run_number` of the deploy run. Integer ≥ 1. |
 | `runId` | number | yes | `github.run_id` of the deploy run. |
-| `sha` | string | yes | Deployed commit, 40 hexadecimal characters. |
+| `sha` | string | yes | Deployed commit, 40 lowercase hexadecimal characters, as GitHub gives it. |
 | `type` | string | yes | `planned` or `unplanned`. |
 | `resolvesIncident` | number or null | yes | Issue number of the incident. A number if `type` is `unplanned`; `null` if `planned`. |
 | `deployedAt` | string | yes | UTC time at which the deploy step finished, ISO 8601 with `Z`. |
