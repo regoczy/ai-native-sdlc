@@ -4,11 +4,12 @@ import { configureApp } from './app';
 import { AppModule } from './app.module';
 import { DB } from './db/db.module';
 import { migrateToLatest } from './db/migrate';
+import { createLogger } from './http/logger';
 
 const PORT = 3000;
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { logger: createLogger() });
   // The schema is brought up to date before the application initializes its
   // modules and listens, so no request and no scheduled run sees an old schema
   // (research.md R20). A failed migration stops the application.
@@ -22,4 +23,11 @@ async function bootstrap(): Promise<void> {
   await app.listen(PORT);
 }
 
-void bootstrap();
+bootstrap().catch((error: unknown) => {
+  // A failed start is logged as JSON like every other record, then stops the
+  // process. The error of an invalid configuration names the variables, never
+  // their values (FR-023).
+  const failure = error instanceof Error ? error : new Error(String(error));
+  createLogger().fatal(failure.message, failure.stack, 'Bootstrap');
+  process.exitCode = 1;
+});
