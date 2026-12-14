@@ -1,0 +1,30 @@
+{
+  "name": "api",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/api/src",
+  "projectType": "application",
+  "tags": ["type:app"],
+  "targets": {
+    "typecheck": {
+      "command": "tsc --noEmit -p tsconfig.json",
+      "options": { "cwd": "{projectRoot}" }
+    },
+    "test": {
+      "command": "vitest run",
+      "options": { "cwd": "{projectRoot}" }
+    },
+    "build": {
+      "command": "vite build",
+      "cache": true,
+      "inputs": ["production", "^production"],
+      "outputs": ["{projectRoot}/dist"],
+      "options": { "cwd": "{projectRoot}" }
+    },
+    "serve": {
+      "command": "node --enable-source-maps dist/main.cjs",
+      "dependsOn": ["build"],
+      "continuous": true,
+      "options": { "cwd": "{projectRoot}" }
+    }
+  }
+}

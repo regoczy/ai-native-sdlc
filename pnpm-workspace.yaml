@@ -3,6 +3,9 @@ packages:
   - libs/*
   - tools/*
 
-# The nx postinstall script only updates the Nx Cloud client, which this workspace does not use.
 allowBuilds:
+  # The nx postinstall script only updates the Nx Cloud client, which this workspace does not use.
   nx: false
+  # The native SWC binary is installed as an optional dependency per platform; the postinstall
+  # script is only a download fallback for platforms without one.
+  '@swc/core': false
