@@ -4,8 +4,9 @@
  * check).
  *
  * @remarks
- * Each command is added by a later task of spec 001.
+ * Each command is added by a task of spec 001 and has its entry point in
+ * `src/<command>/main.ts`.
  *
  * @packageDocumentation
  */
-export {};
+export * from './ai-review-body/ai-review-body';
