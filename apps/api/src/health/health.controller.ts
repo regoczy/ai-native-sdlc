@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 
-// Liveness for the container platform (contracts/dashboard-api.md).
+/** Liveness for the container platform (`contracts/dashboard-api.md`). */
 @Controller('health')
 export class HealthController {
   @Get()

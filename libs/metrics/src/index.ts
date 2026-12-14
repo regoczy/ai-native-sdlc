@@ -1,4 +1,11 @@
-// Public API of the metrics library: pure metric calculations and their
-// definitions. No I/O and no framework dependency; it may import only the
-// contracts library. The calculations are added by later tasks of spec 001.
+/**
+ * Public API of the metrics library: pure metric calculations and their
+ * definitions.
+ *
+ * @remarks
+ * No I/O and no framework dependency; it may import only the contracts
+ * library. The calculations are added by later tasks of spec 001.
+ *
+ * @packageDocumentation
+ */
 export {};
