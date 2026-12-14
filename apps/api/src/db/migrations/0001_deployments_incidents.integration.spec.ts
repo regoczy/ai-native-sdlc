@@ -28,7 +28,8 @@ describe('migration 0001_deployments_incidents', () => {
   });
 
   beforeEach(async () => {
-    await sql`truncate deployment, deployment_commit, incident`.execute(
+    // Cascades to the changes, which reference deployments.
+    await sql`truncate deployment, deployment_commit, incident cascade`.execute(
       database.db,
     );
   });
