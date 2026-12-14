@@ -31,9 +31,9 @@ IDs that look like scenario IDs in test names but match no scenario in any spec 
 | Field | Type | Required | Rules |
 |---|---|---|---|
 | `schemaVersion` | number | yes | Must be `1`. |
-| `commitSha` | string | yes | Commit of main the report describes, 40 hexadecimal characters. |
+| `commitSha` | string | yes | Commit of main the report describes, 40 lowercase hexadecimal characters, as GitHub gives it. |
 | `generatedAt` | string | yes | UTC time, ISO 8601 with `Z`. |
-| `scenarios` | array | yes | One entry per acceptance scenario, sorted by `id`. Up to 2,000 entries. |
+| `scenarios` | array | yes | One entry per acceptance scenario, sorted by `id` in character code order (`001/US10-AS1` comes before `001/US2-AS1`). Up to 2,000 entries. |
 | `scenarios[].id` | string | yes | Matches `^\d{3}/US\d+-AS\d+$`. Unique in the report. |
 | `scenarios[].spec` | string | yes | The three-digit prefix of `id`. |
 | `scenarios[].tests` | array of strings | yes | Full names of passed tests that cover the scenario. Each up to 300 characters; up to 50 entries. Empty if not covered. |

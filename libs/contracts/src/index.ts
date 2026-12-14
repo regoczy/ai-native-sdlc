@@ -9,3 +9,4 @@
  */
 export * from './lib/ai-review-result';
 export * from './lib/deployment-record';
+export * from './lib/traceability-report';
