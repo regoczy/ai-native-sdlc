@@ -8,4 +8,5 @@
  *
  * @packageDocumentation
  */
-export {};
+export * from './lib/definition';
+export * from './lib/facts';
