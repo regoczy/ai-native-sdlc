@@ -1,13 +1,54 @@
 import { builtinModules } from 'node:module';
 import nx from '@nx/eslint-plugin';
+import angular from 'angular-eslint';
+
+const webTs = ['apps/web/**/*.ts'];
+const webHtml = ['apps/web/**/*.html'];
 
 export default [
   ...nx.configs['flat/base'],
   ...nx.configs['flat/typescript'],
   ...nx.configs['flat/javascript'],
   {
-    ignores: ['**/dist', '**/out-tsc', '**/coverage', '**/tmp', '**/.nx'],
+    ignores: [
+      '**/dist',
+      '**/out-tsc',
+      '**/coverage',
+      '**/tmp',
+      '**/.nx',
+      '**/.angular',
+      '**/playwright-report',
+      '**/test-results',
+    ],
   },
+  // Angular: the recommended rules for components, and the correctness and
+  // accessibility rules for templates.
+  ...angular.configs.tsRecommended.map((config) => ({
+    ...config,
+    files: webTs,
+  })),
+  {
+    files: webTs,
+    rules: {
+      // A component's template is in its own .html file (AGENTS.md, Code conventions).
+      '@angular-eslint/component-max-inline-declarations': [
+        'error',
+        { template: 0 },
+      ],
+      '@angular-eslint/component-selector': [
+        'error',
+        { type: 'element', prefix: 'app', style: 'kebab-case' },
+      ],
+      '@angular-eslint/directive-selector': [
+        'error',
+        { type: 'attribute', prefix: 'app', style: 'camelCase' },
+      ],
+    },
+  },
+  ...[
+    ...angular.configs.templateRecommended,
+    ...angular.configs.templateAccessibility,
+  ].map((config) => ({ ...config, files: webHtml })),
   {
     files: ['**/*.ts', '**/*.js', '**/*.cjs', '**/*.mjs'],
     rules: {

@@ -1,0 +1,9 @@
+/* Global styles: plain CSS with custom properties, no UI library (research.md R16). */
+:root {
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}

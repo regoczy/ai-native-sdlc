@@ -9,3 +9,9 @@ allowBuilds:
   # The native SWC binary is installed as an optional dependency per platform; the postinstall
   # script is only a download fallback for platforms without one.
   '@swc/core': false
+  # These four ship prebuilt native binaries as optional dependencies per platform; their install
+  # scripts only verify the binary or build it from source on platforms without one.
+  esbuild: false
+  '@parcel/watcher': false
+  lmdb: false
+  msgpackr-extract: false
