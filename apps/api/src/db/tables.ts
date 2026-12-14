@@ -112,6 +112,86 @@ export interface ChangeFixLinkTable {
 }
 
 /**
+ * The table `acceptance_scenario`: the acceptance scenarios of the specs on
+ * main, as the latest traceability report read describes them.
+ *
+ * @remarks
+ * The collector replaces the whole table when it reads a newer report.
+ */
+export interface AcceptanceScenarioTable {
+  scenario_id: string;
+  spec_id: string;
+  /** Names of passed tests that cover the scenario; empty if none. */
+  covering_tests: string[];
+}
+
+/**
+ * The table `traceability_snapshot`: one row (`id = 1`) that says which commit
+ * of main {@link AcceptanceScenarioTable} describes.
+ */
+export interface TraceabilitySnapshotTable {
+  id: 1;
+  commit_sha: string;
+  generated_at: Timestamp;
+  unknown_scenario_ids: string[];
+  /**
+   * False if the latest successful CI run on main had no readable report; the
+   * other columns then describe the last report that was read.
+   */
+  report_available: boolean;
+}
+
+/** The number of items a succeeded collection run wrote, per kind. */
+export interface CollectionRunItemCounts {
+  changes: number;
+  aiReviewRounds: number;
+  findings: number;
+  deployments: number;
+  incidents: number;
+  scenarios: number;
+}
+
+/**
+ * The table `collection_run`: one row per run of the collector.
+ *
+ * @remarks
+ * `finished_at` is null exactly while `outcome` is `running`.
+ */
+export interface CollectionRunTable {
+  id: GeneratedAlways<string>;
+  trigger: 'scheduled' | 'manual';
+  started_at: Timestamp;
+  finished_at: Timestamp | null;
+  outcome: 'running' | 'succeeded' | 'failed';
+  /** Set for a succeeded run. */
+  item_counts: CollectionRunItemCounts | null;
+  /**
+   * Set for a failed run: the error class and a short message, never a
+   * token, header, or response body.
+   */
+  error_summary: string | null;
+}
+
+/**
+ * The table `audit_record`: one row per administrative action or refused
+ * attempt.
+ *
+ * @remarks
+ * Rows are only inserted. The actor is stored as a GitHub user ID, never as a
+ * login or name (ADR-0005).
+ */
+export interface AuditRecordTable {
+  id: GeneratedAlways<string>;
+  occurred_at: Timestamp;
+  action: 'auth.login' | 'auth.logout' | 'collection.trigger' | 'admin.access';
+  /** `maintainer:<github user id>`, `github:<github user id>`, or `anonymous`. */
+  actor: string;
+  outcome: 'allowed' | 'refused';
+  /** A short reason or the ID of the run that was started. */
+  detail: string | null;
+}
+
+/**
  * The Kysely table types of the database, one property per table.
  *
  * @remarks
@@ -126,4 +206,8 @@ export interface Database {
   ai_review_round: AiReviewRoundTable;
   review_finding: ReviewFindingTable;
   change_fix_link: ChangeFixLinkTable;
+  acceptance_scenario: AcceptanceScenarioTable;
+  traceability_snapshot: TraceabilitySnapshotTable;
+  collection_run: CollectionRunTable;
+  audit_record: AuditRecordTable;
 }
