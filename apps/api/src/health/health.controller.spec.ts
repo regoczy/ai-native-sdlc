@@ -4,6 +4,8 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import { configureApp } from '../app';
 import { AppModule } from '../app.module';
+import { APP_CONFIG } from '../config/config.module';
+import { TEST_CONFIG } from '../config/testing';
 
 describe('GET /api/health', () => {
   let app: INestApplication;
@@ -11,7 +13,10 @@ describe('GET /api/health', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(APP_CONFIG)
+      .useValue(TEST_CONFIG)
+      .compile();
     app = moduleRef.createNestApplication({ logger: false });
     configureApp(app);
     await app.init();
