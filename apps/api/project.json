@@ -25,6 +25,11 @@
       "dependsOn": ["build"],
       "continuous": true,
       "options": { "cwd": "{projectRoot}" }
+    },
+    "migrate": {
+      "command": "node --enable-source-maps dist/migrate.cjs",
+      "dependsOn": ["build"],
+      "options": { "cwd": "{projectRoot}" }
     }
   }
 }
