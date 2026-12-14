@@ -5,6 +5,36 @@ import angular from 'angular-eslint';
 const webTs = ['apps/web/**/*.ts'];
 const webHtml = ['apps/web/**/*.html'];
 
+// The project boundaries: which project may import which.
+const moduleBoundaries = {
+  enforceBuildableLibDependency: true,
+  allow: [],
+  depConstraints: [
+    {
+      sourceTag: '*',
+      onlyDependOnLibsWithTags: ['*'],
+    },
+    {
+      // The single source of every format that crosses a boundary.
+      sourceTag: 'type:contracts',
+      onlyDependOnLibsWithTags: [],
+      allowedExternalImports: ['zod', 'vitest'],
+    },
+    {
+      // Pure calculations: no I/O and no framework dependency.
+      sourceTag: 'type:metrics',
+      onlyDependOnLibsWithTags: ['type:contracts'],
+      allowedExternalImports: ['vitest'],
+    },
+  ],
+};
+
+// The files of apps/api that the seed tool may import (tasks.md T022), as
+// `allow` entries of the boundary rule: the exact import path from
+// tools/seed/src.
+const seedApiImport = (file) =>
+  `^\\.\\./\\.\\./\\.\\./apps/api/src/db/${file}$`;
+
 export default [
   ...nx.configs['flat/base'],
   ...nx.configs['flat/typescript'],
@@ -52,29 +82,46 @@ export default [
   {
     files: ['**/*.ts', '**/*.js', '**/*.cjs', '**/*.mjs'],
     rules: {
+      '@nx/enforce-module-boundaries': ['error', moduleBoundaries],
+    },
+  },
+  {
+    // The seed loader writes the tables of apps/api and may import their
+    // types (tasks.md T022). The boundary rule allows a path but cannot tell a
+    // type import from a runtime import, so a second rule permits type
+    // imports only.
+    files: ['tools/seed/**/*.ts'],
+    rules: {
+      '@nx/enforce-module-boundaries': [
+        'error',
+        { ...moduleBoundaries, allow: [seedApiImport('tables')] },
+      ],
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: 'apps/api/src/db/tables$',
+              allowTypeImports: true,
+              message:
+                'The seed tool may import the table types of apps/api only as a type import (tasks.md T022).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The integration tests of the seed loader create their database with the
+    // test database helper of apps/api, which applies its migrations (tasks.md
+    // T022).
+    files: ['tools/seed/**/*.integration.spec.ts'],
+    rules: {
       '@nx/enforce-module-boundaries': [
         'error',
         {
-          enforceBuildableLibDependency: true,
-          allow: [],
-          depConstraints: [
-            {
-              sourceTag: '*',
-              onlyDependOnLibsWithTags: ['*'],
-            },
-            {
-              // The single source of every format that crosses a boundary.
-              sourceTag: 'type:contracts',
-              onlyDependOnLibsWithTags: [],
-              allowedExternalImports: ['zod', 'vitest'],
-            },
-            {
-              // Pure calculations: no I/O and no framework dependency.
-              sourceTag: 'type:metrics',
-              onlyDependOnLibsWithTags: ['type:contracts'],
-              allowedExternalImports: ['vitest'],
-            },
-          ],
+          ...moduleBoundaries,
+          allow: [seedApiImport('tables'), seedApiImport('testing')],
         },
       ],
     },

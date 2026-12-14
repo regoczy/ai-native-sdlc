@@ -1,7 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node", "vite/client"]
   },
-  "include": ["src/**/*.ts", "golden/**/*.ts", "vitest.config.mts"]
+  "include": ["src/**/*.ts", "golden/**/*.ts", "vite.config.mts"]
 }
