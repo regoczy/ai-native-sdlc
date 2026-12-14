@@ -12,15 +12,22 @@ export default defineConfig({
   build: {
     // A Node.js bundle of the application code and the workspace libraries;
     // packages from node_modules stay external.
-    ssr: 'src/main.ts',
+    ssr: true,
     outDir: 'dist',
     emptyOutDir: true,
     target: 'node26',
     sourcemap: true,
     rolldownOptions: {
+      // main: the application. migrate: the `api:migrate` target, which
+      // applies the migrations without starting the application.
+      input: {
+        main: 'src/main.ts',
+        migrate: 'src/db/migrate-cli.ts',
+      },
       output: {
         format: 'cjs',
-        entryFileNames: 'main.cjs',
+        entryFileNames: '[name].cjs',
+        chunkFileNames: '[name]-[hash].cjs',
       },
     },
   },
