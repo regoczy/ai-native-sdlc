@@ -115,6 +115,8 @@ The AI review workflow (T024, T025) belongs to the CI/CD work of the project bri
   - Security (Principle IV): the trigger is `pull_request`, never `pull_request_target`; pull requests from forks get no secret and no review; pull request text reaches the agent as data, not as instructions; the job has read permission on contents and write permission on pull requests only; every action is pinned to a full commit SHA
   - Audit (Principle VI): the findings file and the submitted body are uploaded as a workflow artifact
   - The header comment of the file lists the secrets and variables a human must create, including the account whose numeric ID becomes `AI_REVIEWER_ACCOUNT_ID`
+  - Calling T024: `repo-ci:ai-review-body` runs with `tools/repo-ci` as its working directory, so the workflow passes absolute paths for `--input` and `--output`
+  - Inline comments: GitHub rejects the whole review when an inline comment's line is not in the diff. The workflow then submits the review again without `comments`, so every round still gets its result block
 
 **Checkpoint**: `pnpm nx run-many -t lint typecheck test` passes, `pnpm nx run seed:load` fills a local database, CI and the security scans run on every pull request, and every pull request revision receives an AI review with a result block.
 
