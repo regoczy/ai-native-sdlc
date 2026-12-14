@@ -8,9 +8,13 @@ import type { AppConfig } from '../config/config';
 import { APP_CONFIG } from '../config/config.module';
 import { createDb, type Db } from './db';
 
-// Injection token of the application's Kysely instance.
+/** Injection token of the application's {@link Db} instance. */
 export const DB = Symbol('DB');
 
+/**
+ * Provides the application's {@link Db} instance under the {@link DB} token,
+ * built from the database URL of the validated configuration.
+ */
 @Global()
 @Module({
   providers: [
@@ -25,7 +29,7 @@ export const DB = Symbol('DB');
 export class DbModule implements OnApplicationShutdown {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  // Closes the connection pool when the application closes.
+  /** Closes the connection pool when the application closes. */
   async onApplicationShutdown(): Promise<void> {
     await this.db.destroy();
   }

@@ -5,11 +5,17 @@ import {
   Migrator,
 } from 'kysely/migration';
 
-// The migrations of the application: every module in ./migrations except its
-// tests, keyed by file name without the extension. Vite resolves the pattern
-// at build time, so the bundle of the application contains the migrations.
-// Names start with a four-digit sequence number (0001_...), and Kysely applies
-// them in name order.
+/**
+ * The migrations of the application, keyed by name.
+ *
+ * @remarks
+ * Every module in `./migrations` except its tests is a migration, named after
+ * its file without the extension. Names start with a four-digit sequence
+ * number (`0001_...`), and Kysely applies them in name order.
+ *
+ * Vite resolves the pattern at build time, so the bundle of the application
+ * contains the migrations.
+ */
 export const MIGRATIONS: Readonly<Record<string, Migration>> =
   migrationsFromModules(
     import.meta.glob<Migration>(
@@ -18,6 +24,12 @@ export const MIGRATIONS: Readonly<Record<string, Migration>> =
     ),
   );
 
+/**
+ * Keys migration modules by their file name without the extension.
+ *
+ * @param modules - Migration modules keyed by their path, as
+ * `import.meta.glob` returns them.
+ */
 export function migrationsFromModules(
   modules: Readonly<Record<string, Migration>>,
 ): Record<string, Migration> {
@@ -29,16 +41,28 @@ export function migrationsFromModules(
   );
 }
 
+/** A migration failed; the message names the migration. */
 export class MigrationError extends Error {
   override readonly name = 'MigrationError';
 }
 
-// Applies every migration that the database does not have yet, in name order.
-// PostgreSQL has transactional DDL, so Kysely applies the pending migrations in
-// one transaction: if one fails, none of them is applied. Kysely holds a lock
-// while it migrates, so two instances that start together do not apply a
-// migration twice.
-// Returns the names of the migrations it applied.
+/**
+ * Applies all pending database migrations in name order.
+ *
+ * @remarks
+ * PostgreSQL supports transactional DDL, so Kysely applies all pending
+ * migrations in a single transaction. If any migration fails, the whole
+ * transaction is rolled back.
+ *
+ * Kysely holds a migration lock, so concurrent instances do not apply the
+ * same migration twice.
+ *
+ * @param db - The database to migrate.
+ * @param migrations - The migrations to apply; the application's
+ * {@link MIGRATIONS} by default.
+ * @returns The names of the applied migrations.
+ * @throws {@link MigrationError} naming the migration that failed.
+ */
 export async function migrateToLatest(
   // The migrations do not depend on the table types of the application.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

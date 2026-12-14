@@ -2,9 +2,13 @@ import { parseConfig } from '../config/config';
 import { createDb } from './db';
 import { migrateToLatest } from './migrate';
 
-// Entry point of `nx run api:migrate`: applies the pending migrations to the
-// database of DATABASE_URL without starting the application. The application
-// runs the same migrations itself at startup (main.ts).
+/**
+ * Entry point of `nx run api:migrate`: applies the pending migrations to the
+ * database of `DATABASE_URL` without starting the application.
+ *
+ * @remarks
+ * The application runs the same migrations itself at startup (`main.ts`).
+ */
 async function run(): Promise<void> {
   const db = createDb(parseConfig(process.env).databaseUrl);
   try {

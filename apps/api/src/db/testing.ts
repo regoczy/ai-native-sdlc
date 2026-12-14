@@ -5,23 +5,44 @@ import { TEST_CONFIG } from '../config/testing';
 import { createDb, type Db } from './db';
 import { MIGRATIONS, migrateToLatest } from './migrate';
 
-// A database of its own for one integration test file: created empty, migrated
-// to the latest schema, and dropped by destroy(). Test files run in parallel,
-// so they never share a database.
+/**
+ * A database of its own for one integration test file.
+ *
+ * @remarks
+ * Test files run in parallel, so they never share a database.
+ */
 export interface TestDatabase {
+  /** A connection to the database. */
   readonly db: Db;
-  // The connection URL, for code under test that opens its own connection,
-  // such as the application with its APP_CONFIG overridden.
+  /**
+   * The connection URL, for code under test that opens its own connection,
+   * such as the application with its `APP_CONFIG` overridden.
+   */
   readonly url: string;
+  /** Closes {@link TestDatabase.db} and drops the database. */
   destroy(): Promise<void>;
 }
 
-// The server of DATABASE_URL (deploy/compose.dev.yml locally, the service
-// container in CI). Its user must be allowed to create databases.
+/**
+ * The connection URL of the database server for integration tests.
+ *
+ * @remarks
+ * The server of `DATABASE_URL`: `deploy/compose.dev.yml` locally, the service
+ * container in CI. Its user must be allowed to create databases.
+ */
 export function testServerUrl(): string {
   return process.env.DATABASE_URL || TEST_CONFIG.databaseUrl;
 }
 
+/**
+ * Creates an empty database and migrates it to the latest schema.
+ *
+ * @param migrations - The migrations to apply; the application's
+ * {@link MIGRATIONS} by default.
+ * @returns The database; call {@link TestDatabase.destroy} when the test file
+ * is done.
+ * @throws The error of the migration, after the database is dropped again.
+ */
 export async function createTestDatabase(
   migrations: Readonly<Record<string, Migration>> = MIGRATIONS,
 ): Promise<TestDatabase> {
