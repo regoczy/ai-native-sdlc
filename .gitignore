@@ -16,3 +16,10 @@ tmp/
 # Nx
 .nx/cache/
 .nx/workspace-data/
+
+# Angular
+.angular/
+
+# Playwright
+playwright-report/
+test-results/
