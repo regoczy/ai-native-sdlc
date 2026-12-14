@@ -1,7 +1,8 @@
 # Local development: the PostgreSQL database only.
 # Start it with: docker compose -f deploy/compose.dev.yml up -d db
 # The credentials are fixed development values, not secrets. The port is
-# published on the loopback interface only.
+# published on the loopback interface only, on host port 55432 instead of the
+# PostgreSQL default 5432, which another local server often holds already.
 name: ai-native-sdlc-dev
 
 services:
@@ -12,7 +13,7 @@ services:
       POSTGRES_PASSWORD: metrics
       POSTGRES_DB: metrics
     ports:
-      - '127.0.0.1:5432:5432'
+      - '127.0.0.1:55432:5432'
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:

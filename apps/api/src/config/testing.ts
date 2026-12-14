@@ -9,7 +9,7 @@ import type { AppConfig } from './config';
  */
 export const TEST_CONFIG: AppConfig = {
   appEnv: 'development',
-  databaseUrl: 'postgres://metrics:metrics@localhost:5432/metrics',
+  databaseUrl: 'postgres://metrics:metrics@localhost:55432/metrics',
   productName: 'Delivery Metrics',
   githubRepository: 'owner/name',
   publicBaseUrl: 'http://localhost:4200',
