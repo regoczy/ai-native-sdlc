@@ -55,3 +55,60 @@ jobs:
 
       - name: Lint, type check, test
         run: pnpm nx run-many -t lint typecheck test
+
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      # The database of the API and the seed loader, with the values of
+      # deploy/compose.dev.yml.
+      db:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: metrics
+          POSTGRES_PASSWORD: metrics
+          POSTGRES_DB: metrics
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U metrics -d metrics"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # The local values of .env.example. The Playwright configuration starts the
+    # API with the collector disabled; the global setup migrates the database
+    # and loads the golden dataset.
+    env:
+      APP_ENV: development
+      DATABASE_URL: postgres://metrics:metrics@localhost:5432/metrics
+      PRODUCT_NAME: Delivery Metrics
+      GITHUB_REPOSITORY: owner/name
+      PUBLIC_BASE_URL: http://localhost:4200
+      COLLECTOR_ENABLED: 'false'
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      # Corepack is not shipped with Node.js 26: install the pnpm version pinned in packageManager.
+      - name: Install pnpm
+        run: npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1].split('+')[0]")"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: pnpm nx e2e web-e2e
