@@ -1,14 +1,11 @@
 import { z } from 'zod';
 
-// Environment configuration of the API, validated once at startup
-// (research.md R6). An invalid value stops the application; the error names
-// the variable and the rule it breaks, never the value, because a value such
-// as DATABASE_URL can hold a credential (FR-023).
-
 const DEFAULT_COLLECT_INTERVAL_MINUTES = 60;
 
-// `owner/name`, with the characters GitHub allows in account and repository
-// names.
+/**
+ * `owner/name`, with the characters GitHub allows in account and repository
+ * names.
+ */
 const GITHUB_REPOSITORY_PATTERN =
   /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\/[A-Za-z0-9._-]+$/;
 
@@ -48,6 +45,7 @@ const envSchema = z.object({
     .transform((value) => value === 'true'),
 });
 
+/** The environment configuration of the API, validated (research.md R6). */
 export interface AppConfig {
   readonly appEnv: 'development' | 'production';
   readonly databaseUrl: string;
@@ -58,10 +56,30 @@ export interface AppConfig {
   readonly collectorEnabled: boolean;
 }
 
+/**
+ * The environment is invalid.
+ *
+ * @remarks
+ * The message names every invalid variable and the rule it breaks, never the
+ * value.
+ */
 export class ConfigError extends Error {
   override readonly name = 'ConfigError';
 }
 
+/**
+ * Parses and validates the environment configuration of the API.
+ *
+ * @remarks
+ * It runs once at startup; an invalid value stops the application. An empty
+ * variable counts as missing.
+ *
+ * @param env - The environment, usually `process.env`.
+ * @returns The typed configuration.
+ * @throws {@link ConfigError} naming every invalid variable and the rule it
+ * breaks, never the value, because a value such as `DATABASE_URL` can hold a
+ * credential (FR-023).
+ */
 export function parseConfig(
   env: Readonly<Record<string, string | undefined>>,
 ): AppConfig {

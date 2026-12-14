@@ -1,8 +1,12 @@
 import type { AppConfig } from './config';
 
-// A valid configuration for tests that create the application, so that they
-// do not depend on the environment of the machine that runs them. Override the
-// APP_CONFIG provider with it.
+/**
+ * A valid configuration for tests that create the application.
+ *
+ * @remarks
+ * Override the `APP_CONFIG` provider with it, so that the test does not depend
+ * on the environment of the machine that runs it.
+ */
 export const TEST_CONFIG: AppConfig = {
   appEnv: 'development',
   databaseUrl: 'postgres://metrics:metrics@localhost:5432/metrics',
