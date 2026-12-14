@@ -1,0 +1,9 @@
+# Generated
+pnpm-lock.yaml
+
+# Specs, spec-kit tooling, and hand-maintained documents are kept as written
+specs/
+.specify/
+.claude/
+docs/
+AGENTS.md

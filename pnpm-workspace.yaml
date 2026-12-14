@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - libs/*
+  - tools/*
+
+# The nx postinstall script only updates the Nx Cloud client, which this workspace does not use.
+allowBuilds:
+  nx: false
