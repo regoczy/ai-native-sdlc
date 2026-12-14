@@ -1,11 +1,16 @@
 import { defineConfig, devices } from '@playwright/test';
+import { VARIANT_TAG } from './src/support/seed';
 
 const baseURL = 'http://localhost:4200';
+const apiHealthURL = 'http://localhost:3000/api/health';
+const reuseExistingServer = !process.env['CI'];
 
-// Chromium against the web dev server. The harness with the seeded database
-// and the API is set up by tasks.md T023.
+// Chromium against the web dev server, which proxies /api to the API. Both
+// servers start before the global setup, which migrates the database and
+// loads the golden dataset `base` (tasks.md T023, research.md R7).
 export default defineConfig({
   testDir: './src',
+  globalSetup: './src/global-setup.ts',
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
   retries: 0,
@@ -16,15 +21,41 @@ export default defineConfig({
   },
   projects: [
     {
+      // Every test on the dataset `base`.
       name: 'chromium',
+      grepInvert: new RegExp(VARIANT_TAG),
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      // The tests on a dataset variant: after all others, one at a time,
+      // because each of them replaces the data in the shared database.
+      name: 'variants',
+      grep: new RegExp(VARIANT_TAG),
+      dependencies: ['chromium'],
+      fullyParallel: false,
+      workers: 1,
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  webServer: {
-    command: 'pnpm nx serve web',
-    cwd: '../..',
-    url: baseURL,
-    reuseExistingServer: !process.env['CI'],
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      name: 'api',
+      command: 'pnpm nx serve api',
+      cwd: '../..',
+      url: apiHealthURL,
+      // No scheduled collection runs and no GitHub access: the tests see only
+      // the golden dataset.
+      env: { COLLECTOR_ENABLED: 'false' },
+      reuseExistingServer,
+      timeout: 120_000,
+    },
+    {
+      name: 'web',
+      command: 'pnpm nx serve web',
+      cwd: '../..',
+      url: baseURL,
+      reuseExistingServer,
+      timeout: 120_000,
+    },
+  ],
 });
