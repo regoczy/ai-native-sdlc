@@ -2,12 +2,14 @@
 
 The golden dataset is a fixed set of rows for every fact table and for `collection_run` ([data-model.md](../../../specs/001-delivery-metrics/data-model.md)). Local development and the end-to-end tests load it into the database, so that every display state of the dashboard occurs and every metric value can be checked against a hand-calculated value ([research.md R7](../../../specs/001-delivery-metrics/research.md#r7-seed-and-fixture-data), SC-002).
 
-| File                           | Content                                                                                     |
-| ------------------------------ | ------------------------------------------------------------------------------------------- |
-| [base.ts](./base.ts)           | `buildBaseDataset(loadTime)`: the dataset `base`                                            |
-| [base.spec.ts](./base.spec.ts) | Checks the anchoring, the rules of data-model.md, and that every display state below occurs |
+| File                                   | Content                                                                                                    |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| [base.ts](./base.ts)                   | `buildBaseDataset(loadTime)`: the dataset `base`                                                           |
+| [base.spec.ts](./base.spec.ts)         | Checks the anchoring, the rules of data-model.md, and that every display state below occurs                |
+| [variants.ts](./variants.ts)           | `buildMixedDataset(loadTime)` and `buildStaleDataset(loadTime)`: the [variants](#variants)                 |
+| [variants.spec.ts](./variants.spec.ts) | Checks that each variant differs from `base` only as described below, and the comparison groups of `mixed` |
 
-The variants `mixed` and `stale` and the hand-calculated values are added by later tasks of spec 001 (T021, T044, T064, T126).
+The hand-calculated values are added by later tasks of spec 001 (T044, T064, T126).
 
 ## Anchoring
 
@@ -117,3 +119,26 @@ The changes that are not bots, by the attribution rules that do not use the merg
 | Manual run on day -1, succeeded                     | A manual run in the list of recent runs                        |
 | Scheduled run on day -1, failed                     | A failed run with its error summary; it does not change `asOf` |
 | Scheduled run finishing at the load time, succeeded | `asOf`, within the refresh interval: the data is not stale     |
+
+## Variants
+
+Two display states exclude states of `base`, so they come from variants ([research.md R7](../../../specs/001-delivery-metrics/research.md#r7-seed-and-fixture-data)). Each variant is `base` with one small difference; every row not named here is the same as in `base`.
+
+### mixed
+
+The comparison of AI-assisted and other changes (FR-014, `001/US2-AS6`). The changes #115, #116, #119, and #121 are written by a person without AI assistance: author type `person`, not AI-assisted, and no workflow version. Their AI review rounds and findings stay, because the AI reviewer reviews every pull request.
+
+The non-bot changes in the sample of each comparison metric, by group:
+
+| Comparison metric  | Window  | Not AI-assisted                          | AI-assisted |
+| ------------------ | ------- | ---------------------------------------- | ----------- |
+| Change lead time   | 30 days | #115, #116, #119, #121, #124             | 13          |
+| Change lead time   | 90 days | #103, #110, #115, #116, #119, #121, #124 | 21          |
+| Follow-up fix rate | 30 days | #110, #115, #116, #119, #121             | 8           |
+| Follow-up fix rate | 90 days | #103, #110, #115, #116, #119, #121       | 14          |
+
+Both groups reach the minimum sample size of 5 in both comparison metrics in the 30- and 90-day windows. In the 30-day window, the default view, the changes that are not AI-assisted are exactly at the minimum. The 7-day window still shows "no comparison group available": its change lead time sample has one change that is not AI-assisted (#124), and its follow-up fix rate sample has only 4 changes. Workflow version `v1` keeps at least 5 changes.
+
+### stale
+
+The staleness warning (FR-019, `001/US3-AS2`). Every timestamp of `base` is moved back by 24 hours, the last successful collection run included: the variant is `base` built for a load time 24 hours earlier. The last successful run is then older than twice any refresh interval below 12 hours (the default is 60 minutes), so the data is stale. Every fact keeps its distance to `asOf`, so every metric value equals that of `base`.
