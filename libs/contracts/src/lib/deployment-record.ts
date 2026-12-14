@@ -14,7 +14,7 @@ const deploymentRecordBase = z.object({
   runId: z.number().int().min(1),
   sha: z
     .string()
-    .regex(/^[0-9a-f]{40}$/i, 'sha must be 40 hexadecimal characters'),
+    .regex(/^[0-9a-f]{40}$/, 'sha must be 40 lowercase hexadecimal characters'),
   deployedAt: z.iso.datetime(),
 });
 

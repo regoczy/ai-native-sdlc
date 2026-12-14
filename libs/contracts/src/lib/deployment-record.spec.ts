@@ -93,6 +93,10 @@ describe('deploymentRecordSchema', () => {
         withPlanned({ sha: 'g'.repeat(40) }),
       ],
       [
+        'sha has uppercase characters',
+        withPlanned({ sha: '3F9C2A7D1E4B5A6978C0D1E2F3A4B5C6D7E8F901' }),
+      ],
+      [
         'type is neither planned nor unplanned',
         withPlanned({ type: 'hotfix' }),
       ],
