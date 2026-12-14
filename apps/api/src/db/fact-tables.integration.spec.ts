@@ -75,6 +75,8 @@ describe('fact tables', () => {
         'review_finding.source',
         'deployment.run_number',
         'incident.issue_number',
+        'acceptance_scenario.scenario_id',
+        'traceability_snapshot.commit_sha',
       ]),
     );
     const personal = columns.filter((qualified) => {
