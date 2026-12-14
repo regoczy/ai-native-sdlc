@@ -1,1 +1,18 @@
 .claude/settings.local.json
+
+# Node
+node_modules/
+*.log
+.env
+.env.*
+!.env.example
+
+# Build and test output
+dist/
+out-tsc/
+coverage/
+tmp/
+
+# Nx
+.nx/cache/
+.nx/workspace-data/
