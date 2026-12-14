@@ -118,7 +118,7 @@ describe('ErrorFilter', () => {
     },
   );
 
-  it('logs a server error with its stack, by method and path without the query string', async () => {
+  it('logs a server error by class and stack frames, without its message, the query string, or the headers', async () => {
     const logged = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
@@ -128,12 +128,10 @@ describe('ErrorFilter', () => {
       .expect(500);
     expect(logged).toHaveBeenCalledTimes(1);
     const [message, stack] = logged.mock.calls[0] ?? [];
-    expect(message).toBe(
-      `GET /api/test-errors/unexpected failed: connect failed for ${SECRET}`,
-    );
+    expect(message).toBe('GET /api/test-errors/unexpected failed: Error');
     expect(stack).toEqual(expect.stringContaining('ThrowingController'));
     expect(JSON.stringify(logged.mock.calls)).not.toMatch(
-      /oauth-code|token-value/,
+      /s3cret|connect failed|oauth-code|token-value/,
     );
   });
 

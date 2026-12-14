@@ -8,6 +8,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { HttpAdapterHost } from '@nestjs/core';
+import { toLoggableError } from './logger';
 
 /** The error body of every API response (contracts/dashboard-api.md). */
 export interface ErrorBody {
@@ -26,10 +27,11 @@ export interface ErrorBody {
  * `not_found`. A client error keeps the message of its `HttpException`, which
  * the API itself writes. A server error, and any exception that is not an
  * `HttpException`, gets only the name of its status: its message and stack
- * can hold details of the server or an upstream response body, so they go to
- * the log and never to the client (FR-023). The log names the method and the
- * path without the query string, which can hold an OAuth code, and never the
- * request headers (research.md R20).
+ * can hold a credential or an upstream response body, so neither reaches the
+ * client (FR-023). The log gets only what {@link toLoggableError} keeps: the
+ * class of the error, its code, and its stack frames, never its message. It
+ * names the method and the path without the query string, which can hold an
+ * OAuth code, and never the request headers (research.md R20).
  */
 @Catch()
 export class ErrorFilter implements ExceptionFilter {
@@ -52,12 +54,8 @@ export class ErrorFilter implements ExceptionFilter {
       const request: unknown = http.getRequest();
       const method = String(httpAdapter.getRequestMethod(request));
       const path = String(httpAdapter.getRequestUrl(request)).split('?')[0];
-      const failure =
-        exception instanceof Error ? exception : new Error(String(exception));
-      this.logger.error(
-        `${method} ${path} failed: ${failure.message}`,
-        failure.stack,
-      );
+      const { summary, stack } = toLoggableError(exception);
+      this.logger.error(`${method} ${path} failed: ${summary}`, stack);
     }
 
     const body: ErrorBody = {

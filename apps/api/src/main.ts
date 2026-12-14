@@ -4,7 +4,7 @@ import { configureApp } from './app';
 import { AppModule } from './app.module';
 import { DB } from './db/db.module';
 import { migrateToLatest } from './db/migrate';
-import { createLogger } from './http/logger';
+import { createLogger, toLoggableError } from './http/logger';
 
 const PORT = 3000;
 
@@ -25,9 +25,14 @@ async function bootstrap(): Promise<void> {
 
 bootstrap().catch((error: unknown) => {
   // A failed start is logged as JSON like every other record, then stops the
-  // process. The error of an invalid configuration names the variables, never
-  // their values (FR-023).
-  const failure = error instanceof Error ? error : new Error(String(error));
-  createLogger().fatal(failure.message, failure.stack, 'Bootstrap');
+  // process. The message of the error can hold a credential, such as the
+  // database URL, so only its class, code, and stack frames are logged
+  // (FR-023).
+  const { summary, stack } = toLoggableError(error);
+  createLogger().fatal(
+    `The application failed to start: ${summary}`,
+    stack,
+    'Bootstrap',
+  );
   process.exitCode = 1;
 });

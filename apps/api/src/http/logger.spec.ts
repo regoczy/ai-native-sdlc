@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createLogger } from './logger';
+import { createLogger, toLoggableError } from './logger';
 
 /** Captures what the logger writes to stdout and stderr, one parsed JSON record per line. */
 function captureRecords(): () => Record<string, unknown>[] {
@@ -65,5 +65,39 @@ describe('createLogger', () => {
     const output = JSON.stringify(records());
     expect(output).toContain('"method":"GET"');
     expect(output).not.toMatch(/token-value|session-value|state-value|s3cret/);
+  });
+});
+
+describe('toLoggableError', () => {
+  const SECRET_URL = 'postgres://metrics:s3cret@db:5432/metrics';
+
+  it('keeps the class and the stack frames and drops the message', () => {
+    const error = new TypeError(`cannot connect to ${SECRET_URL}\nsecond line`);
+    const { summary, stack } = toLoggableError(error);
+    expect(summary).toBe('TypeError');
+    expect(stack).toMatch(/^\s+at /);
+    expect(`${summary} ${stack}`).not.toMatch(/s3cret|second line/);
+  });
+
+  it('adds a machine-readable code', () => {
+    const error = Object.assign(
+      new Error(`password failed for ${SECRET_URL}`),
+      {
+        code: '28P01',
+      },
+    );
+    expect(toLoggableError(error).summary).toBe('Error (code 28P01)');
+  });
+
+  it('ignores a code that is not machine-readable', () => {
+    const error = Object.assign(new Error('boom'), { code: SECRET_URL });
+    expect(toLoggableError(error).summary).toBe('Error');
+  });
+
+  it('names only the type of a thrown value that is not an Error', () => {
+    expect(toLoggableError(SECRET_URL)).toEqual({
+      summary: 'a thrown string',
+      stack: undefined,
+    });
   });
 });
