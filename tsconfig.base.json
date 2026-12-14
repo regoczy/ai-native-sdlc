@@ -14,7 +14,11 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "sourceMap": true
+    "sourceMap": true,
+    "paths": {
+      "@ai-native-sdlc/contracts": ["./libs/contracts/src/index.ts"],
+      "@ai-native-sdlc/metrics": ["./libs/metrics/src/index.ts"]
+    }
   },
   "exclude": ["node_modules", "tmp"]
 }
