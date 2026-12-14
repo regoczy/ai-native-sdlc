@@ -11,6 +11,15 @@ The golden dataset is a fixed set of rows for every fact table and for `collecti
 
 The hand-calculated values are added by later tasks of spec 001 (T044, T064, T126).
 
+## Loading
+
+```bash
+pnpm nx run seed:load                      # base
+pnpm nx run seed:load -- --variant=mixed   # or --variant=stale
+```
+
+The loader ([src/load.ts](../src/load.ts)) builds the dataset for the current time and replaces the content of every fact table and of `collection_run` in one transaction; `audit_record` stays unchanged. It reads `APP_ENV` and `DATABASE_URL`, and refuses to run when `APP_ENV` is `production`. The database must be migrated first (`pnpm nx run api:migrate`).
+
 ## Anchoring
 
 The dates are offsets from the **load day**, UTC midnight of the day the dataset is loaded (day 0). In `base.ts` a time is written as `[day offset, 'HH:MM']`, for example `[-3, '14:00']` for 14:00 UTC three days before the load day.

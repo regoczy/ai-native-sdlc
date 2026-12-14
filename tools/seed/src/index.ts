@@ -3,7 +3,8 @@
  * tests (research.md R7).
  *
  * @remarks
- * The dataset and the loader are added by later tasks of spec 001.
+ * The dataset is in `golden/`; `load.ts` writes it to the database, and
+ * `load-cli.ts` is the entry point of the `seed:load` target.
  *
  * @packageDocumentation
  */
