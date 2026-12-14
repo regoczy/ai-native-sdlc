@@ -39,6 +39,7 @@ The project structure is defined in the plan of the feature ([spec 001: Project 
 - `libs/contracts` is the single source of every format that crosses a boundary. Import its Zod schemas; do not define a second version of a format.
 - `libs/metrics` is pure: no I/O and no framework dependency. It may import only `libs/contracts`.
 - Unit tests are `*.spec.ts` next to the source file. Integration tests are `*.integration.spec.ts`. End-to-end tests are in `apps/web-e2e/src/`. No test uses the network.
+- An Angular component keeps its template in a separate `.html` file next to the component (`templateUrl`), never inline. Separate templates are easier to read and review once components grow. Lint enforces this.
 - All times are UTC.
 - Metrics describe the delivery system, never individual people. Do not store or show a login, user ID, name, or avatar in metric data.
 - When a metric calculation changes, its published definition changes in the same pull request.

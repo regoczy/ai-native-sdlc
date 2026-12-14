@@ -4,10 +4,6 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <main>
-      <h1>Delivery metrics</h1>
-    </main>
-  `,
+  templateUrl: './app.component.html',
 })
 export class AppComponent {}

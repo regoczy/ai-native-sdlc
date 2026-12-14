@@ -22,15 +22,19 @@ export default [
     ],
   },
   // Angular: the recommended rules for components, and the correctness and
-  // accessibility rules for templates, inline templates included.
+  // accessibility rules for templates.
   ...angular.configs.tsRecommended.map((config) => ({
     ...config,
     files: webTs,
   })),
   {
     files: webTs,
-    processor: angular.processInlineTemplates,
     rules: {
+      // A component's template is in its own .html file (AGENTS.md, Code conventions).
+      '@angular-eslint/component-max-inline-declarations': [
+        'error',
+        { template: 0 },
+      ],
       '@angular-eslint/component-selector': [
         'error',
         { type: 'element', prefix: 'app', style: 'kebab-case' },
