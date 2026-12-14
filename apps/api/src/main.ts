@@ -4,11 +4,12 @@ import { configureApp } from './app';
 import { AppModule } from './app.module';
 import { DB } from './db/db.module';
 import { migrateToLatest } from './db/migrate';
+import { createLogger, toLoggableError } from './http/logger';
 
 const PORT = 3000;
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { logger: createLogger() });
   // The schema is brought up to date before the application initializes its
   // modules and listens, so no request and no scheduled run sees an old schema
   // (research.md R20). A failed migration stops the application.
@@ -22,4 +23,16 @@ async function bootstrap(): Promise<void> {
   await app.listen(PORT);
 }
 
-void bootstrap();
+bootstrap().catch((error: unknown) => {
+  // A failed start is logged as JSON like every other record, then stops the
+  // process. The message of the error can hold a credential, such as the
+  // database URL, so only its class, code, and stack frames are logged
+  // (FR-023).
+  const { summary, stack } = toLoggableError(error);
+  createLogger().fatal(
+    `The application failed to start: ${summary}`,
+    stack,
+    'Bootstrap',
+  );
+  process.exitCode = 1;
+});
