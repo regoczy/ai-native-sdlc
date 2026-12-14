@@ -3,8 +3,8 @@
  * crosses a boundary.
  *
  * @remarks
- * The schemas are added by later tasks of spec 001.
+ * The schemas are added by the tasks of spec 001.
  *
  * @packageDocumentation
  */
-export {};
+export * from './lib/ai-review-result';
