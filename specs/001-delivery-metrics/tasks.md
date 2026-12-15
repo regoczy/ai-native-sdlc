@@ -117,6 +117,7 @@ The AI review workflow (T024, T025) belongs to the CI/CD work of the project bri
   - Audit (Principle VI): the findings file and the submitted body are uploaded as a workflow artifact
   - The header comment of the file lists the secrets and variables a human must create, including the account whose numeric ID becomes `AI_REVIEWER_ACCOUNT_ID`
   - Calling T024: `repo-ci:ai-review-body` runs with `tools/repo-ci` as its working directory, so the workflow passes absolute paths for `--input` and `--output`
+  - Earlier rounds: from the second round on, the reviewer reads the findings that earlier rounds raised on a line and the replies to them, as data in a file. It does not raise a finding again that was fixed or answered with a reason that holds (AGENTS.md "Reviewing a pull request"). A finding without a line has no thread and can still be repeated (research.md R18, known limitations)
   - Inline comments: GitHub rejects the whole review when an inline comment's line is not in the diff. The workflow then submits the review again without `comments`, so every round still gets its result block
 
 **Checkpoint**: `pnpm nx run-many -t lint typecheck test` passes, `pnpm nx run seed:load` fills a local database, CI and the security scans run on every pull request, and every pull request revision receives an AI review with a result block.
