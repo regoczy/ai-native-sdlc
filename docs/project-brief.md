@@ -50,23 +50,24 @@ Hard deadline: **December 31**.
 3. Run `/speckit.plan` for spec 001 (the stack is fixed in the constitution), then `/speckit.tasks`, sizing each task to one slice.
 4. Scaffold the Nx workspace. If you use `npx nx configure-ai-agents`, review its output so that `AGENTS.md` remains the single source of instructions.
 
-## Planned after spec 001: spec 002, a second tracked repository
+## Planned after spec 001: spec 002, multiple tracked repositories
 
 Decided on 2026-12-15. This section records the intent only; the spec is written with `/speckit.specify` after spec 001 is complete.
 
-- **Goal**: the dashboard measures two repositories: this one, and a second application repository of the maintainer. The second repository is private, has a production deployment, and is developed with a similar AI-assisted workflow.
+- **Goal**: the dashboard measures several repositories, not only this one. The first added repository is a second application repository of the maintainer: it is private, has a production deployment, and is developed with a similar AI-assisted workflow.
+- **Any number, not exactly two**: the spec describes a list of tracked repositories. Adding a further repository later is configuration and setup, not a new spec.
 - **Why a new spec and not a change to spec 001**: spec 001 tracks exactly one repository by design (environment configuration, no repository table, a GitHub App limited to one repository). Changing that would reopen merged tasks across the schema, the collector, the configuration, the API, and the page. Spec 002 extends the running system with a migration instead.
 - **Until then**: spec 001 stays as it is. Its remaining tasks should not add a new single-repository assumption where avoiding it costs nothing.
-- **The second repository adopts the conventions before it is tracked**: pull requests opened from an agent account, the `Assisted-by:` trailer, `Fixes-change:` lines, the incident issue form, and spec references. Its history before that (commits on the main branch without pull requests) is not measured.
-- **Its slices stay larger than the tasks here.** The metrics count pull requests, so they still work, but the numbers of the two repositories are not directly comparable. The second repository uses its own workflow version in the trailer.
+- **A repository adopts the conventions before it is tracked**: pull requests opened from an agent account, the `Assisted-by:` trailer, `Fixes-change:` lines, the incident issue form, and spec references. This and the installation of the GitHub App are setup work for each repository. History before that (for example, commits on the main branch without pull requests) is not measured.
+- **Slice size may differ between repositories.** The slices of the first added repository stay larger than the tasks here. The metrics count pull requests, so they still work, but the numbers of two repositories are not directly comparable. Each repository uses its own workflow version in the trailer.
 
 Questions that spec 002 must answer:
 
-- How the two repositories appear on the page: a switch, separate pages, or a comparison.
+- How several repositories appear on the page: a switch, separate pages, or a comparison. The answer must work for more than two.
 - Which settings become per repository: agent and AI reviewer account IDs, the deploy and CI workflow file names, the collection interval.
-- How the GitHub App reaches the second repository with read-only permissions.
+- How the GitHub App reaches each tracked repository with read-only permissions.
 - What a public page may show about a private repository, including its name.
-- Whether the second repository produces the traceability report in its CI.
+- Whether every tracked repository must produce the traceability report in its CI, and what the page shows when one does not.
 
 ## Open items
 
