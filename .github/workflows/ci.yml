@@ -40,6 +40,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The check of TODO.yaml compares the log with the base branch.
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -55,6 +57,12 @@ jobs:
 
       - name: Lint, type check, test
         run: pnpm nx run-many -t lint typecheck test
+
+      # The log of out-of-scope findings (ADR-0007): valid, no reused ID, next_id not lowered.
+      - name: Check TODO.yaml
+        env:
+          BASE_REF: ${{ github.base_ref || 'main' }}
+        run: pnpm exec offscope check --base "origin/$BASE_REF"
 
   e2e:
     name: End-to-end tests
