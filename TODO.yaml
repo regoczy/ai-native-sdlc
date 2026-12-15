@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/regoczy/offscope/main/schema/offscope.v1.schema.json
+# Out-of-scope findings log, managed by offscope.
+# Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
+# There is no "done" status: resolving an entry deletes it (git history is the record).
+version: 1
+next_id: 1
+todos: []
