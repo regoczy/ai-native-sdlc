@@ -282,6 +282,9 @@ importers:
       nx:
         specifier: 24.1.1
         version: 24.1.1(@swc/core@1.16.30)(typescript@6.0.3)
+      offscope:
+        specifier: 0.2.0
+        version: 0.2.0
       prettier:
         specifier: 3.10.2
         version: 3.10.2
@@ -3831,6 +3834,11 @@ packages:
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
+
+  offscope@0.2.0:
+    resolution: {integrity: sha512-DJDaCpv5GUC3MDG1ij+Fv4wAumz0hTd90M/41VtmT+Xtk4covbYmhrYMeSm9MMnPombPmKAuRhR7Mgj62h+ZBg==}
+    engines: {node: '>=22'}
+    hasBin: true
 
   on-finished@2.4.2:
     resolution: {integrity: sha512-ATWUv387i+nLD49EiDoOft5scf32Vsdz3ktrQJG9bi7jRFmaXTssvyvj1EmeKVVgvesbqUtvQQvaS2TpTukAZQ==}
@@ -8380,6 +8388,8 @@ snapshots:
   object-inspect@1.14.0: {}
 
   obug@3.0.0: {}
+
+  offscope@0.2.0: {}
 
   on-finished@2.4.2:
     dependencies:

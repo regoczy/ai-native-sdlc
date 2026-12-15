@@ -40,5 +40,7 @@ Out-of-scope findings are logged in `TODO.yaml` at the repository root with [off
 - The log can hide rework from the metrics. The follow-up fix rate counts a fix only when it is merged within 14 days of the change it fixes, so a logged bug that waits longer is not counted. The rule for `bug` entries at the phase checkpoint limits this, and the limitation belongs in the published definition of the metric (task T054 of spec 001).
 - Two open pull requests that each add an entry take the same ID. The CI check reports it, and the later pull request must be rebased and its entry added again. This costs more when several pull requests are open at the same time.
 - A pull request that only adds or fixes an entry may name no spec ID. It then counts as a change without a spec reference in the spec reference share.
+- pnpm refuses a version that was published less than 24 hours ago. offscope 0.2.0 was added on its release day, so `pnpm-workspace.yaml` has an exception for this one version. The maintainer decided this; the package is the maintainer's own. The exception is removed with the next update of offscope.
+- The package also ships Claude Code skills. pnpm does not install them (`permissions` in `pnpm-workspace.yaml`), because they come with the plugin.
 - offscope is a young tool with one maintainer. The log is plain YAML with a published schema, so it stays readable and editable without the tool.
 - A contributor who uses Claude Code may install the plugin; nothing else has to be installed, because the CLI comes with the development dependencies.

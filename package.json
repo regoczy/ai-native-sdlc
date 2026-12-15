@@ -6,6 +6,19 @@
   "engines": {
     "node": ">=26.0.0 <27.0.0"
   },
+  "scripts": {
+    "todo-check": "offscope check"
+  },
+  "nx": {
+    "targets": {
+      "todo-check": {
+        "cache": true,
+        "inputs": [
+          "{workspaceRoot}/TODO.yaml"
+        ]
+      }
+    }
+  },
   "devDependencies": {
     "@angular-devkit/architect": "0.2203.1",
     "@angular-devkit/core": "22.3.1",
@@ -25,6 +38,7 @@
     "eslint-config-prettier": "10.2.0",
     "jsdom": "31.0.1",
     "nx": "24.1.1",
+    "offscope": "0.2.0",
     "prettier": "3.10.2",
     "supertest": "7.3.2",
     "typescript": "6.0.3",
