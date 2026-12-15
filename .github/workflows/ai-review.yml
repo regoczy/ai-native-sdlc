@@ -104,20 +104,24 @@ jobs:
 
             Return your findings as the structured output. Each finding follows the
             section "Fields" of specs/001-delivery-metrics/contracts/ai-review-result.md:
-            a one-line `title` of at most 200 characters; a `severity` of `high`,
+            a `title` of one short sentence, at most 200 characters (state the problem;
+            leave out the explanation); a `severity` of `high`,
             `medium`, or `low` where you can judge it; the repository-relative `path` of
             the file; and a `line` of the new version of the file only where the finding
             applies to a line inside the diff. Set `schemaVersion` to 1. A review with no
             findings returns an empty list.
           # Read-only tools only; the permission mode denies every call no rule allows.
-          # The JSON schema is the envelope of the result; the repo-ci command validates
-          # the fields with the schema of libs/contracts.
+          # Reads of /proc are denied: the environment of the Claude process holds the
+          # OAuth token, and the findings are published.
+          # The JSON schema holds the limits of contracts/ai-review-result.md "Fields", so
+          # the answer is shaped to pass; the repo-ci command still validates it with the
+          # schema of libs/contracts, which stays the source of the format.
           claude_args: >-
             --permission-mode default
             --add-dir ${{ runner.temp }}/ai-review
             --allowedTools "Read,Glob,Grep,Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
-            --disallowedTools "Edit,Write,NotebookEdit,WebFetch,WebSearch"
-            --json-schema '{"type":"object","properties":{"schemaVersion":{"const":1},"findings":{"type":"array","maxItems":200,"items":{"type":"object","properties":{"title":{"type":"string"},"severity":{"enum":["high","medium","low"]},"path":{"type":"string"},"line":{"type":"integer"}},"required":["title"]}}},"required":["schemaVersion","findings"]}'
+            --disallowedTools "Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Grep(//proc/**),Glob(//proc/**)"
+            --json-schema '{"type":"object","properties":{"schemaVersion":{"const":1},"findings":{"type":"array","maxItems":200,"items":{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":200},"severity":{"enum":["high","medium","low"]},"path":{"type":"string","maxLength":500},"line":{"type":"integer","minimum":1}},"required":["title"]}}},"required":["schemaVersion","findings"]}'
 
   submit:
     name: Submit the AI review
@@ -179,8 +183,10 @@ jobs:
           permission-pull-requests: write
 
       # One review on the reviewed commit, with the event COMMENT. GitHub rejects the whole
-      # review (HTTP 422) when an inline comment's line is not in the diff; the review is
-      # then submitted again without comments, so every round gets its result block.
+      # review when an inline comment's line is not in the diff. If a review with inline
+      # comments fails for any reason, it is submitted again without them, so every round
+      # gets its result block; the retry does not depend on the text of the error. If both
+      # reached GitHub, the consumer uses the latest review of the commit.
       - name: Submit the review
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
@@ -194,15 +200,13 @@ jobs:
             '{commit_id: $sha, event: "COMMENT", body: .body}
               + (if (.comments | length) > 0 then {comments: .comments} else {} end)' \
             "$review" > "$AI_REVIEW_DIR/submitted-review.json"
-          if gh api --method POST "$endpoint" --input "$AI_REVIEW_DIR/submitted-review.json" \
-              > /dev/null 2> "$AI_REVIEW_DIR/error.txt"; then
+          if gh api --method POST "$endpoint" --input "$AI_REVIEW_DIR/submitted-review.json" > /dev/null; then
             exit 0
           fi
-          cat "$AI_REVIEW_DIR/error.txt" >&2
-          if ! grep -q 'HTTP 422' "$AI_REVIEW_DIR/error.txt" || [ "$(jq '.comments | length' "$review")" -eq 0 ]; then
+          if [ "$(jq '.comments | length' "$review")" -eq 0 ]; then
             exit 1
           fi
-          echo "::warning::GitHub rejected the inline comments; submitting the review without them."
+          echo "::warning::The review with inline comments failed; submitting it without them."
           jq 'del(.comments)' "$AI_REVIEW_DIR/submitted-review.json" > "$AI_REVIEW_DIR/submitted-review-retry.json"
           mv "$AI_REVIEW_DIR/submitted-review-retry.json" "$AI_REVIEW_DIR/submitted-review.json"
           gh api --method POST "$endpoint" --input "$AI_REVIEW_DIR/submitted-review.json" > /dev/null
