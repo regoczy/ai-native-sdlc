@@ -22,9 +22,11 @@ todos:
     trigger: >-
       The next red api:test run that a rerun turns green, locally or in CI.
     notes: >-
-      Not verified: the integration tests of api need the database container, so
-      runs without the container may be what Nx recorded as failures. If so, the
-      task is not flaky and only the local history is misleading.
+      Seen once on 2026-12-15 (UTC) with the database container running: api:test
+      failed in "nx run-many -t lint typecheck test --skip-nx-cache", then passed
+      in the next two runs of the same command and in three runs on its own. The
+      output of the failed run was not kept, so the failing test is not known.
+      The failure appeared only while other tasks ran in parallel.
     logged: 2026-12-15
   - id: TODO-2
     title: The pnpm release-age exception for offscope 0.2.0 is still in place
