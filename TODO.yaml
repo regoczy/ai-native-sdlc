@@ -3,5 +3,26 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 1
-todos: []
+next_id: 2
+todos:
+  - id: TODO-1
+    title: Nx reports api:test as a flaky task
+    type: improvement
+    status: open
+    severity: low
+    area: tooling
+    files:
+      - apps/api
+    finding: >-
+      A local run of "pnpm nx run-many -t lint typecheck test" ends with the Nx
+      notice "Nx detected a flaky task: api:test": with the same inputs the task
+      has both passed and failed on this machine. The cause is not known. A gate
+      that can fail without a change in the code makes a red check hard to
+      trust.
+    trigger: >-
+      The next red api:test run that a rerun turns green, locally or in CI.
+    notes: >-
+      Not verified: the integration tests of api need the database container, so
+      runs without the container may be what Nx recorded as failures. If so, the
+      task is not flaky and only the local history is misleading.
+    logged: 2026-12-15
