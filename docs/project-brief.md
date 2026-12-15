@@ -60,6 +60,7 @@ Decided on 2026-12-15. This section records the intent only; the spec is written
 - **Until then**: spec 001 stays as it is. Its remaining tasks should not add a new single-repository assumption where avoiding it costs nothing.
 - **A repository adopts the conventions before it is tracked**: pull requests opened from an agent account, the `Assisted-by:` trailer, `Fixes-change:` lines, the incident issue form, and spec references. This and the installation of the GitHub App are setup work for each repository. History before that (for example, commits on the main branch without pull requests) is not measured.
 - **Slice size may differ between repositories.** The slices of the first added repository stay larger than the tasks here. The metrics count pull requests, so they still work, but the numbers of two repositories are not directly comparable. Each repository uses its own workflow version in the trailer.
+- **Showing more than one workflow is a goal, not a side effect.** A reference kit gains from measuring different ways of working with the same conventions and metrics, and the comparison of workflow versions gets real data. Two repositories differ in several things at once (the application, the slice size, the review), so a difference between their numbers has no single cause; the page says so.
 
 Questions that spec 002 must answer:
 
@@ -68,6 +69,7 @@ Questions that spec 002 must answer:
 - How the GitHub App reaches each tracked repository with read-only permissions.
 - What a public page may show about a private repository, including its name.
 - Whether every tracked repository must produce the traceability report in its CI, and what the page shows when one does not.
+- Whether a repository with few changes needs a time window longer than 90 days. The minimum sample size stays 5 and is not lowered for such a repository. A longer window also needs more than the 120 days of facts that the calculations read today. Decide this from real data.
 
 ## Open items
 
