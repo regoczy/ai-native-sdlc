@@ -15,7 +15,7 @@ Principle VIII requires a written reason for a new technology.
 
 Out-of-scope findings are logged in `TODO.yaml` at the repository root with [offscope](https://github.com/regoczy/offscope), a CLI and Claude Code plugin by the maintainer of this repository.
 
-- `offscope init --claude` created `TODO.yaml`, `.claude/settings.json` (it enables the plugin and declares its marketplace), and `.claude/rules/offscope.md`.
+- The repository holds the log, `TODO.yaml`, and nothing else of offscope's setup. `offscope init --claude` also creates `.claude/rules/offscope.md` and `.claude/settings.json`; both are left out (see below).
 - offscope is a development dependency pinned to an exact version. Agents run it as `pnpm exec offscope`.
 - The check `offscope check --base <base branch>` is a step of the required CI job, so a pull request cannot break the log, reuse an ID, or lower `next_id`.
 - The rules of this repository are in AGENTS.md, section "Out-of-scope findings":
@@ -26,7 +26,10 @@ Out-of-scope findings are logged in `TODO.yaml` at the repository root with [off
   - the ID of an entry is a valid written reason for an AI review finding outside the scope of the pull request;
   - the AI reviewer stays read-only and does not write to the log.
 
-`.claude/rules/offscope.md` is an exception to the rule that AGENTS.md is the single source of agent instructions. The file is generated, holds only the short form of the offscope convention, and is not edited by hand. Claude Code loads it in every session, with or without the plugin. AGENTS.md stays the source for the rules of this repository, and other agents read the convention there.
+Two files of the standard offscope setup are not in the repository:
+
+- `.claude/rules/offscope.md` holds agent instructions. The constitution makes AGENTS.md the single source of agent instructions, and an ADR cannot make an exception to the constitution. The file also names `npx --yes offscope`, which runs the latest release instead of the pinned one. Claude Code sessions get the convention from AGENTS.md, which `CLAUDE.md` imports.
+- `.claude/settings.json` would enable the plugin, from a marketplace that is not pinned, for everyone who has it installed. The plugin runs after every edit. Whether to use it is left to each contributor (Principle IV).
 
 ## Alternatives considered
 
@@ -44,3 +47,5 @@ Out-of-scope findings are logged in `TODO.yaml` at the repository root with [off
 - The package also ships Claude Code skills. pnpm does not install them (`permissions` in `pnpm-workspace.yaml`), because they come with the plugin.
 - offscope is a young tool with one maintainer. The log is plain YAML with a published schema, so it stays readable and editable without the tool.
 - A contributor who uses Claude Code may install the plugin; nothing else has to be installed, because the CLI comes with the development dependencies.
+- Without the plugin nothing reminds a session of the log while it works: the convention reaches it only through AGENTS.md, and the check in CI only says whether the log is valid.
+- Running `offscope init --claude` again would create the two files again. They must not be committed.

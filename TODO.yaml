@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 2
+next_id: 3
 todos:
   - id: TODO-1
     title: Nx reports api:test as a flaky task
@@ -26,3 +26,24 @@ todos:
       runs without the container may be what Nx recorded as failures. If so, the
       task is not flaky and only the local history is misleading.
     logged: 2026-12-15
+  - id: TODO-2
+    title: The pnpm release-age exception for offscope 0.2.0 is still in place
+    type: improvement
+    status: open
+    severity: low
+    area: tooling
+    files:
+      - pnpm-workspace.yaml
+    finding: >-
+      pnpm-workspace.yaml lists offscope@0.2.0 under minimumReleaseAgeExclude,
+      because the version was added on its release day (2026-12-15 18:26 UTC).
+      The exception switches off a supply-chain check for that version and is no
+      longer needed once the version is older than 24 hours.
+    trigger: >-
+      Any time after 2026-12-16 18:27 UTC; at the latest at the next phase
+      checkpoint or the next update of offscope.
+    notes: >-
+      Remove the entry and its comment, then confirm that "pnpm install
+      --frozen-lockfile" passes. ADR-0007 mentions the exception under
+      "Consequences".
+    logged: 2026-12-16
