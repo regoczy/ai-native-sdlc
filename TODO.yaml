@@ -22,7 +22,7 @@ todos:
     trigger: >-
       The next red api:test run that a rerun turns green, locally or in CI.
     notes: >-
-      Seen once on 2026-12-16 with the database container running: api:test
+      Seen once on 2026-12-15 (UTC) with the database container running: api:test
       failed in "nx run-many -t lint typecheck test --skip-nx-cache", then passed
       in the next two runs of the same command and in three runs on its own. The
       output of the failed run was not kept, so the failing test is not known.
