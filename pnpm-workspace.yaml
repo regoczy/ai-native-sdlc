@@ -27,3 +27,9 @@ minimumReleaseAgeExclude:
 permissions:
   offscope:
     skills: false
+
+# nx 24.1.1 and @nx/devkit 24.1.1 pin minimatch to 11.0.8, which has a known vulnerability
+# (fixed in 11.0.10). The override moves them to the version the rest of the workspace already
+# uses. Remove it when nx no longer pins a vulnerable version.
+overrides:
+  minimatch@11.0.8: 11.0.13
