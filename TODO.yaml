@@ -137,6 +137,7 @@ todos:
       - apps/web/project.json
       - apps/web/src/app/dashboard/window-selector.component.ts
       - libs/contracts/src/index.ts
+      - libs/contracts/src/lib/dashboard/dashboard-response.ts
       - libs/contracts/src/lib/dashboard/metric.ts
       - libs/metrics/src/index.ts
       - libs/metrics/src/lib/windows.ts
@@ -156,9 +157,13 @@ todos:
       metric definitions: delivery-section.component.ts imports
       metricDefinitions from libs/metrics. libs/metrics imports values from
       contracts itself: MIN_SAMPLE_SIZE in every metric file and in windows.ts,
-      statusForSampleSize in windows.ts, and the schemas deliverySchema and
-      dataQualityCodeSchema in dashboard.ts, which the index of libs/metrics
-      exports next to the definitions. The page validates no response with
+      statusForSampleSize in windows.ts, and in dashboard.ts the schemas
+      deliverySchema and dataQualityCodeSchema and the constant
+      MAX_DATA_QUALITY_REFS, which dashboard-response.ts defines next to its
+      schemas. The index of libs/metrics exports dashboard.ts next to the
+      definitions. These are all the values that the non-test files of
+      apps/web and libs/metrics import from the two libraries at c559808; every
+      other import is a type. The page validates no response with
       Zod. No CI job builds the production bundle, so a change that lifts it
       over the error budget is first noticed by the image build of T116.
     trigger: >-
@@ -168,7 +173,8 @@ todos:
       Reviewed in docs/reviews/001-phase-3-review.md. The maintainer decided on
       2026-12-16 to fix it before the checkpoint of phase 3. Direction, in four
       steps. (1) Move the plain constants and plain functions (window lengths,
-      default window, minimum sample size, statusForSampleSize) into a module of
+      default window, minimum sample size, statusForSampleSize, and
+      MAX_DATA_QUALITY_REFS if the browser can reach it) into a module of
       libs/contracts that does not import Zod, and build the Zod schemas from
       them, so that libs/contracts stays the single source. (2) Let the browser
       reach these values and the metric definitions without loading a Zod
