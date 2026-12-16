@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createLogger, toLoggableError } from './logger';
+import { ConfigError } from '../config/config';
+import { MigrationError } from '../db/migrate';
+import { createLogger, SafeMessageError, toLoggableError } from './logger';
 
 /** Captures what the logger writes to stdout and stderr, one parsed JSON record per line. */
 function captureRecords(): () => Record<string, unknown>[] {
@@ -92,6 +94,67 @@ describe('toLoggableError', () => {
   it('ignores a code that is not machine-readable', () => {
     const error = Object.assign(new Error('boom'), { code: SECRET_URL });
     expect(toLoggableError(error).summary).toBe('Error');
+  });
+
+  it('follows the cause chain for the class and the code, not the message', () => {
+    const cause = Object.assign(new Error(`cannot reach ${SECRET_URL}`), {
+      code: 'ECONNREFUSED',
+    });
+    const error = new TypeError('wrapper', { cause });
+    const { summary } = toLoggableError(error);
+    expect(summary).toBe('TypeError; caused by Error (code ECONNREFUSED)');
+    expect(summary).not.toMatch(/s3cret|wrapper/);
+  });
+
+  it('keeps the name of the failed migration and the code of its database error', () => {
+    const error = new MigrationError('Database migration 0002_x failed', {
+      cause: Object.assign(new Error(`password failed for ${SECRET_URL}`), {
+        code: '28P01',
+      }),
+    });
+    const { summary, stack } = toLoggableError(error);
+    expect(summary).toBe(
+      'MigrationError: Database migration 0002_x failed; caused by Error (code 28P01)',
+    );
+    expect(`${summary} ${stack}`).not.toMatch(/s3cret/);
+  });
+
+  it('keeps the message of a configuration error', () => {
+    const error = new ConfigError('Invalid configuration: APP_ENV is required');
+    expect(toLoggableError(error).summary).toBe(
+      'ConfigError: Invalid configuration: APP_ENV is required',
+    );
+  });
+
+  it('keeps the message of a SafeMessageError only, not of a class that only shares its name', () => {
+    const lookalike = new Error(SECRET_URL);
+    lookalike.name = 'MigrationError';
+    expect(toLoggableError(lookalike).summary).toBe('MigrationError');
+    expect(toLoggableError(new SafeMessageError('written here')).summary).toBe(
+      'Error: written here',
+    );
+  });
+
+  it('describes a cause that is not an Error by its type', () => {
+    const error = new MigrationError('Database migration failed', {
+      cause: SECRET_URL,
+    });
+    expect(toLoggableError(error).summary).toBe(
+      'MigrationError: Database migration failed; caused by a thrown string',
+    );
+  });
+
+  it('stops at a cycle and after five errors of the chain', () => {
+    const cyclic = new Error('a');
+    cyclic.cause = cyclic;
+    expect(toLoggableError(cyclic).summary).toBe('Error');
+
+    let deep: Error = new RangeError('bottom');
+    for (let level = 0; level < 9; level += 1) {
+      deep = new Error('level', { cause: deep });
+    }
+    const links = toLoggableError(deep).summary.split('; caused by ');
+    expect(links).toEqual(['Error', 'Error', 'Error', 'Error', 'Error', '...']);
   });
 
   it('names only the type of a thrown value that is not an Error', () => {

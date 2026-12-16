@@ -4,6 +4,7 @@ import {
   type MigrationProvider,
   Migrator,
 } from 'kysely/migration';
+import { SafeMessageError } from '../http/logger';
 
 /**
  * The migrations of the application, keyed by name.
@@ -41,8 +42,14 @@ export function migrationsFromModules(
   );
 }
 
-/** A migration failed; the message names the migration. */
-export class MigrationError extends Error {
+/**
+ * A migration failed; the message names the migration.
+ *
+ * @remarks
+ * The message may be logged. The error of the database is the `cause`, and
+ * its message is not logged, only its class and code.
+ */
+export class MigrationError extends SafeMessageError {
   override readonly name = 'MigrationError';
 }
 

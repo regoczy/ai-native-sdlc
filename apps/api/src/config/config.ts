@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SafeMessageError } from '../http/logger';
 
 const DEFAULT_COLLECT_INTERVAL_MINUTES = 60;
 
@@ -61,9 +62,9 @@ export interface AppConfig {
  *
  * @remarks
  * The message names every invalid variable and the rule it breaks, never the
- * value.
+ * value, so it may be logged.
  */
-export class ConfigError extends Error {
+export class ConfigError extends SafeMessageError {
   override readonly name = 'ConfigError';
 }
 

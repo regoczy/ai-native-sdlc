@@ -25,9 +25,10 @@ async function bootstrap(): Promise<void> {
 
 bootstrap().catch((error: unknown) => {
   // A failed start is logged as JSON like every other record, then stops the
-  // process. The message of the error can hold a credential, such as the
-  // database URL, so only its class, code, and stack frames are logged
-  // (FR-023).
+  // process. A message the API did not write can hold a credential, such as
+  // the database URL, so only the class and code of the error and of its
+  // causes, the messages the API writes itself, and the stack frames are
+  // logged (FR-023).
   const { summary, stack } = toLoggableError(error);
   createLogger().fatal(
     `The application failed to start: ${summary}`,

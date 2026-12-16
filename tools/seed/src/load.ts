@@ -9,6 +9,7 @@ import { Pool } from 'pg';
 import type { Database } from '../../../apps/api/src/db/tables';
 import { buildBaseDataset, type GoldenDataset } from '../golden/base';
 import { buildMixedDataset, buildStaleDataset } from '../golden/variants';
+import { LoadError } from './loggable-error';
 
 /** The name of a golden dataset: `base` or one of its variants. */
 export type Variant = 'base' | 'mixed' | 'stale';
@@ -63,7 +64,7 @@ export interface LoadOptions {
  * @param args - The command-line arguments: nothing, or `--variant=<name>`.
  * @param env - The environment: `APP_ENV` and `DATABASE_URL`.
  * @returns The options; the variant is `base` if the arguments name none.
- * @throws An `Error` if `APP_ENV` is `production` or not set to a known
+ * @throws A {@link LoadError} if `APP_ENV` is `production` or not set to a known
  * value, if `DATABASE_URL` is missing, or if an argument is not known. The
  * message never contains the value of an environment variable.
  */
@@ -72,15 +73,15 @@ export function parseLoadOptions(
   env: Readonly<Record<string, string | undefined>>,
 ): LoadOptions {
   if (env.APP_ENV === 'production') {
-    throw new Error(
+    throw new LoadError(
       'The seed loader refuses to run when APP_ENV is "production".',
     );
   }
   if (env.APP_ENV !== 'development') {
-    throw new Error('APP_ENV must be "development" or "production".');
+    throw new LoadError('APP_ENV must be "development" or "production".');
   }
   if (!env.DATABASE_URL) {
-    throw new Error('DATABASE_URL is not set.');
+    throw new LoadError('DATABASE_URL is not set.');
   }
 
   let variant: Variant = 'base';
@@ -89,12 +90,12 @@ export function parseLoadOptions(
       ? arg.slice('--variant='.length)
       : undefined;
     if (value === undefined) {
-      throw new Error(
+      throw new LoadError(
         `Unknown argument "${arg}". Usage: seed:load [--variant=base|mixed|stale]`,
       );
     }
     if (!isVariant(value)) {
-      throw new Error(
+      throw new LoadError(
         `Unknown variant "${value}". Known variants: base, mixed, stale.`,
       );
     }
