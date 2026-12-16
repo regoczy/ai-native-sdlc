@@ -71,7 +71,10 @@ todos:
       The findings have IDs now (PR<number>-R<round>-<n>), so an answer in the conversation
       can name the finding. The workflow would have to pass the visible lists of
       the earlier review bodies, without the result block, and the conversation
-      comments of accounts with write access.
+      comments of accounts with write access. A finding whose line is not in the
+      diff has no inline comment either: the workflow submits the review again
+      without inline comments. PR81-R1-1 named line 295 of a file of about 160
+      lines, and its answer is a conversation comment of #81.
     logged: 2026-12-16
   - id: TODO-4
     title: No test covers the start of the application in main.ts
