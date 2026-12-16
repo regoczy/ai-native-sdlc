@@ -281,7 +281,7 @@ Tooling notes for the scaffold:
 
 ### R15. Where metrics are calculated
 
-**Decision**: `libs/metrics` contains pure functions. Input: the stored facts of the last 120 days, `asOf`, and the window length. Output: the metric results that the API returns. The API module loads the facts with Kysely and calls the library. Results are not stored. Metric definitions (name, calculation, counted events, limitations, minimum sample size, DORA or project-specific) are constants in the same library, imported by the front end.
+**Decision**: `libs/metrics` contains pure functions. Input: the stored facts of the 120 days before `asOf` and the older rows they refer to ([data-model.md, "Facts read for the dashboard"](./data-model.md#facts-read-for-the-dashboard)), `asOf`, and the window length. Output: the metric results that the API returns. The API module loads the facts with Kysely and calls the library. Results are not stored. Metric definitions (name, calculation, counted events, limitations, minimum sample size, DORA or project-specific) are constants in the same library, imported by the front end.
 
 **Rationale**:
 
