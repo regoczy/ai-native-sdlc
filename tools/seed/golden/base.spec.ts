@@ -76,7 +76,7 @@ describe('golden dataset base: anchoring', () => {
     );
   });
 
-  it('puts no timestamp on the load day or on the first day of a window', () => {
+  it('puts no timestamp on the load day or on the day before a window', () => {
     const offsets = new Set(
       factTimestamps(dataset).map((time) => dayOffset(time)),
     );
@@ -86,7 +86,7 @@ describe('golden dataset base: anchoring', () => {
     expect(Math.max(...offsets)).toBeLessThan(0);
   });
 
-  it('ends no observation period on the load day or on the first day of a window', () => {
+  it('ends no observation period on the load day or on the day before a window', () => {
     for (const change of dataset.changes) {
       expect([-14, -21, -44, -104]).not.toContain(dayOffset(change.mergedAt));
     }
