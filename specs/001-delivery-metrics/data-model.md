@@ -227,6 +227,21 @@ Inside the one transaction ([research.md R2](./research.md#r2-collector-placemen
 
 Because step 1 replaces child rows and steps 2 to 4 upsert by natural keys, running the same collection again produces the same rows (FR-018, SC-005).
 
+## Facts read for the dashboard
+
+The API reads `asOf` and the facts in one read-only transaction, so that both describe the same completed collection run. The **horizon** is the 120 days before `asOf`: every timestamp at or after `asOf − 120 days` ([research.md R15](./research.md#r15-where-metrics-are-calculated)). The facts are the rows of the horizon plus the rows that the context values and the link checks need from before it:
+
+| Table | Rows read |
+|---|---|
+| `deployment` | Deployed in the horizon; also every deployment that a change read below names as its first deployment, or that an incident read below names as its cause. |
+| `deployment_commit` | The rows of the deployments read. |
+| `incident` | Opened in the horizon; also every incident that is open, every incident caused by a deployment of the horizon, and every incident that a deployment of the horizon resolves. |
+| `change` | Merged in the horizon; also every change awaiting deployment, and every change whose first deployment is in the horizon. |
+| `ai_review_round`, `review_finding`, `change_fix_link` | The rows of the changes read. |
+| `acceptance_scenario`, `traceability_snapshot` | All rows: they describe one snapshot. |
+
+The additional rows keep the values that do not follow the window correct: `awaitingDeployment` and `openIncidents` count items of any age, a change merged before the horizon can be deployed in the window, and a broken link is a link to a deployment or incident that is not stored, not one that is older than the horizon. Before the first succeeded run there is no `asOf`, and no facts are read.
+
 ## Derived values
 
 Calculated in `libs/metrics`, not stored:

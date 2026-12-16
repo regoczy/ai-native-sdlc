@@ -186,7 +186,8 @@ function deliveryContext(
  * it reads only its arguments and does not change them. Each metric leaves
  * the bot changes out itself (FR-021).
  *
- * @param facts - The stored facts of the 120 days before `asOf`.
+ * @param facts - The stored facts of the 120 days before `asOf` and the older
+ * rows they refer to (data-model.md, "Facts read for the dashboard").
  * @param asOf - The end of the window: the completion time of the last
  * successful collection run, or the request time before the first one.
  * @param days - The length of the window.
