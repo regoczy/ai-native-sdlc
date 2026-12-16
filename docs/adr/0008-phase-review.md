@@ -18,7 +18,7 @@ The code of a phase is reviewed as a whole before the checkpoint of the phase is
 - **Two sessions.** One session reviews, and another session fixes. The review session changes no file except its report. The fixing session works from the report and does not get the conversation of the review session.
 - **The report** is a file under `docs/reviews/`, added in a pull request of its own. Its name starts with the spec number, because every spec has phases of its own.
 - **The ID of a finding** has the form `001/PH2-7`: the spec, the phase whose checkpoint the review closes, and the number of the finding in the report.
-- **The maintainer decides the disposition** of each finding. A finding with the disposition `fix` gets a small pull request of its own, with a `Fixes-change:` line for every pull request that introduced the problem. A finding with the disposition `todo` becomes an entry in `TODO.yaml` ([ADR-0007](0007-out-of-scope-findings-log.md)).
+- **The maintainer decides the disposition** of each finding. A fix that changes only comments, documents, or the titles of tests shares one pull request with the other such fixes of the review; every other fix gets a small pull request of its own. A fixing pull request has a `Fixes-change:` line for every pull request that introduced one of its problems. A finding with the disposition `todo` becomes an entry in `TODO.yaml` ([ADR-0007](0007-out-of-scope-findings-log.md)).
 - **A security finding** is reported to the maintainer and is not written into the report, because the report is public.
 
 The phase review gets no metric of its own. Its findings reach the dashboard through the follow-up fix rate: the `Fixes-change:` line marks the change that needed the fix.
@@ -34,6 +34,7 @@ Why two sessions:
 - **One session reviews and fixes.** See "Why two sessions".
 - **Only the review of each pull request.** It cannot see a mismatch between two changes, a setup document that a later task made stale, or a test that proves less than its title says once the code around it has changed.
 - **Other forms of the ID.** A number per review (`REV1-7`) does not say which spec and phase the finding belongs to. The phase alone (`PH2-7`) repeats when spec 002 starts its own phases. A `TODO.yaml` entry for every finding doubles the bookkeeping for a finding that is fixed the next day, and a security finding cannot be in the public log.
+- **One pull request for every fix.** This was the rule of the first review. Three of its fixes changed only comments, a README, and two test titles (#41, #42, #44), and each needed a CI run, an AI review round, and an approval of its own. The follow-up fix rate does not need the separation: it counts the changes that were fixed, and one pull request can have several `Fixes-change:` lines. Every pull request is also a change on the dashboard, so many small fixes without a spec ID pull down the change lead time and the spec reference share of the days after a review. The maintainer changed the rule on 2026-12-16, after the first review. A fix of code keeps its own pull request: it has tests, it needs a review of its own, and it must be revertible alone.
 - **A metric for the phase review.** A phase gives one value, and spec 001 has eight phases. That is too little data for the 7-, 30-, and 90-day windows of the dashboard (Principle VII).
 
 ## Consequences
