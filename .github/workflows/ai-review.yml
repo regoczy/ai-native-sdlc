@@ -225,6 +225,19 @@ jobs:
             --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Grep(//proc/**),Glob(//proc/**)"
             --json-schema '{"type":"object","properties":{"schemaVersion":{"const":1},"findings":{"type":"array","maxItems":200,"items":{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":200},"severity":{"enum":["high","medium","low"]},"path":{"type":"string","maxLength":500},"line":{"type":"integer","minimum":1}},"required":["title"]}}},"required":["schemaVersion","findings"]}'
 
+      # Audit trail (constitution, Principle VI): the transcript of the review, which the
+      # action keeps out of the log. It shows which files the reviewer read and how many
+      # turns it took, so that the depth of a review can be checked after the fact. It holds
+      # what the reviewer read: files of the checkout and the files of ai-review, which are
+      # public text of the pull request. The run attempt keeps the name unique on a re-run.
+      - name: Upload the review transcript
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ai-review-transcript-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/claude-execution-output.json
+          if-no-files-found: warn
+
   submit:
     name: Submit the AI review
     needs: review
