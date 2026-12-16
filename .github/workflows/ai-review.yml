@@ -81,8 +81,8 @@ jobs:
       # The findings of earlier rounds that were raised on a line, with the answers to them, so
       # that a later round does not raise an answered finding again. This is untrusted text
       # too: it goes from the API to a file outside the checkout and never into the prompt.
-      # Comments of accounts without write access are left out, so that an outsider cannot
-      # answer a finding.
+      # Comments of accounts without write access are left out, and a bot's reply is never an
+      # answer, so that neither an outsider nor another app can answer a finding.
       # The hidden result blocks are in the review bodies, which are not read here.
       - name: Write the earlier findings and their answers
         env:
@@ -102,7 +102,9 @@ jobs:
                         commit: .original_commit_id,
                         authorType: .user.type,
                         finding: .body,
-                        answers: [ $all[] | select(.in_reply_to_id == $root.id) | .body ] } ]' \
+                        answers: [ $all[]
+                                   | select(.in_reply_to_id == $root.id and .user.type != "Bot")
+                                   | .body ] } ]' \
             > "$RUNNER_TEMP/ai-review/earlier-findings.json"
 
       # The number of this review round, for the finding IDs (PR<number>-R<round>-<n>): one more than
