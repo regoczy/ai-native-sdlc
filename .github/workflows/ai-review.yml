@@ -81,7 +81,7 @@ jobs:
       # The findings of earlier rounds that were raised on a line, with the answers to them, so
       # that a later round does not raise an answered finding again. This is untrusted text
       # too: it goes from the API to a file outside the checkout and never into the prompt.
-      # Comments of accounts without write access are left out, and a bot's reply is never an
+      # Only comments of the owner and of collaborators of the repository are kept, and a bot's reply is never an
       # answer, so that neither an outsider nor another app can answer a finding.
       # The hidden result blocks are in the review bodies, which are not read here.
       - name: Write the earlier findings and their answers
@@ -93,7 +93,7 @@ jobs:
           gh api --paginate --slurp "repos/$REPOSITORY/pulls/$PR_NUMBER/comments?per_page=100" \
             | jq '[ .[][]
                     | select(.user.type == "Bot"
-                             or (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))) ] as $all
+                             or (.author_association | IN("OWNER", "COLLABORATOR"))) ] as $all
                 | [ $all[]
                     | select(.in_reply_to_id == null)
                     | . as $root
