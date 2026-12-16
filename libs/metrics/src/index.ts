@@ -9,6 +9,7 @@
  * @packageDocumentation
  */
 export * from './lib/definition';
+export * from './lib/delivery/change-fail-rate';
 export * from './lib/delivery/change-lead-time';
 export * from './lib/delivery/deployment-frequency';
 export * from './lib/delivery/failed-deployment-recovery-time';
