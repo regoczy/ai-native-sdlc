@@ -123,6 +123,17 @@ describe('TrendChartComponent', () => {
     ).toContain('Shaded: partial period.');
   });
 
+  it('ends the band of a partial bucket at the zero line', () => {
+    const element = render([
+      bucketOf({ from: '2026-12-01', to: '2026-12-01' }),
+      bucketOf({ from: '2026-12-02', to: '2026-12-02', partial: true }),
+    ]);
+    const band = element.querySelector('.trend-chart__partial');
+    const baseline = element.querySelector('.trend-chart__baseline');
+    expect(band?.getAttribute('y')).toBe('0');
+    expect(band?.getAttribute('height')).toBe(baseline?.getAttribute('y1'));
+  });
+
   it('shows no legend when no bucket needs one', () => {
     const element = render([
       bucketOf({ from: '2026-12-01', to: '2026-12-01' }),
