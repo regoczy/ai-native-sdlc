@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 import {
   dashboardResponseSchema,
+  MIN_SAMPLE_SIZE,
   type WindowDays,
 } from '@ai-native-sdlc/contracts';
 import {
@@ -15,9 +16,6 @@ import {
   metricCard,
   type MetricOnPage,
 } from './support/delivery-page';
-
-/** The minimum sample size of a trend bucket that is not de-emphasized. */
-const MIN_SAMPLE_SIZE = 5;
 
 /** One day in milliseconds. */
 const DAY_MS = 24 * 60 * 60 * 1000;
