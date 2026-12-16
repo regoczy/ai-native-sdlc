@@ -27,11 +27,22 @@ export const MAX_REVIEW_BODY_CHARACTERS = 65_536;
  * Name of the environment variable that holds the number of the review round.
  *
  * @remarks
- * The workflow counts the rounds; the command cannot know them. With a round
- * number every finding gets an ID in the visible review
+ * The workflow counts the rounds; the command cannot know them. With the round
+ * and the pull request number every finding gets an ID in the visible review
  * (specs/001-delivery-metrics/contracts/ai-review-result.md, "Finding IDs").
  */
 export const ROUND_ENVIRONMENT_VARIABLE = 'AI_REVIEW_ROUND';
+
+/** Name of the environment variable that holds the number of the pull request. */
+export const PULL_REQUEST_ENVIRONMENT_VARIABLE = 'AI_REVIEW_PULL_REQUEST';
+
+/** What the ID of a finding is built from, besides its position in the list. */
+export interface FindingIdSource {
+  /** Number of the pull request under review. */
+  pullRequest: number;
+  /** Number of the review round of the pull request, starting at 1. */
+  round: number;
+}
 
 /** An inline comment of a pull request review, in the form of the GitHub API. */
 export interface ReviewComment {
@@ -72,14 +83,18 @@ export class InvalidFindingsError extends Error {
  *
  * @param input - The parsed JSON of the findings file: an object of the form
  *   of `aiReviewResultSchema`.
- * @param round - The number of the review round, starting at 1. With it, the
- *   visible text of finding `n` starts with the ID `R<round>-<n>`; without
- *   it, the findings have no ID. The result block is the same in both cases.
+ * @param idSource - The pull request and the review round. With it, the
+ *   visible text of finding `n` starts with the ID
+ *   `PR<pull request>-R<round>-<n>`; without it, the findings have no ID. The
+ *   result block is the same in both cases.
  * @returns The review body with one result block, and the inline comments.
  * @throws {@link InvalidFindingsError} If the input fails validation or its
  *   block would be larger than {@link MAX_BLOCK_JSON_BYTES}.
  */
-export function buildAiReview(input: unknown, round?: number): AiReviewOutput {
+export function buildAiReview(
+  input: unknown,
+  idSource?: FindingIdSource,
+): AiReviewOutput {
   const parsed = aiReviewResultSchema.safeParse(input);
   if (!parsed.success) {
     const rules = parsed.error.issues
@@ -91,7 +106,9 @@ export function buildAiReview(input: unknown, round?: number): AiReviewOutput {
   const block = renderResultBlock(result);
   const summary = renderSummary(result.findings);
   const ids = result.findings.map((_, index) =>
-    round === undefined ? undefined : `R${round}-${index + 1}`,
+    idSource === undefined
+      ? undefined
+      : `PR${idSource.pullRequest}-R${idSource.round}-${index + 1}`,
   );
   const list = result.findings
     .map((finding, index) => renderListItem(finding, ids[index]))
@@ -146,15 +163,15 @@ export function renderResultBlock(result: AiReviewResult): string {
  * Reads the findings file, builds the review, and writes it as JSON.
  *
  * @param paths - `input`: the findings file; `output`: the file for the review
- *   body and the inline comments; `round`: the number of the review round, if
- *   the findings get IDs.
+ *   body and the inline comments; `idSource`: the pull request and the review
+ *   round, if the findings get IDs.
  * @throws {@link InvalidFindingsError} If the file is not JSON or the findings
  *   are invalid; nothing is written then.
  */
 export async function runAiReviewBody(paths: {
   input: string;
   output: string;
-  round?: number;
+  idSource?: FindingIdSource;
 }): Promise<AiReviewOutput> {
   const text = await readFile(paths.input, 'utf8');
   let input: unknown;
@@ -163,7 +180,7 @@ export async function runAiReviewBody(paths: {
   } catch {
     throw new InvalidFindingsError('The findings file is not valid JSON.');
   }
-  const review = buildAiReview(input, paths.round);
+  const review = buildAiReview(input, paths.idSource);
   await writeFile(paths.output, `${JSON.stringify(review, null, 2)}\n`, 'utf8');
   return review;
 }
@@ -194,24 +211,41 @@ export function parseAiReviewBodyOptions(argv: readonly string[]): {
 }
 
 /**
- * Reads the number of the review round from the value of
- * {@link ROUND_ENVIRONMENT_VARIABLE}.
+ * Reads the pull request and the review round from the environment.
  *
- * @returns The round, or `undefined` if the variable is not set or empty.
- * @throws Error If the value is not a whole number from 1 to 9999.
+ * @param environment - The environment variables; the function reads
+ *   {@link PULL_REQUEST_ENVIRONMENT_VARIABLE} and
+ *   {@link ROUND_ENVIRONMENT_VARIABLE}.
+ * @returns The source of the finding IDs, or `undefined` if neither variable
+ *   is set.
+ * @throws Error If only one of the two is set, or a value is not a whole
+ *   number in its range.
  */
-export function parseAiReviewRound(
-  value: string | undefined,
-): number | undefined {
-  if (value === undefined || value === '') {
+export function parseFindingIdSource(
+  environment: Readonly<Record<string, string | undefined>>,
+): FindingIdSource | undefined {
+  const pullRequest =
+    environment[PULL_REQUEST_ENVIRONMENT_VARIABLE] || undefined;
+  const round = environment[ROUND_ENVIRONMENT_VARIABLE] || undefined;
+  if (pullRequest === undefined && round === undefined) {
     return undefined;
   }
-  if (!/^[1-9]\d{0,3}$/.test(value)) {
+  if (pullRequest === undefined || round === undefined) {
+    throw new Error(
+      `Set both ${PULL_REQUEST_ENVIRONMENT_VARIABLE} and ${ROUND_ENVIRONMENT_VARIABLE}, or neither.`,
+    );
+  }
+  if (!/^[1-9]\d{0,8}$/.test(pullRequest)) {
+    throw new Error(
+      `${PULL_REQUEST_ENVIRONMENT_VARIABLE} must be a whole number from 1 to 999999999.`,
+    );
+  }
+  if (!/^[1-9]\d{0,3}$/.test(round)) {
     throw new Error(
       `${ROUND_ENVIRONMENT_VARIABLE} must be a whole number from 1 to 9999.`,
     );
   }
-  return Number(value);
+  return { pullRequest: Number(pullRequest), round: Number(round) };
 }
 
 /** The visible first line of the review: the number of findings by severity. */
@@ -252,7 +286,7 @@ function renderCommentBody(finding: AiReviewFinding, id?: string): string {
 /**
  * The bold label in front of a finding: its ID and its severity, where given.
  *
- * @returns For example `**R2-1 · high**`, `**R2-1**`, `**high**`, or an empty
+ * @returns For example `**PR12-R2-1 · high**`, `**PR12-R2-1**`, `**high**`, or an empty
  *   string.
  */
 function renderLabel(finding: AiReviewFinding, id?: string): string {

@@ -68,7 +68,7 @@ todos:
       The first pull request on which a finding without a line is repeated after
       it was answered.
     notes: >-
-      The findings have IDs now (R<round>-<n>), so an answer in the conversation
+      The findings have IDs now (PR<number>-R<round>-<n>), so an answer in the conversation
       can name the finding. The workflow would have to pass the visible lists of
       the earlier review bodies, without the result block, and the conversation
       comments of accounts with write access.
