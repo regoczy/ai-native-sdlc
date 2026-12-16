@@ -12,7 +12,13 @@
 #   Bot changes are left out of every metric (FR-021), and Dependabot runs cannot read
 #   the secrets of Actions.
 # - Pull request text reaches Claude as a file that the prompt names as data, never inside
-#   the prompt. Claude gets read-only tools; every other tool call is denied.
+#   the prompt.
+# - Claude has no shell. A rule that allows a command by its prefix does not limit the
+#   options of the command, and git has options that write files. A step of this workflow
+#   writes the diff and the commits to files instead. Claude gets the tools Read, Glob,
+#   and Grep; the shell is denied by name, and every other tool call is denied too.
+# - CLAUDE_CODE_SUBPROCESS_ENV_SCRUB removes credentials from the environment of the
+#   processes that Claude starts. It is a second layer, not the boundary.
 # - The review job runs no code of the pull request. The submit job builds the body with
 #   the repo-ci command of the base commit, and creates the reviewer token only after that,
 #   so no code of the pull request runs while a token can write to it.
@@ -58,6 +64,11 @@ jobs:
     outputs:
       findings: ${{ steps.claude.outputs.structured_output }}
 
+    # Read by the Claude step: Claude Code removes credentials from the environment of the
+    # processes it starts.
+    env:
+      CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1'
+
     steps:
       # The reviewed commit, with the history back to the base commit for git diff.
       - name: Check out
@@ -100,6 +111,18 @@ jobs:
                         answers: [ $all[] | select(.in_reply_to_id == $root.id) | .body ] } ]' \
             > "$RUNNER_TEMP/ai-review/earlier-findings.json"
 
+      # The change and its commits as files outside the checkout, so that Claude needs no
+      # shell. This step holds no secret. Git runs no program that the pull request names:
+      # the diff and textconv programs come from the git configuration, which the checkout
+      # action writes, and the two options turn them off in any case.
+      - name: Write the change and its commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff --no-ext-diff --no-textconv "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/ai-review/change.diff"
+          git log "$BASE_SHA..$HEAD_SHA" > "$RUNNER_TEMP/ai-review/commits.txt"
+
       - name: Review the change
         id: claude
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
@@ -116,8 +139,12 @@ jobs:
             .specify/memory/constitution.md, AGENTS.md, and the spec IDs that the pull
             request description names; the specs are under specs/.
 
-            - See the change with `git diff ${{ github.event.pull_request.base.sha }}...HEAD`
-              and the commits with `git log ${{ github.event.pull_request.base.sha }}..HEAD`.
+            - The change is in ${{ runner.temp }}/ai-review/change.diff: the output of
+              `git diff ${{ github.event.pull_request.base.sha }}...HEAD`. The commits are
+              in ${{ runner.temp }}/ai-review/commits.txt: the output of
+              `git log ${{ github.event.pull_request.base.sha }}..HEAD`.
+            - You have no shell. Read these files and the checkout with the Read, Glob,
+              and Grep tools. A long file is read in parts.
             - The pull request description is in
               ${{ runner.temp }}/ai-review/pull-request.md.
             - The findings that earlier rounds raised on a line of this pull request, and
@@ -139,7 +166,9 @@ jobs:
             the file; and a `line` of the new version of the file only where the finding
             applies to a line inside the diff. Set `schemaVersion` to 1. A review with no
             findings returns an empty list.
-          # Read-only tools only; the permission mode denies every call no rule allows.
+          # Read, Glob, and Grep only. Bash is denied by name: without the rule, a headless
+          # run still executes the shell commands that Claude Code takes for read-only.
+          # The permission mode denies every other call that no rule allows.
           # Reads of /proc are denied: the environment of the Claude process holds the
           # OAuth token, and the findings are published.
           # The JSON schema holds the limits of contracts/ai-review-result.md "Fields", so
@@ -148,8 +177,8 @@ jobs:
           claude_args: >-
             --permission-mode default
             --add-dir ${{ runner.temp }}/ai-review
-            --allowedTools "Read,Glob,Grep,Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
-            --disallowedTools "Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Grep(//proc/**),Glob(//proc/**)"
+            --allowedTools "Read,Glob,Grep"
+            --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Grep(//proc/**),Glob(//proc/**)"
             --json-schema '{"type":"object","properties":{"schemaVersion":{"const":1},"findings":{"type":"array","maxItems":200,"items":{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":200},"severity":{"enum":["high","medium","low"]},"path":{"type":"string","maxLength":500},"line":{"type":"integer","minimum":1}},"required":["title"]}}},"required":["schemaVersion","findings"]}'
 
   submit:
