@@ -51,6 +51,7 @@ The project structure is defined in the plan of the feature ([spec 001: Project 
 1. Start from the current `main` on a new branch.
 2. Read the task in `tasks.md`, the slice rules of that file, and the design documents the task names.
 3. Implement the task with its tests.
+   - If the change alters or removes a visible text, a format, or a name, search the repository for the old form, including the tests outside the diff, and update what still expects it. A test that still passes is no proof: a loose match, such as the case-insensitive substring match of a Playwright accessible name, can hide the old form.
 4. Run the automated checks and fix what fails.
 5. Commit with the AI-assistance marker (see below).
 6. Open the pull request from the agent account.
