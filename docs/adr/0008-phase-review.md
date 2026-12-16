@@ -7,7 +7,7 @@
 
 Every pull request gets an AI review and a human review ([constitution](../../.specify/memory/constitution.md), "Development Workflow and Quality Gates"). Both see one diff. The first review of a whole phase covered phases 1 and 2 of spec 001 (25 tasks) and produced seven findings. Four of them are a mismatch between two changes that touch the same thing, and no review of a single diff can see such a mismatch.
 
-Nothing described this review: not when it runs, which session does it, what its report holds, or how its findings are named and fixed. The first report (`docs/reviews/phase-1-2-review.md`) numbered its findings R-01 to R-07. Those numbers look like the decisions of research.md (R4), and the next report would use them again.
+Nothing described this review: not when it runs, which session does it, what its report holds, or how its findings are named and fixed. The first report (`docs/reviews/001-phase-1-2-review.md`) numbered its findings R-01 to R-07. Those numbers look like the decisions of research.md (R4), and the next report would use them again.
 
 The dashboard measures this repository ([AGENTS.md](../../AGENTS.md), "What this repository is"). The way a finding is fixed therefore decides whether a metric sees it.
 
@@ -16,7 +16,7 @@ The dashboard measures this repository ([AGENTS.md](../../AGENTS.md), "What this
 The code of a phase is reviewed as a whole before the checkpoint of the phase is passed. The maintainer decided the rules on 2026-12-16; they are in AGENTS.md, section "Phase review":
 
 - **Two sessions.** One session reviews, and another session fixes. The review session changes no file except its report. The fixing session works from the report and does not get the conversation of the review session.
-- **The report** is a file under `docs/reviews/`, added in a pull request of its own.
+- **The report** is a file under `docs/reviews/`, added in a pull request of its own. Its name starts with the spec number, because every spec has phases of its own.
 - **The ID of a finding** has the form `001/PH2-7`: the spec, the phase whose checkpoint the review closes, and the number of the finding in the report.
 - **The maintainer decides the disposition** of each finding. A finding with the disposition `fix` gets a small pull request of its own, with a `Fixes-change:` line for every pull request that introduced the problem. A finding with the disposition `todo` becomes an entry in `TODO.yaml` ([ADR-0007](0007-out-of-scope-findings-log.md)).
 - **A security finding** is reported to the maintainer and is not written into the report, because the report is public.
