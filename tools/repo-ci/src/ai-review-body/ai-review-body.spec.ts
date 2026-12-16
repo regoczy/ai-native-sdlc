@@ -9,6 +9,7 @@ import {
   MAX_BLOCK_JSON_BYTES,
   MAX_REVIEW_BODY_CHARACTERS,
   parseAiReviewBodyOptions,
+  parseAiReviewRound,
   renderResultBlock,
   runAiReviewBody,
 } from './ai-review-body';
@@ -86,6 +87,36 @@ describe('buildAiReview', () => {
       '- **high** Session cookie is missing the Secure attribute (apps/api/src/auth/session.ts:42)',
     );
     expect(body).toContain('- **medium** No test covers the empty-window case');
+  });
+
+  it('gives every finding an ID of its round and position when the round is known', () => {
+    const { body, comments } = buildAiReview(
+      {
+        schemaVersion: 1,
+        findings: [
+          ...TWO_FINDINGS.findings,
+          { title: 'Whole file is unused', path: 'tools/old.ts' },
+        ],
+      },
+      2,
+    );
+    expect(body).toContain(
+      '- **R2-1 · high** Session cookie is missing the Secure attribute (apps/api/src/auth/session.ts:42)',
+    );
+    expect(body).toContain(
+      '- **R2-2 · medium** No test covers the empty-window case',
+    );
+    expect(body).toContain('- **R2-3** Whole file is unused (tools/old.ts)');
+    expect(comments.map((comment) => comment.body)).toEqual([
+      '**R2-1 · high**: Session cookie is missing the Secure attribute',
+    ]);
+  });
+
+  it('writes the same block with and without a round', () => {
+    const withRound = readBlocks(buildAiReview(TWO_FINDINGS, 3).body);
+    const withoutRound = readBlocks(buildAiReview(TWO_FINDINGS).body);
+    expect(withRound).toEqual(withoutRound);
+    expect(JSON.stringify(withRound)).not.toContain('R3-');
   });
 
   it('drops unknown fields from the block', () => {
@@ -223,6 +254,27 @@ describe('parseAiReviewBodyOptions', () => {
   });
 });
 
+describe('parseAiReviewRound', () => {
+  it.each([
+    ['1', 1],
+    ['12', 12],
+    ['9999', 9999],
+  ])('reads %j', (value, round) => {
+    expect(parseAiReviewRound(value)).toBe(round);
+  });
+
+  it.each([[undefined], ['']])('returns no round for %j', (value) => {
+    expect(parseAiReviewRound(value)).toBeUndefined();
+  });
+
+  it.each([['0'], ['-1'], ['1.5'], ['01'], ['10000'], ['2 '], ['R2'], ['two']])(
+    'fails for %j',
+    (value) => {
+      expect(() => parseAiReviewRound(value)).toThrow('AI_REVIEW_ROUND');
+    },
+  );
+});
+
 describe('runAiReviewBody', () => {
   let dir: string;
 
@@ -243,6 +295,18 @@ describe('runAiReviewBody', () => {
 
     const review = JSON.parse(await readFile(output, 'utf8'));
     expect(review).toEqual(buildAiReview(TWO_FINDINGS));
+  });
+
+  it('writes the finding IDs of the given round', async () => {
+    const input = join(dir, 'findings.json');
+    const output = join(dir, 'review.json');
+    await writeFile(input, JSON.stringify(TWO_FINDINGS), 'utf8');
+
+    await runAiReviewBody({ input, output, round: 4 });
+
+    const review = JSON.parse(await readFile(output, 'utf8'));
+    expect(review).toEqual(buildAiReview(TWO_FINDINGS, 4));
+    expect(review.comments[0].body).toContain('R4-1');
   });
 
   it.each([

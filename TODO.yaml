@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 3
+next_id: 4
 todos:
   - id: TODO-1
     title: Nx reports api:test as a flaky task
@@ -48,4 +48,28 @@ todos:
       Remove the entry and its comment, then confirm that "pnpm install
       --frozen-lockfile" passes. ADR-0007 mentions the exception under
       "Consequences".
+    logged: 2026-12-16
+  - id: TODO-3
+    title: The AI reviewer cannot read an answer to a finding that has no line
+    type: improvement
+    status: open
+    severity: low
+    area: ci
+    files:
+      - .github/workflows/ai-review.yml
+    finding: >-
+      The review workflow gives the reviewer the inline review threads of
+      earlier rounds. A finding without a path and a line has no inline comment,
+      so an answer to it can only be a comment in the conversation of the pull
+      request, which the workflow does not read. Such a finding can be raised
+      again after it was answered, and it is then counted again in the findings
+      per change.
+    trigger: >-
+      The first pull request on which a finding without a line is repeated after
+      it was answered.
+    notes: >-
+      The findings have IDs now (R<round>-<n>), so an answer in the conversation
+      can name the finding. The workflow would have to pass the visible lists of
+      the earlier review bodies, without the result block, and the conversation
+      comments of accounts with write access.
     logged: 2026-12-16

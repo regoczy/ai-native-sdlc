@@ -23,6 +23,16 @@ export const MAX_BLOCK_JSON_BYTES = 64 * 1024;
  */
 export const MAX_REVIEW_BODY_CHARACTERS = 65_536;
 
+/**
+ * Name of the environment variable that holds the number of the review round.
+ *
+ * @remarks
+ * The workflow counts the rounds; the command cannot know them. With a round
+ * number every finding gets an ID in the visible review
+ * (specs/001-delivery-metrics/contracts/ai-review-result.md, "Finding IDs").
+ */
+export const ROUND_ENVIRONMENT_VARIABLE = 'AI_REVIEW_ROUND';
+
 /** An inline comment of a pull request review, in the form of the GitHub API. */
 export interface ReviewComment {
   /** Repository-relative path of the file. */
@@ -62,11 +72,14 @@ export class InvalidFindingsError extends Error {
  *
  * @param input - The parsed JSON of the findings file: an object of the form
  *   of `aiReviewResultSchema`.
+ * @param round - The number of the review round, starting at 1. With it, the
+ *   visible text of finding `n` starts with the ID `R<round>-<n>`; without
+ *   it, the findings have no ID. The result block is the same in both cases.
  * @returns The review body with one result block, and the inline comments.
  * @throws {@link InvalidFindingsError} If the input fails validation or its
  *   block would be larger than {@link MAX_BLOCK_JSON_BYTES}.
  */
-export function buildAiReview(input: unknown): AiReviewOutput {
+export function buildAiReview(input: unknown, round?: number): AiReviewOutput {
   const parsed = aiReviewResultSchema.safeParse(input);
   if (!parsed.success) {
     const rules = parsed.error.issues
@@ -77,7 +90,12 @@ export function buildAiReview(input: unknown): AiReviewOutput {
   const result = parsed.data;
   const block = renderResultBlock(result);
   const summary = renderSummary(result.findings);
-  const list = result.findings.map(renderListItem).join('\n');
+  const ids = result.findings.map((_, index) =>
+    round === undefined ? undefined : `R${round}-${index + 1}`,
+  );
+  const list = result.findings
+    .map((finding, index) => renderListItem(finding, ids[index]))
+    .join('\n');
   const fullBody = list
     ? `${summary}\n\n${list}\n\n${block}\n`
     : `${summary}\n\n${block}\n`;
@@ -85,14 +103,14 @@ export function buildAiReview(input: unknown): AiReviewOutput {
     fullBody.length <= MAX_REVIEW_BODY_CHARACTERS
       ? fullBody
       : `${summary} The list is too long for the review body; the findings with a line are inline comments.\n\n${block}\n`;
-  const comments = result.findings.flatMap((finding) =>
+  const comments = result.findings.flatMap((finding, index) =>
     finding.path !== undefined && finding.line !== undefined
       ? [
           {
             path: finding.path,
             line: finding.line,
             side: 'RIGHT' as const,
-            body: renderCommentBody(finding),
+            body: renderCommentBody(finding, ids[index]),
           },
         ]
       : [],
@@ -128,13 +146,15 @@ export function renderResultBlock(result: AiReviewResult): string {
  * Reads the findings file, builds the review, and writes it as JSON.
  *
  * @param paths - `input`: the findings file; `output`: the file for the review
- *   body and the inline comments.
+ *   body and the inline comments; `round`: the number of the review round, if
+ *   the findings get IDs.
  * @throws {@link InvalidFindingsError} If the file is not JSON or the findings
  *   are invalid; nothing is written then.
  */
 export async function runAiReviewBody(paths: {
   input: string;
   output: string;
+  round?: number;
 }): Promise<AiReviewOutput> {
   const text = await readFile(paths.input, 'utf8');
   let input: unknown;
@@ -143,7 +163,7 @@ export async function runAiReviewBody(paths: {
   } catch {
     throw new InvalidFindingsError('The findings file is not valid JSON.');
   }
-  const review = buildAiReview(input);
+  const review = buildAiReview(input, paths.round);
   await writeFile(paths.output, `${JSON.stringify(review, null, 2)}\n`, 'utf8');
   return review;
 }
@@ -173,6 +193,27 @@ export function parseAiReviewBodyOptions(argv: readonly string[]): {
   return { input: options.input, output: options.output };
 }
 
+/**
+ * Reads the number of the review round from the value of
+ * {@link ROUND_ENVIRONMENT_VARIABLE}.
+ *
+ * @returns The round, or `undefined` if the variable is not set or empty.
+ * @throws Error If the value is not a whole number from 1 to 9999.
+ */
+export function parseAiReviewRound(
+  value: string | undefined,
+): number | undefined {
+  if (value === undefined || value === '') {
+    return undefined;
+  }
+  if (!/^[1-9]\d{0,3}$/.test(value)) {
+    throw new Error(
+      `${ROUND_ENVIRONMENT_VARIABLE} must be a whole number from 1 to 9999.`,
+    );
+  }
+  return Number(value);
+}
+
 /** The visible first line of the review: the number of findings by severity. */
 function renderSummary(findings: readonly AiReviewFinding[]): string {
   if (findings.length === 0) {
@@ -191,8 +232,9 @@ function renderSummary(findings: readonly AiReviewFinding[]): string {
 }
 
 /** One visible list item of a finding in the review body. */
-function renderListItem(finding: AiReviewFinding): string {
-  const severity = finding.severity ? `**${finding.severity}** ` : '';
+function renderListItem(finding: AiReviewFinding, id?: string): string {
+  const label = renderLabel(finding, id);
+  const severity = label ? `${label} ` : '';
   const location =
     finding.path === undefined
       ? ''
@@ -201,9 +243,21 @@ function renderListItem(finding: AiReviewFinding): string {
 }
 
 /** The text of the inline comment of a finding. */
-function renderCommentBody(finding: AiReviewFinding): string {
-  const severity = finding.severity ? `**${finding.severity}**: ` : '';
+function renderCommentBody(finding: AiReviewFinding, id?: string): string {
+  const label = renderLabel(finding, id);
+  const severity = label ? `${label}: ` : '';
   return `${severity}${escapeText(finding.title)}`;
+}
+
+/**
+ * The bold label in front of a finding: its ID and its severity, where given.
+ *
+ * @returns For example `**R2-1 · high**`, `**R2-1**`, `**high**`, or an empty
+ *   string.
+ */
+function renderLabel(finding: AiReviewFinding, id?: string): string {
+  const parts = [id, finding.severity].filter((part) => part !== undefined);
+  return parts.length > 0 ? `**${parts.join(' · ')}**` : '';
 }
 
 /**
