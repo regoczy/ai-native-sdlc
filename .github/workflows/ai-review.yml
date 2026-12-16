@@ -35,6 +35,15 @@
 #   - Secret AI_REVIEWER_APP_PRIVATE_KEY: a private key of the App.
 #   - AI_REVIEWER_ACCOUNT_ID of the collector (quickstart.md) is the numeric ID of the
 #     App's bot account: `gh api "users/<app-slug>[bot]" --jq .id`.
+# - Branch protection of main: make both jobs of this workflow ("AI review" and "Submit
+#   the AI review") required status checks, so that no pull request can be merged before
+#   its review is submitted (tasks.md "Slice rules": the AI review comes before the human
+#   review). Both are needed: when the review job fails, the submit job is skipped, and a
+#   skipped job counts as passed for a required check. For the same reason the pull
+#   requests from forks and bots, whose jobs are both skipped, stay mergeable.
+#   If the review cannot run because of an outage, re-run the failed job once the service
+#   is back. If the outage lasts, the maintainer removes the two checks for its duration
+#   and adds them again afterwards.
 name: AI review
 
 on:
