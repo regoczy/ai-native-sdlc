@@ -10,3 +10,4 @@
  */
 export * from './lib/definition';
 export * from './lib/facts';
+export * from './lib/windows';
