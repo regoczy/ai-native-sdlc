@@ -1,0 +1,34 @@
+<details class="definition-panel">
+  <summary class="definition-panel__toggle">Definition</summary>
+  <dl class="definition-panel__terms">
+    <dt>Calculation</dt>
+    <dd class="definition-panel__calculation">
+      {{ definition().calculation }}
+    </dd>
+    <dt>Counted events</dt>
+    <dd class="definition-panel__counted-events">
+      {{ definition().countedEvents }}
+    </dd>
+    <dt>Window attribution</dt>
+    <dd class="definition-panel__attribution">
+      {{ definition().attribution.rule }}
+    </dd>
+    <dt>Known limitations</dt>
+    <dd class="definition-panel__limitations">
+      @if (definition().limitations.length > 0) {
+        <ul>
+          @for (limitation of definition().limitations; track $index) {
+            <li>{{ limitation }}</li>
+          }
+        </ul>
+      } @else {
+        None known.
+      }
+    </dd>
+    <dt>Minimum sample size</dt>
+    <dd class="definition-panel__min-sample-size">
+      {{ definition().minSampleSize }}. Below it, the metric shows "insufficient
+      data" and no value.
+    </dd>
+  </dl>
+</details>
