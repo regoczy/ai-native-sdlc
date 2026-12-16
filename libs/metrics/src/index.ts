@@ -10,6 +10,7 @@
  */
 export * from './lib/definition';
 export * from './lib/delivery/change-lead-time';
+export * from './lib/delivery/deployment-frequency';
 export * from './lib/derived-delivery';
 export * from './lib/facts';
 export * from './lib/median';
