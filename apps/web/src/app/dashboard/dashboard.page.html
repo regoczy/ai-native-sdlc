@@ -10,6 +10,8 @@
 </header>
 
 <main class="page-content">
+  <app-window-selector />
+
   @if (dashboard.loading()) {
   <p class="page-status" role="status">Loading the dashboard data…</p>
   } @else if (dashboard.failed()) {

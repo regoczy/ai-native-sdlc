@@ -1,0 +1,15 @@
+<fieldset class="window-selector">
+  <legend class="window-selector__legend">Time window</legend>
+  @for (days of windows; track days) {
+    <label class="window-selector__option">
+      <input
+        type="radio"
+        name="window"
+        [value]="days"
+        [checked]="days === dashboard.window()"
+        (change)="choose(days)"
+      />
+      {{ days }} days
+    </label>
+  }
+</fieldset>
