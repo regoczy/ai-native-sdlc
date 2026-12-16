@@ -18,5 +18,7 @@
   <p class="page-status page-status--error" role="alert">
     The dashboard data could not be loaded. Try again later.
   </p>
+  } @else if (dashboard.data(); as data) {
+  <app-delivery-section [delivery]="data.delivery" />
   }
 </main>

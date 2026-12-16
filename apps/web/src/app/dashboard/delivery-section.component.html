@@ -1,0 +1,33 @@
+<section class="delivery-section" aria-label="Software delivery">
+  @for (group of groups(); track group.id) {
+    <section
+      class="delivery-section__group"
+      [attr.data-group]="group.id"
+      [attr.aria-labelledby]="'delivery-group-' + group.id"
+    >
+      <h2 class="delivery-section__title" [id]="'delivery-group-' + group.id">
+        {{ group.title }}
+      </h2>
+      <div class="delivery-section__cards">
+        @for (item of group.metrics; track item.name) {
+          <app-metric-card
+            [attr.data-metric]="item.name"
+            [metric]="item.metric"
+            [definition]="item.definition"
+            [noDataText]="item.noDataText"
+          >
+            @if (item.metric.trend; as trend) {
+              @if (trend.length > 0) {
+                <app-trend-chart
+                  [buckets]="trend"
+                  [label]="item.trendLabel"
+                  [formatValue]="item.formatTrendValue"
+                />
+              }
+            }
+          </app-metric-card>
+        }
+      </div>
+    </section>
+  }
+</section>
