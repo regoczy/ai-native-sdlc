@@ -16,23 +16,25 @@ This review changed no file except this report. Every finding below was checked 
 
 | ID | Title | Severity | Proposed disposition | Decision |
 |---|---|---|---|---|
-| R-01 | Nothing makes a pull request wait for its AI review | medium | fix | fix |
-| R-02 | The documented list of required status checks omits the end-to-end job | low | fix | fix |
-| R-03 | A failed start is logged without the failed migration or the database error code | low | fix | fix |
-| R-04 | No test covers the start of the application in `main.ts` | low | todo | todo |
-| R-05 | The test "accepts the values of .env.example" does not read `.env.example` | low | todo | todo |
-| R-06 | The `owner/name` format is defined twice, with different patterns | low | fix | fix |
-| R-07 | The golden dataset README names the wrong first day of a window | low | fix | fix |
+| 001/PH2-1 | Nothing makes a pull request wait for its AI review | medium | fix | fix |
+| 001/PH2-2 | The documented list of required status checks omits the end-to-end job | low | fix | fix |
+| 001/PH2-3 | A failed start is logged without the failed migration or the database error code | low | fix | fix |
+| 001/PH2-4 | No test covers the start of the application in `main.ts` | low | todo | todo |
+| 001/PH2-5 | The test "accepts the values of .env.example" does not read `.env.example` | low | todo | todo |
+| 001/PH2-6 | The `owner/name` format is defined twice, with different patterns | low | fix | fix |
+| 001/PH2-7 | The golden dataset README names the wrong first day of a window | low | fix | fix |
 
 7 findings: 0 high, 1 medium, 6 low.
 
-The maintainer accepted every proposed disposition on 2026-12-16. For R-01 this covers the disposition only: whether "Submit the AI review" becomes a required status check is still open (see the fix direction of R-01).
+A finding ID has the form `001/PH2-7`: spec 001, the review that closes the checkpoint of phase 2, finding 7. It is not a spec ID. The review first numbered its findings R-01 to R-07, and the maintainer renamed them on 2026-12-16, because those numbers look like the decisions of research.md (R4) and would repeat in the next review. Commit messages written before the rename use the old numbers: R-07 is 001/PH2-7.
+
+The maintainer accepted every proposed disposition on 2026-12-16. For 001/PH2-1 this covers the disposition only: whether "Submit the AI review" becomes a required status check is still open (see the fix direction of 001/PH2-1).
 
 1 security finding reported to the maintainer.
 
 ## Findings
 
-### R-01: Nothing makes a pull request wait for its AI review
+### 001/PH2-1: Nothing makes a pull request wait for its AI review
 
 - **Severity**: medium
 - **Location**: `.github/workflows/ai-review.yml:22-31` (the list "A human must set up the following"); `.github/workflows/security.yml:10-13` (the documented required status checks)
@@ -46,7 +48,7 @@ The maintainer accepted every proposed disposition on 2026-12-16. For R-01 this 
 - **Proposed disposition**: fix. Phase 3 is the first phase whose pull requests count for the AI workflow metrics. The repository setting itself is a decision and an action of the maintainer (AGENTS.md, "What only a human does"); the other session can only change the header comments.
 - **Fix direction**: Decide whether "Submit the AI review" becomes a required status check. A skipped job (fork, bot) reports as passed for a required check, so Dependabot pull requests stay mergeable; an outage of the review then blocks merges, which is the intended reading of the slice rule. Whatever the decision, state it in the header of `ai-review.yml` next to the other human setup steps.
 
-### R-02: The documented list of required status checks omits the end-to-end job
+### 001/PH2-2: The documented list of required status checks omits the end-to-end job
 
 - **Severity**: low
 - **Location**: `.github/workflows/security.yml:10-13`
@@ -57,7 +59,7 @@ The maintainer accepted every proposed disposition on 2026-12-16. For R-01 this 
 - **Proposed disposition**: fix. It is a one-line change to a comment, and the repository is a reference kit whose setup instructions are part of the deliverable.
 - **Fix direction**: Name both jobs of `ci.yml` in the header, or say "every job of ci.yml" so that the comment does not go stale with the next job (T108 and T114 add more).
 
-### R-03: A failed start is logged without the failed migration or the database error code
+### 001/PH2-3: A failed start is logged without the failed migration or the database error code
 
 - **Severity**: low
 - **Location**: `apps/api/src/main.ts:26-37`; `apps/api/src/http/logger.ts:62-78`; `apps/api/src/db/migrate.ts:79-87`; compare `apps/api/src/db/migrate-cli.ts:26-37`
@@ -68,7 +70,7 @@ The maintainer accepted every proposed disposition on 2026-12-16. For R-01 this 
 - **Proposed disposition**: fix. It is a bug: the helper does not do what its own documentation says for the one error that a failed start produces. Nothing breaks before the first production start, but a `bug` entry must not outlive its phase (AGENTS.md, "Out-of-scope findings"), so parking it in `TODO.yaml` would only move the same work to the same checkpoint.
 - **Fix direction**: Let the loggable summary follow the `cause` chain for class and code, and keep the message of the errors the API defines itself (`MigrationError`, `ConfigError`). Then give the two command-line entry points the same rule as the API.
 
-### R-04: No test covers the start of the application in `main.ts`
+### 001/PH2-4: No test covers the start of the application in `main.ts`
 
 - **Severity**: low
 - **Location**: `apps/api/src/main.ts:11-38`
@@ -76,10 +78,10 @@ The maintainer accepted every proposed disposition on 2026-12-16. For R-01 this 
 - **Violates**: AGENTS.md "Tests travel with the code"; tasks.md T010: "a migration runner that runs at application start before the HTTP server".
 - **Finding**: No spec file imports `main.ts`. Three behaviors exist only there and are unproven: the migrations run before `app.listen`; a failed migration stops the start; the failed start is logged as one JSON record without the error message, and the process ends with exit code 1. The end-to-end job does not prove the first one either: `apps/web-e2e/src/global-setup.ts:13-16` runs `api:migrate` itself, so the suite stays green if `main.ts` stops migrating. Phase 5 adds the scheduler to the same start order (research.md R20: "before the HTTP server and the scheduler"), on a sequence that no test holds in place.
 - **How to verify**: `grep -rn "main'" apps/api/src --include=*.spec.ts` finds nothing. Remove the `migrateToLatest` call from `main.ts` locally and run `pnpm nx run-many -t lint typecheck test` and `pnpm nx e2e web-e2e`: both still pass.
-- **Proposed disposition**: todo. It is a missing test, not wrong behavior, and phase 3 does not touch the start order. Trigger: T087 or T088, whichever first touches the start order. The fix of R-03 changes `logger.ts` and does not need this test.
+- **Proposed disposition**: todo. It is a missing test, not wrong behavior, and phase 3 does not touch the start order. Trigger: T087 or T088, whichever first touches the start order. The fix of 001/PH2-3 changes `logger.ts` and does not need this test.
 - **Fix direction**: Move the body of `bootstrap` into an exported function that takes the module and the port, and add an integration test with the test database helper: the schema exists when the server answers, and a failing migration rejects before the server listens.
 
-### R-05: The test "accepts the values of .env.example" does not read `.env.example`
+### 001/PH2-5: The test "accepts the values of .env.example" does not read `.env.example`
 
 - **Severity**: low
 - **Location**: `apps/api/src/config/config.spec.ts:39-50`
@@ -90,7 +92,7 @@ The maintainer accepted every proposed disposition on 2026-12-16. For R-01 this 
 - **Proposed disposition**: todo. Trigger: T072, the next task that changes `.env.example` and `config.ts` together.
 - **Fix direction**: Read and parse `.env.example` in the test and pass the result to `parseConfig`, or rename the test to what it checks.
 
-### R-06: The `owner/name` format is defined twice, with different patterns
+### 001/PH2-6: The `owner/name` format is defined twice, with different patterns
 
 - **Severity**: low
 - **Location**: `apps/api/src/config/config.ts:9-10`; `libs/contracts/src/lib/dashboard/metric.ts:83-88`
@@ -101,7 +103,7 @@ The maintainer accepted every proposed disposition on 2026-12-16. For R-01 this 
 - **Proposed disposition**: fix. Phase 3 builds on it: T036 builds `meta` from the configuration and validates the response with the schema of `libs/contracts`. No accepted value is rejected today, so T036 would not fail; the fix belongs in a small pull request of its own before T036, because the pull request of T036 must not carry an unrelated change.
 - **Fix direction**: Export one repository name schema from `libs/contracts` and use it in both places.
 
-### R-07: The golden dataset README names the wrong first day of a window
+### 001/PH2-7: The golden dataset README names the wrong first day of a window
 
 - **Severity**: low
 - **Location**: `tools/seed/golden/README.md:29-30`; `tools/seed/golden/base.spec.ts:79-93` (test titles)
@@ -120,8 +122,8 @@ The checkpoint line of tasks.md: "`pnpm nx run-many -t lint typecheck test` pass
 |---|---|---|
 | `pnpm nx run-many -t lint typecheck test` passes | yes | The CI run on the reviewed commit passed: workflow "CI", job "Lint, type check, test", run 49676761840 (push to main). Not run again locally in this review. TODO-1 (one unexplained red `api:test` run) stays open. |
 | `pnpm nx run seed:load` fills a local database | yes | `tools/seed/src/load.integration.spec.ts` loads `base` into a migrated database and compares every row. The job "End-to-end tests" of the same CI run executed `api:migrate` and `seed:load` through `apps/web-e2e/src/global-setup.ts` and passed. Not run by hand against the Compose database in this review. |
-| CI and the security scans run on every pull request | yes | `ci.yml` and `security.yml` trigger on `pull_request` without path or branch filters. The branch protection of main requires all six jobs and applies to administrators. Every action is pinned to a full commit SHA, and each of the seven SHAs is the commit of the release that its comment names (checked against the tags at GitHub). Limit: R-02 (the documented setup omits the end-to-end job). |
-| Every pull request revision receives an AI review with a result block | in practice yes, not guaranteed | Pull requests #33 to #36: every pushed head commit has one review of the AI reviewer App, with the event `COMMENT` and exactly one result block. #32 has it on its final revision; the run on its earlier revision failed before the setup was complete. Limits: nothing makes a merge wait for the review (R-01). By design there is no review for pull requests from forks and from bots. `concurrency` with `cancel-in-progress` cancels the review of a revision when a newer one is pushed, so a revision that is superseded within about a minute gets no review of its own; that agrees with T025 ("on the latest commit") but not with the word "every" of the checkpoint. |
+| CI and the security scans run on every pull request | yes | `ci.yml` and `security.yml` trigger on `pull_request` without path or branch filters. The branch protection of main requires all six jobs and applies to administrators. Every action is pinned to a full commit SHA, and each of the seven SHAs is the commit of the release that its comment names (checked against the tags at GitHub). Limit: 001/PH2-2 (the documented setup omits the end-to-end job). |
+| Every pull request revision receives an AI review with a result block | in practice yes, not guaranteed | Pull requests #33 to #36: every pushed head commit has one review of the AI reviewer App, with the event `COMMENT` and exactly one result block. #32 has it on its final revision; the run on its earlier revision failed before the setup was complete. Limits: nothing makes a merge wait for the review (001/PH2-1). By design there is no review for pull requests from forks and from bots. `concurrency` with `cancel-in-progress` cancels the review of a revision when a newer one is pushed, so a revision that is superseded within about a minute gets no review of its own; that agrees with T025 ("on the latest commit") but not with the word "every" of the checkpoint. |
 
 ## Notes on the method
 
@@ -129,10 +131,10 @@ How the review was done: one session read the rules and the design documents fir
 
 What produced findings:
 
-- **Comparing two tasks that touch the same thing.** R-02 (T008 and T023), R-03 (T010 and T014), R-05 (T009 and the port change), and R-06 (T009 and T018) are all of this kind. None is visible in a single diff.
-- **Comparing the documented setup with the live settings.** The header comments say what a human must configure; `gh api .../branches/main/protection` and the review lists of #32 to #36 showed where the two differ (R-01, R-02).
-- **Asking "would this test fail if the code were wrong?"** for tests whose title names a file or a start sequence (R-04, R-05).
-- **Recalculating a documented example against the design rule** (R-07). The tables of the golden dataset README were recalculated by hand against `base.ts`; all of them are correct, and only the sentence about the window was wrong.
+- **Comparing two tasks that touch the same thing.** 001/PH2-2 (T008 and T023), 001/PH2-3 (T010 and T014), 001/PH2-5 (T009 and the port change), and 001/PH2-6 (T009 and T018) are all of this kind. None is visible in a single diff.
+- **Comparing the documented setup with the live settings.** The header comments say what a human must configure; `gh api .../branches/main/protection` and the review lists of #32 to #36 showed where the two differ (001/PH2-1, 001/PH2-2).
+- **Asking "would this test fail if the code were wrong?"** for tests whose title names a file or a start sequence (001/PH2-4, 001/PH2-5).
+- **Recalculating a documented example against the design rule** (001/PH2-7). The tables of the golden dataset README were recalculated by hand against `base.ts`; all of them are correct, and only the sentence about the window was wrong.
 
 What produced noise or nothing:
 
