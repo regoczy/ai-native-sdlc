@@ -76,7 +76,7 @@ type DashboardResponse = {
   };
   context: {
     botChangesExcluded: number;             // merged in the window
-    awaitingDeployment: number[];           // pull request numbers
+    awaitingDeployment: number[];           // pull request numbers of all non-bot changes awaiting deployment at asOf; not windowed
     changesWithoutAiReview: number;         // merged in the window
     changesWithIncompleteAiReviewData: number;
     openIncidents: number;                  // all incidents open at asOf; not windowed
@@ -138,6 +138,7 @@ Rules:
 
   `deploymentFrequency` and `changeFailRate` count all deployments, so they are `no_data` only in the first situation.
 - **Trend**: daily buckets for 7 and 30 days; 7-day buckets counted back from the window end for 90 days (13 buckets, the oldest marked `partial`). The bucket that contains `asOf` is `partial`. For `deploymentFrequency` the bucket value is the number of deployments and `lowSample` is always `false`.
+- **Data quality**: a warning exists only for a problem that occurs. The warnings about deployment records and links follow the window: `deployment_record_missing`, `deployment_record_invalid`, and `unplanned_deployment_not_incident` count the deployments whose deployment time is in the window, and `incident_missing_deployment` and `incident_unknown_deployment` count the incidents opened in the window. `refs` names the affected items oldest first (`deploy-<run number>` for a deployment, `#<issue number>` for an incident) and stops at 20.
 - **Comparison** (FR-014): a metric is `available` only if both groups have a sample of at least 5 under that metric's own attribution rule; otherwise it is `no_comparison_group` and the page draws no chart for it.
 - **Attribution** follows [plan.md](../plan.md#window-attribution).
 - Metric definitions (FR-006) are not part of the response. They are constants in `libs/metrics` that the page imports, keyed by the same metric names.

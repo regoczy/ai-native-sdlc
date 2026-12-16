@@ -83,9 +83,9 @@ export type Delivery = z.infer<typeof deliverySchema>;
  * @remarks
  * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md.
  * `botChangesExcluded` counts the bot changes merged in the window (FR-021).
- * `awaitingDeployment` lists the numbers of the pull requests that are merged
- * but not deployed, each once. `openIncidents` counts all incidents open at
- * `asOf` and is not windowed. T058 adds the context values of the AI workflow.
+ * `awaitingDeployment` lists the numbers of all non-bot pull requests that are
+ * merged but not deployed at `asOf`, each once, and is not windowed.
+ * `openIncidents` counts all incidents open at `asOf` and is not windowed. T058 adds the context values of the AI workflow.
  */
 export const dashboardContextSchema = z.object({
   botChangesExcluded: countSchema,
@@ -108,6 +108,8 @@ export type DashboardContext = z.infer<typeof dashboardContextSchema>;
  * the number of affected items, and `refs` names at most
  * {@link MAX_DATA_QUALITY_REFS} of them, for example `deploy-57` or `#142`.
  * A warning exists only for a problem that occurs, so `count` is at least 1.
+ * Which items a warning counts, and the order of `refs`, belong to the
+ * producer (contracts/dashboard-api.md, "Data quality").
  */
 export const dataQualityWarningSchema = z
   .object({
