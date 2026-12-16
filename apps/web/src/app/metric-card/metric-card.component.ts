@@ -23,12 +23,40 @@ const countFormat = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 0,
 });
 
+/** The smallest number that the one-decimal formats show other than zero. */
+const SMALLEST_SHOWN = 0.1;
+
+/**
+ * Formats a number, and shows a positive number that would round to zero as
+ * below the smallest shown step.
+ *
+ * @param value - The number to format.
+ * @param format - The format of the number.
+ * @param smallest - The smallest number that the format shows other than zero.
+ * @returns The formatted number, or `<` and the smallest step, for example
+ * `<0.1`, so that a positive value never reads as zero.
+ */
+function formatAboveZero(
+  value: number,
+  format: Intl.NumberFormat,
+  smallest: number,
+): string {
+  // The formats round half away from zero, so a value below half of the
+  // smallest step shows as zero.
+  return value > 0 && value < smallest / 2
+    ? `<${format.format(smallest)}`
+    : format.format(value);
+}
+
 /**
  * Formats a metric value in its unit.
  *
  * @remarks
  * Hours, deployments per week, and findings or rounds per change keep at most
- * one decimal and name their unit; a ratio is shown as a percentage.
+ * one decimal and name their unit; a ratio is shown as a percentage with at
+ * most one decimal. A positive value that would round to zero is shown as
+ * below the smallest step, for example `<0.1 h`, so that it does not read as
+ * zero.
  *
  * @param value - The value of the metric.
  * @param unit - The unit of the value, as the dashboard response names it.
@@ -37,13 +65,14 @@ const countFormat = new Intl.NumberFormat('en-US', {
 export function formatMetricValue(value: number, unit: Metric['unit']): string {
   switch (unit) {
     case 'hours':
-      return `${numberFormat.format(value)} h`;
+      return `${formatAboveZero(value, numberFormat, SMALLEST_SHOWN)} h`;
     case 'per_week':
-      return `${numberFormat.format(value)} per week`;
+      return `${formatAboveZero(value, numberFormat, SMALLEST_SHOWN)} per week`;
     case 'ratio':
-      return percentFormat.format(value);
+      // 0.1% is the ratio 0.001.
+      return formatAboveZero(value, percentFormat, SMALLEST_SHOWN / 100);
     case 'per_change':
-      return `${numberFormat.format(value)} per change`;
+      return `${formatAboveZero(value, numberFormat, SMALLEST_SHOWN)} per change`;
   }
 }
 

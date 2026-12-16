@@ -30,6 +30,24 @@ describe('formatMetricValue', () => {
   it('shows a mean per change', () => {
     expect(formatMetricValue(1.25, 'per_change')).toBe('1.3 per change');
   });
+
+  it('shows a positive value that would round to zero as below the smallest step', () => {
+    // A recovery time of two minutes.
+    expect(formatMetricValue(2 / 60, 'hours')).toBe('<0.1 h');
+    expect(formatMetricValue(0.04, 'per_week')).toBe('<0.1 per week');
+    expect(formatMetricValue(0.0004, 'ratio')).toBe('<0.1%');
+    expect(formatMetricValue(0.01, 'per_change')).toBe('<0.1 per change');
+  });
+
+  it('rounds a value of at least half the smallest step up to it', () => {
+    expect(formatMetricValue(0.05, 'hours')).toBe('0.1 h');
+    expect(formatMetricValue(0.0005, 'ratio')).toBe('0.1%');
+  });
+
+  it('shows zero as zero', () => {
+    expect(formatMetricValue(0, 'hours')).toBe('0 h');
+    expect(formatMetricValue(0, 'per_change')).toBe('0 per change');
+  });
 });
 
 describe('formatSampleSize', () => {
