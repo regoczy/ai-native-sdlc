@@ -6,18 +6,21 @@ import {
 } from '@angular/core';
 import type { DashboardMeta } from '@ai-native-sdlc/contracts';
 import { DashboardService } from './dashboard.service';
+import { WindowSelectorComponent } from './window-selector.component';
 
 /**
  * The public dashboard page: the header and the state of the dashboard data.
  *
  * @remarks
  * The header names the product and the repository from the response and
- * states that all times are UTC. The sections of the page are added by later
- * tasks of spec 001.
+ * states that all times are UTC. The window selector above the content keeps
+ * the selected window in the query parameter `?window=`. The sections of the
+ * page are added by later tasks of spec 001.
  */
 @Component({
   selector: 'app-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [WindowSelectorComponent],
   templateUrl: './dashboard.page.html',
   providers: [DashboardService],
 })
