@@ -1,14 +1,8 @@
 import { z } from 'zod';
+import { repositoryNameSchema } from '@ai-native-sdlc/contracts';
 import { SafeMessageError } from '../http/logger';
 
 const DEFAULT_COLLECT_INTERVAL_MINUTES = 60;
-
-/**
- * `owner/name`, with the characters GitHub allows in account and repository
- * names.
- */
-const GITHUB_REPOSITORY_PATTERN =
-  /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\/[A-Za-z0-9._-]+$/;
 
 function urlWithProtocol(protocols: readonly string[], message: string) {
   return z.string().refine((value) => {
@@ -28,9 +22,7 @@ const envSchema = z.object({
     'must be a postgres:// or postgresql:// URL',
   ),
   PRODUCT_NAME: z.string().trim().min(1, 'must not be empty'),
-  GITHUB_REPOSITORY: z
-    .string()
-    .regex(GITHUB_REPOSITORY_PATTERN, 'must have the form owner/name'),
+  GITHUB_REPOSITORY: repositoryNameSchema,
   PUBLIC_BASE_URL: urlWithProtocol(
     ['http:', 'https:'],
     'must be an http:// or https:// URL',

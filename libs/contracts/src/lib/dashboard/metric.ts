@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { repositoryNameSchema } from '../repository-name';
 
 /**
  * The minimum sample size below which a metric is flagged as insufficient
@@ -80,12 +81,7 @@ const dateSchema = z.iso.date();
 export const dashboardMetaSchema = z
   .object({
     productName: z.string().min(1),
-    repository: z
-      .string()
-      .regex(
-        /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/,
-        'repository must be owner/name',
-      ),
+    repository: repositoryNameSchema,
     timezone: z.literal('UTC'),
     asOf: timestampSchema.nullable(),
     stale: z.boolean(),
