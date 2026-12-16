@@ -9,6 +9,8 @@
  * @packageDocumentation
  */
 export * from './lib/definition';
+export * from './lib/delivery/change-lead-time';
 export * from './lib/derived-delivery';
 export * from './lib/facts';
+export * from './lib/median';
 export * from './lib/windows';
