@@ -263,7 +263,7 @@ The working:
 
 ### Trends
 
-Only the buckets with items are listed. Every other bucket has the value `null`, or 0 for deployment frequency, and a sample of 0. A bucket below 5 items is `lowSample`, except for deployment frequency. A deployment frequency bucket is the number of deployments. Day 0 has no items, so the last bucket of the 7- and 30-day windows, which is `partial`, is empty.
+The 7- and 30-day windows have 7 and 30 daily buckets. Only the buckets with items are listed. Every other bucket has the value `null`, or 0 for deployment frequency, and a sample of 0. A bucket below 5 items is `lowSample`, the empty buckets included, except for deployment frequency, whose buckets are never `lowSample`. A deployment frequency bucket is the number of deployments. Day 0 has no items, so the last bucket of the 7- and 30-day windows, which is `partial`, is empty.
 
 The 7-day trends are the buckets of the 30-day trends from day -6 on:
 

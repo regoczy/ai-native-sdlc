@@ -2,7 +2,12 @@ import type { Delivery, Metric, WindowDays } from '@ai-native-sdlc/contracts';
 import { computeDashboard } from '@ai-native-sdlc/metrics';
 import { describe, expect, it } from 'vitest';
 import { buildBaseDataset, startOfUtcDay, type GoldenDataset } from './base';
-import { EXPECTED_DELIVERY, type ExpectedMetric } from './expected-delivery';
+import {
+  EXPECTED_DELIVERY,
+  EXPECTED_TREND_BUCKETS,
+  type ExpectedMetric,
+  type ExpectedTrendBuckets,
+} from './expected-delivery';
 import { buildMixedDataset, buildStaleDataset } from './variants';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -18,17 +23,21 @@ const METRICS: readonly (keyof Delivery)[] = [
 
 /**
  * Checks a calculated metric against its hand-calculated values: the
- * headline, and every trend bucket, the empty ones included.
+ * headline, and every trend bucket, the empty ones included, with its
+ * `partial` and `lowSample` flags.
  *
  * @param actual - The metric as `libs/metrics` calculates it.
  * @param expected - The hand-calculated values.
- * @param emptyValue - The value of a bucket without items.
+ * @param shape - The number of buckets of the window and its partial buckets.
+ * @param isCount - Whether the bucket value is a count (deployment frequency):
+ * an empty bucket then has the value 0, and no bucket is `lowSample`.
  * @param dayOffset - The day offset of a bucket date from the load day.
  */
 function expectMetric(
   actual: Metric,
   expected: ExpectedMetric,
-  emptyValue: number | null,
+  shape: ExpectedTrendBuckets,
+  isCount: boolean,
   dayOffset: (date: string) => number,
 ): void {
   expect(actual.status).toBe(expected.status);
@@ -43,6 +52,10 @@ function expectMetric(
     fromDay: dayOffset(bucket.from),
     toDay: dayOffset(bucket.to),
   }));
+  expect(buckets).toHaveLength(shape.count);
+  expect(
+    buckets.filter((bucket) => bucket.partial).map((bucket) => bucket.fromDay),
+  ).toEqual(shape.partialFromDays);
   // Every bucket of the expectation is a bucket of the window.
   for (const want of expected.trend) {
     expect(buckets).toContainEqual(
@@ -51,9 +64,11 @@ function expectMetric(
   }
   for (const bucket of buckets) {
     const want = expected.trend.find((item) => item.fromDay === bucket.fromDay);
-    expect(bucket.sampleSize, bucket.from).toBe(want?.sampleSize ?? 0);
+    const sampleSize = want?.sampleSize ?? 0;
+    expect(bucket.sampleSize, bucket.from).toBe(sampleSize);
+    expect(bucket.lowSample, bucket.from).toBe(!isCount && sampleSize < 5);
     if (want === undefined) {
-      expect(bucket.value, bucket.from).toBe(emptyValue);
+      expect(bucket.value, bucket.from).toBe(isCount ? 0 : null);
     } else {
       expect(bucket.value, bucket.from).toBeCloseTo(want.value, 10);
     }
@@ -76,7 +91,8 @@ function expectDelivery(data: GoldenDataset, asOf: Date): void {
       expectMetric(
         delivery[name],
         EXPECTED_DELIVERY[days][name],
-        name === 'deploymentFrequency' ? 0 : null,
+        EXPECTED_TREND_BUCKETS[days],
+        name === 'deploymentFrequency',
         dayOffset,
       );
     }

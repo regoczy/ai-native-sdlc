@@ -316,3 +316,31 @@ export const EXPECTED_DELIVERY: Readonly<Record<WindowDays, ExpectedDelivery>> =
       },
     },
   };
+
+/** The trend buckets of a window: how many there are, and which are partial. */
+export interface ExpectedTrendBuckets {
+  /** The number of buckets, the empty ones included. */
+  readonly count: number;
+  /** The first days of the `partial` buckets, oldest first. */
+  readonly partialFromDays: readonly number[];
+}
+
+/**
+ * The trend buckets of each window (contracts/dashboard-api.md "Trend").
+ *
+ * @remarks
+ * The 7- and 30-day windows have one bucket per day; only the last, day 0,
+ * is partial, because it contains `asOf`. The 90-day window has 13 weekly
+ * buckets counted back from day 0: the oldest, -89 to -84, is partial because
+ * it covers six days, and the last, -6 to 0, because it contains `asOf`.
+ * `lowSample` is not listed per bucket: it is true when a bucket has fewer
+ * than 5 items, the empty buckets included, and always false for deployment
+ * frequency, so it follows from the sample sizes above.
+ */
+export const EXPECTED_TREND_BUCKETS: Readonly<
+  Record<WindowDays, ExpectedTrendBuckets>
+> = {
+  7: { count: 7, partialFromDays: [0] },
+  30: { count: 30, partialFromDays: [0] },
+  90: { count: 13, partialFromDays: [-89, -6] },
+};
