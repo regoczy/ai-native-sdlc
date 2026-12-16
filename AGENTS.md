@@ -20,6 +20,7 @@ A public reference kit for an AI-native software development lifecycle. The demo
 | `specs/<NNN>-<name>/tasks.md` | The task list, its slice rules, and the order of the tasks |
 | `specs/<NNN>-<name>/quickstart.md` | Commands and validation scenarios |
 | `docs/adr/` | Decisions with lasting impact |
+| `docs/reviews/` | The reports of the phase reviews |
 
 ## Rules for every change
 
@@ -101,6 +102,20 @@ This repository adds the following rules to the convention:
 - **Two open pull requests can take the same ID.** The check in CI reports it. The pull request that merges later is rebased, and its entry is added again with `offscope add`.
 
 The offscope plugin for Claude Code is optional and a personal choice: the repository does not enable it. It checks `TODO.yaml` after every edit and names the open entries of a file when it is touched. This section holds the instructions; the repository has no separate rule file for offscope.
+
+## Phase review
+
+The review of a pull request sees one diff. The phase review looks at the code of a whole phase across its tasks. The maintainer starts it after the last task of the phase is merged and before the checkpoint of the phase in `tasks.md` is passed. Phases that share one checkpoint get one review. [ADR-0008](docs/adr/0008-phase-review.md) records the decision.
+
+- **Two sessions.** One session reviews, and another session fixes. The review session changes no file except its report. The fixing session works from the report: it does not get the conversation of the review session, so the report is the only hand-over between the two.
+- **The report** is a file under `docs/reviews/`, added in a pull request of its own. It names the reviewed commit, the scope, and the rules it reviewed against, and it says for each claim of the checkpoint whether the claim holds.
+- **A finding stands on its own.** It has an ID, a title, a severity (`high`, `medium`, or `low`), the location, the pull requests that introduced it, the rule it violates, the steps to verify it, a proposed disposition, and a direction for the fix.
+- **The ID of a finding** has the form `001/PH2-7`: the spec, the phase whose checkpoint the review closes, and the number of the finding in the report. It is not a spec ID, and the collector does not count it as a spec reference.
+- **The maintainer decides the disposition** of each finding:
+  - `fix`: the finding is fixed now, in a small pull request of its own. The description names the ID of the finding and has a `Fixes-change:` line for every pull request that introduced the problem. This line is how a finding of the phase review reaches the follow-up fix rate. A finding that is a bug gets this disposition, because a `bug` entry does not outlive its phase.
+  - `todo`: the finding waits for a later task. It becomes an entry in `TODO.yaml` with the trigger that the report names, and the notes of the entry name the ID of the finding. The entry is added in the pull request of the report.
+- **A security finding is not written into the report.** The report is public. The review session reports the finding to the maintainer, and the report gives only the number of such findings.
+- **Spec IDs.** The pull request of the report implements no spec ID and says so. A fix names a spec ID only if it restores a behavior that the spec describes.
 
 ## Security
 
