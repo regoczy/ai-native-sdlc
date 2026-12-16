@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 8
+next_id: 9
 todos:
   - id: TODO-1
     title: Nx reports api:test as a flaky task
@@ -152,4 +152,32 @@ todos:
       minimum sample size) into a module of libs/contracts without Zod and make
       the library tree-shakable for the browser, for example with a separate
       entry point for the constants; do not raise the budget.
+    logged: 2026-12-16
+  - id: TODO-8
+    title: The trend of deployment frequency reads as a zigzag because daily counts are drawn as a line
+    type: improvement
+    status: open
+    severity: low
+    area: web
+    files:
+      - apps/web/src/app/trend-chart/trend-layout.ts
+      - apps/web/src/app/trend-chart/trend-chart.component.ts
+      - apps/web/src/app/dashboard/delivery-section.component.ts
+    finding: >-
+      The trend chart (T040) joins the buckets of every metric with a line. The
+      buckets of deployment frequency count the deployments of one day in the 7
+      and 30 day windows, so on the golden dataset most buckets are 0 or 1 and
+      the line jumps up and down on almost every day. The chart is correct, but
+      it is hard to read a rate from it; a count per bucket is usually drawn as
+      bars. Seen on the screenshot of the delivery section (T042, PR #76) with
+      the 30 day window.
+    trigger: >-
+      The next change to the trend chart, or before the checkpoint of phase 3
+      (US1) if the 30-second check of quickstart.md finds the chart hard to
+      read.
+    notes: >-
+      Spec first: research.md R16 decides that all trends are one kind of chart
+      (one SVG series), so drawing counts as bars, or with a weekly bucket for
+      the frequency trend, changes R16 (and possibly contracts/dashboard-api.md
+      "Rules" on the buckets) before the code.
     logged: 2026-12-16
