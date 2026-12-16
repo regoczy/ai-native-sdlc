@@ -39,6 +39,7 @@
     "@angular/compiler": "22.3.3",
     "@angular/core": "22.3.3",
     "@angular/platform-browser": "22.3.3",
+    "@angular/router": "22.3.3",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-express": "12.6.3",

@@ -1,0 +1,42 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  linkedSignal,
+} from '@angular/core';
+import type { DashboardMeta } from '@ai-native-sdlc/contracts';
+import { DashboardService } from './dashboard.service';
+
+/**
+ * The public dashboard page: the header and the state of the dashboard data.
+ *
+ * @remarks
+ * The header names the product and the repository from the response and
+ * states that all times are UTC. The sections of the page are added by later
+ * tasks of spec 001.
+ */
+@Component({
+  selector: 'app-dashboard-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './dashboard.page.html',
+  providers: [DashboardService],
+})
+export class DashboardPage {
+  /** The dashboard data and its loading state. */
+  protected readonly dashboard = inject(DashboardService);
+
+  /**
+   * The metadata of the last successful response.
+   *
+   * @remarks
+   * Kept while the data of another window loads, so that the header does not
+   * disappear when the visitor changes the window.
+   */
+  protected readonly meta = linkedSignal<
+    DashboardMeta | undefined,
+    DashboardMeta | undefined
+  >({
+    source: () => this.dashboard.data()?.meta,
+    computation: (meta, previous) => meta ?? previous?.value,
+  });
+}

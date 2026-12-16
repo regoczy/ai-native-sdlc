@@ -1,0 +1,20 @@
+<header class="page-header">
+  @if (meta(); as meta) {
+  <h1 class="page-header__product">{{ meta.productName }}</h1>
+  <p class="page-header__repository">
+    Repository:
+    <span class="page-header__repository-name">{{ meta.repository }}</span>
+  </p>
+  }
+  <p class="page-header__timezone">All times are in UTC.</p>
+</header>
+
+<main class="page-content">
+  @if (dashboard.loading()) {
+  <p class="page-status" role="status">Loading the dashboard data…</p>
+  } @else if (dashboard.failed()) {
+  <p class="page-status page-status--error" role="alert">
+    The dashboard data could not be loaded. Try again later.
+  </p>
+  }
+</main>
