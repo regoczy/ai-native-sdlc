@@ -2,14 +2,16 @@
 
 The golden dataset is a fixed set of rows for every fact table and for `collection_run` ([data-model.md](../../../specs/001-delivery-metrics/data-model.md)). Local development and the end-to-end tests load it into the database, so that every display state of the dashboard occurs and every metric value can be checked against a hand-calculated value ([research.md R7](../../../specs/001-delivery-metrics/research.md#r7-seed-and-fixture-data), SC-002).
 
-| File                                   | Content                                                                                                    |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| [base.ts](./base.ts)                   | `buildBaseDataset(loadTime)`: the dataset `base`                                                           |
-| [base.spec.ts](./base.spec.ts)         | Checks the anchoring, the rules of data-model.md, and that every display state below occurs                |
-| [variants.ts](./variants.ts)           | `buildMixedDataset(loadTime)` and `buildStaleDataset(loadTime)`: the [variants](#variants)                 |
-| [variants.spec.ts](./variants.spec.ts) | Checks that each variant differs from `base` only as described below, and the comparison groups of `mixed` |
+| File                                                     | Content                                                                                                    |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| [base.ts](./base.ts)                                     | `buildBaseDataset(loadTime)`: the dataset `base`                                                           |
+| [base.spec.ts](./base.spec.ts)                           | Checks the anchoring, the rules of data-model.md, and that every display state below occurs                |
+| [variants.ts](./variants.ts)                             | `buildMixedDataset(loadTime)` and `buildStaleDataset(loadTime)`: the [variants](#variants)                 |
+| [variants.spec.ts](./variants.spec.ts)                   | Checks that each variant differs from `base` only as described below, and the comparison groups of `mixed` |
+| [expected-delivery.ts](./expected-delivery.ts)           | The hand-calculated [delivery values](#expected-delivery-values) as constants for tests                    |
+| [expected-delivery.spec.ts](./expected-delivery.spec.ts) | Checks that `libs/metrics` calculates the same delivery values from `base`, `mixed`, and `stale`           |
 
-The hand-calculated values are added by later tasks of spec 001 (T044, T064, T126).
+The hand-calculated values of the AI workflow and traceability metrics are added by later tasks of spec 001 (T064, T126).
 
 ## Loading
 
@@ -151,3 +153,152 @@ Both groups reach the minimum sample size of 5 in both comparison metrics in the
 ### stale
 
 The staleness warning (FR-019, `001/US3-AS2`). Every timestamp of `base` is moved back by 24 hours, the last successful collection run included: the variant is `base` built for a load time 24 hours earlier. The last successful run is then older than twice any refresh interval below 12 hours (the default is 60 minutes), so the data is stale. Every fact keeps its distance to `asOf`, so every metric value equals that of `base`.
+
+## Expected delivery values
+
+The values of the five delivery metrics of `base`, calculated by hand from the rows of [base.ts](./base.ts) with the rules of [data-model.md](../../../specs/001-delivery-metrics/data-model.md) "Metric inputs" and "Derived values" and [contracts/dashboard-api.md](../../../specs/001-delivery-metrics/contracts/dashboard-api.md) "Rules" (SC-002). They were not produced by running `libs/metrics`. [expected-delivery.ts](./expected-delivery.ts) holds the same values as constants, and [expected-delivery.spec.ts](./expected-delivery.spec.ts) checks that the library gives the same.
+
+The variants have the same delivery values. `mixed` changes the author type of four changes to `person`, which is not a bot, and changes no deployment or incident. `stale` moves every fact together with `asOf`.
+
+Days are offsets from the load day, as in [Anchoring](#anchoring). The windows start on day -6, -29, and -89. A time in hours is a whole number of hours, because every timestamp is on the full hour. A median of an even sample is the mean of the two middle values.
+
+### Deployments
+
+| Run | Day | Record and type          | Failed by   | In the rework sample              |
+| --- | --- | ------------------------ | ----------- | --------------------------------- |
+| 51  | -95 | planned                  |             | yes; before the 90-day window     |
+| 52  | -85 | planned                  |             | yes                               |
+| 53  | -75 | planned                  |             | yes                               |
+| 54  | -62 | planned                  | #141        | yes                               |
+| 55  | -61 | unplanned, resolves #141 |             | yes                               |
+| 56  | -50 | planned                  |             | yes                               |
+| 57  | -40 | planned                  | #142        | yes                               |
+| 58  | -39 | unplanned, resolves #142 |             | yes                               |
+| 59  | -33 | planned                  |             | yes                               |
+| 60  | -28 | planned                  | #143, #144  | yes                               |
+| 61  | -27 | unplanned, resolves #143 |             | yes                               |
+| 62  | -24 | record missing           |             | no                                |
+| 63  | -20 | planned                  | #145        | yes                               |
+| 64  | -19 | unplanned, resolves #145 | #146        | yes                               |
+| 65  | -18 | unplanned, resolves #146 |             | yes                               |
+| 66  | -15 | record invalid           |             | no                                |
+| 67  | -12 | unplanned, names #160    |             | no: #160 is not a stored incident |
+| 68  | -10 | planned (rollback)       |             | yes                               |
+| 69  | -6  | planned                  | #147        | yes                               |
+| 70  | -5  | unplanned, resolves #147 |             | yes                               |
+| 71  | -3  | planned                  | #148 (open) | yes                               |
+| 72  | -2  | planned                  |             | yes                               |
+| 73  | -1  | planned                  |             | yes                               |
+
+#149 names no deployment and #150 names `deploy-99`, which is not stored: neither marks a deployment as failed.
+
+### Change lead times
+
+Lead time is the deployment time of the first deployment minus the author time of the first commit. #108 and #117 are bots, #101 is deployed before the 90-day window, and #132 and #133 await deployment.
+
+| Change | First commit | First deployment | Hours |
+| ------ | ------------ | ---------------- | ----- |
+| #102   | -89 14:00    | 52, -85 10:00    | 92    |
+| #103   | -87 09:00    | 52, -85 10:00    | 49    |
+| #104   | -80 10:00    | 53, -75 10:00    | 120   |
+| #105   | -65 08:00    | 54, -62 10:00    | 74    |
+| #106   | -61 08:00    | 55, -61 15:00    | 7     |
+| #107   | -54 10:00    | 56, -50 10:00    | 96    |
+| #109   | -43 09:00    | 57, -40 10:00    | 73    |
+| #110   | -39 07:00    | 58, -39 09:00    | 2     |
+| #111   | -37 09:00    | 59, -33 10:00    | 97    |
+| #112   | -35 14:00    | 59, -33 10:00    | 44    |
+| #113   | -31 09:00    | 60, -28 10:00    | 73    |
+| #114   | -29 13:00    | 60, -28 10:00    | 21    |
+| #115   | -27 09:00    | 61, -27 14:00    | 5     |
+| #116   | -26 09:00    | 62, -24 10:00    | 49    |
+| #118   | -24 08:00    | 63, -20 10:00    | 98    |
+| #119   | -21 09:00    | 63, -20 10:00    | 25    |
+| #120   | -19 12:00    | 64, -19 16:00    | 4     |
+| #121   | -18 07:00    | 65, -18 11:00    | 4     |
+| #122   | -17 09:00    | 66, -15 10:00    | 49    |
+| #123   | -15 09:00    | 67, -12 10:00    | 73    |
+| #124   | -12 09:00    | 69, -6 10:00     | 145   |
+| #125   | -10 09:00    | 69, -6 10:00     | 97    |
+| #126   | -8 14:00     | 69, -6 10:00     | 44    |
+| #127   | -5 10:00     | 70, -5 15:00     | 5     |
+| #128   | -5 09:00     | 71, -3 10:00     | 49    |
+| #129   | -4 11:00     | 71, -3 10:00     | 23    |
+| #130   | -3 10:00     | 72, -2 10:00     | 24    |
+| #131   | -2 09:00     | 73, -1 10:00     | 25    |
+
+### Recovery times
+
+Recovery time is the closing time minus the opening time of a closed incident with a valid link. The incident counts in the window of the deployment that caused it. #148 is open; #149 and #150 have a broken link.
+
+| Incident | Opened    | Closed    | Hours | Caused by   |
+| -------- | --------- | --------- | ----- | ----------- |
+| #141     | -62 14:00 | -61 16:00 | 26    | 54, day -62 |
+| #142     | -40 15:00 | -39 10:00 | 19    | 57, day -40 |
+| #143     | -28 13:00 | -27 15:00 | 26    | 60, day -28 |
+| #144     | -28 18:00 | -26 09:00 | 39    | 60, day -28 |
+| #145     | -20 12:00 | -19 17:00 | 29    | 63, day -20 |
+| #146     | -19 20:00 | -18 12:00 | 16    | 64, day -19 |
+| #147     | -6 12:00  | -5 16:00  | 28    | 69, day -6  |
+
+### Headline values
+
+| Metric                          | 7 days                   | 30 days                             | 90 days                             |
+| ------------------------------- | ------------------------ | ----------------------------------- | ----------------------------------- |
+| Change lead time                | 34.5 h, n = 8            | 34.5 h, n = 18                      | 49 h, n = 28                        |
+| Deployment frequency            | 5 per week, n = 5        | 14 × 7 ÷ 30 ≈ 3.27 per week, n = 14 | 22 × 7 ÷ 90 ≈ 1.71 per week, n = 22 |
+| Failed deployment recovery time | insufficient data, n = 1 | 28 h, n = 5                         | 26 h, n = 7                         |
+| Change fail rate                | 2 ÷ 5 = 0.4, n = 5       | 5 ÷ 14 ≈ 0.357, n = 14              | 7 ÷ 22 ≈ 0.318, n = 22              |
+| Deployment rework rate          | 1 ÷ 5 = 0.2, n = 5       | 4 ÷ 11 ≈ 0.364, n = 11              | 6 ÷ 19 ≈ 0.316, n = 19              |
+
+Every status is `ok` except the recovery time of the 7-day window, which is `insufficient_data` with no value (`001/US1-AS4`).
+
+The working:
+
+- **Change lead time.** 7 days: #124 to #131 sorted are 5, 23, 24, 25, 44, 49, 97, 145; the middle two are 25 and 44. 30 days: #113 to #131 without the bot #117 sorted are 4, 4, 5, 5, 21, 23, 24, 25, 25, 44, 49, 49, 49, 73, 73, 97, 98, 145; the middle two are 25 and 44. 90 days: the 28 changes from #102 to #131 without the bots; the 14th and 15th sorted values are both 49 (2, 4, 4, 5, 5, 7, 21, 23, 24, 25, 25, 44, 44, 49, 49, 49, 49, 73, …).
+- **Deployment frequency.** 7 days: runs 69 to 73. 30 days: runs 60 to 73. 90 days: runs 52 to 73.
+- **Recovery time.** 7 days: #147 only. 30 days: #143 to #147, sorted 16, 26, 28, 29, 39. 90 days: #141 to #147, sorted 16, 19, 26, 26, 28, 29, 39.
+- **Change fail rate.** Failed in the window: 7 days 69 and 71; 30 days 60, 63, 64, 69, and 71; 90 days also 54 and 57.
+- **Deployment rework rate.** The sample leaves out 62, 66, and 67. Unplanned in the sample: 7 days 70; 30 days 61, 64, 65, and 70; 90 days also 55 and 58.
+
+### Trends
+
+Only the buckets with items are listed. Every other bucket has the value `null`, or 0 for deployment frequency, and a sample of 0. A bucket below 5 items is `lowSample`, except for deployment frequency. A deployment frequency bucket is the number of deployments. Day 0 has no items, so the last bucket of the 7- and 30-day windows, which is `partial`, is empty.
+
+The 7-day trends are the buckets of the 30-day trends from day -6 on:
+
+| Day | Lead time        | Frequency | Recovery time | Fail rate | Rework rate |
+| --- | ---------------- | --------- | ------------- | --------- | ----------- |
+| -28 | 47 (73, 21)      | 1         | 32.5 (26, 39) | 1 ÷ 1     | 0 ÷ 1       |
+| -27 | 5                | 1         |               | 0 ÷ 1     | 1 ÷ 1       |
+| -24 | 49               | 1         |               | 0 ÷ 1     |             |
+| -20 | 61.5 (98, 25)    | 1         | 29            | 1 ÷ 1     | 0 ÷ 1       |
+| -19 | 4                | 1         | 16            | 1 ÷ 1     | 1 ÷ 1       |
+| -18 | 4                | 1         |               | 0 ÷ 1     | 1 ÷ 1       |
+| -15 | 49               | 1         |               | 0 ÷ 1     |             |
+| -12 | 73               | 1         |               | 0 ÷ 1     |             |
+| -10 |                  | 1         |               | 0 ÷ 1     | 0 ÷ 1       |
+| -6  | 97 (145, 97, 44) | 1         | 28            | 1 ÷ 1     | 0 ÷ 1       |
+| -5  | 5                | 1         |               | 0 ÷ 1     | 1 ÷ 1       |
+| -3  | 36 (49, 23)      | 1         |               | 1 ÷ 1     | 0 ÷ 1       |
+| -2  | 24               | 1         |               | 0 ÷ 1     | 0 ÷ 1       |
+| -1  | 25               | 1         |               | 0 ÷ 1     | 0 ÷ 1       |
+
+Run 68 on day -10 is a rollback: it brings no change, so day -10 has no lead time.
+
+The 90-day trend has 13 weekly buckets counted back from day 0; the oldest, -89 to -84, covers six days and is `partial`, and so is the last, -6 to 0. The buckets -83 to -77, -69 to -63, and -48 to -42 have no deployments and are empty for every metric.
+
+| Bucket     | Lead time                        | Frequency | Recovery time | Fail rate | Rework rate |
+| ---------- | -------------------------------- | --------- | ------------- | --------- | ----------- |
+| -89 to -84 | 70.5 (92, 49)                    | 1         |               | 0 ÷ 1     | 0 ÷ 1       |
+| -76 to -70 | 120                              | 1         |               | 0 ÷ 1     | 0 ÷ 1       |
+| -62 to -56 | 40.5 (74, 7)                     | 2         | 26            | 1 ÷ 2     | 1 ÷ 2       |
+| -55 to -49 | 96                               | 1         |               | 0 ÷ 1     | 0 ÷ 1       |
+| -41 to -35 | 37.5 (73, 2)                     | 2         | 19            | 1 ÷ 2     | 1 ÷ 2       |
+| -34 to -28 | 58.5 (97, 44, 73, 21)            | 2         | 32.5 (26, 39) | 1 ÷ 2     | 0 ÷ 2       |
+| -27 to -21 | 27 (5, 49)                       | 2         |               | 0 ÷ 2     | 1 ÷ 1       |
+| -20 to -14 | 25 (98, 25, 4, 4, 49)            | 4         | 22.5 (29, 16) | 2 ÷ 4     | 2 ÷ 3       |
+| -13 to -7  | 73                               | 2         |               | 0 ÷ 2     | 0 ÷ 1       |
+| -6 to 0    | 34.5 (the 8 of the 7-day window) | 5         | 28            | 2 ÷ 5     | 1 ÷ 5       |
+
+A lead time or recovery time bucket gives its median and, where it has more than one item, the items; its sample is the number of items. A rate bucket gives its count over its sample.
