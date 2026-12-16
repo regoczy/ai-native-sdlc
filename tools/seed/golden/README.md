@@ -24,10 +24,10 @@ The loader ([src/load.ts](../src/load.ts)) builds the dataset for the current ti
 
 The dates are offsets from the **load day**, UTC midnight of the day the dataset is loaded (day 0). In `base.ts` a time is written as `[day offset, 'HH:MM']`, for example `[-3, '14:00']` for 14:00 UTC three days before the load day.
 
-`asOf`, and with it the end of every window, is the completion time of the last successful collection run. That run finishes at the load time, so `asOf` lies somewhere on day 0. The dataset is built so that no value depends on where:
+`asOf`, and with it the end of every window, is the completion time of the last successful collection run. That run finishes at the load time, so `asOf` lies somewhere on day 0. A window of N days covers the N UTC calendar days that end with day 0 ([research.md R4](../../../specs/001-delivery-metrics/research.md#r4-time-zone-trend-buckets-insufficient-data)), so the first day of the 7-, 30-, and 90-day windows is day -6, -29, and -89. The dataset is built so that no value depends on where:
 
-- No fact lies on day 0, and none on day -7, -30, or -90, the first day of the 7-, 30-, and 90-day windows.
-- No change is merged on day -14, -21, -44, or -104, the days on which its 14-day observation period would end on day 0 or on the first day of a window.
+- No fact lies on day 0. None lies on day -7, -30, or -90 either, the day before the first day of each window: these days are a safety margin, so that the values also hold for a reader who counts a window from `asOf` minus N days.
+- No change is merged on day -14, -21, -44, or -104, the days on which its 14-day observation period would end on day 0 or on one of the margin days.
 - The daily trend buckets are calendar days, and the weekly buckets of the 90-day window are counted back from day 0. Both are fixed by the load day.
 
 Loading at 00:01 or at 23:59 therefore gives the same metric values. The only row that depends on the load time is the last successful collection run, so that the data is not stale ([T100](../../../specs/001-delivery-metrics/tasks.md)).
