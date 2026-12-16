@@ -210,6 +210,9 @@ jobs:
             the file; and a `line` of the new version of the file only where the finding
             applies to a line inside the diff. Set `schemaVersion` to 1. A review with no
             findings returns an empty list.
+          # The model and the effort are fixed, not the defaults of the action: Opus 5.5 at
+          # high effort reads the code and the specs around the diff, where the default model
+          # read only the diff (docs/adr/0009-ai-review-model.md).
           # Read, Glob, and Grep only. Bash is denied by name: without the rule, a headless
           # run still executes the shell commands that Claude Code takes for read-only.
           # The permission mode denies every other call that no rule allows.
@@ -223,6 +226,8 @@ jobs:
           # the answer is shaped to pass; the repo-ci command still validates it with the
           # schema of libs/contracts, which stays the source of the format.
           claude_args: >-
+            --model claude-opus-5-5
+            --effort high
             --permission-mode default
             --add-dir ${{ runner.temp }}/ai-review
             --allowedTools "Read,Glob,Grep"
