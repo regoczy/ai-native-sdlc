@@ -1,4 +1,5 @@
 import { buildDataset, connect, loadDataset, parseLoadOptions } from './load';
+import { describeError } from './loggable-error';
 
 /**
  * Entry point of `nx run seed:load`: replaces the facts and collection runs
@@ -25,7 +26,9 @@ async function run(): Promise<void> {
 }
 
 run().catch((error: unknown) => {
-  // The message only: it never contains the connection URL (FR-023).
-  console.error(error instanceof Error ? error.message : 'Seed load failed');
+  // The message of an option error, and only the class and code of an error
+  // of the database driver, whose message can hold the connection URL
+  // (FR-023).
+  console.error(`Seed load failed: ${describeError(error)}`);
   process.exitCode = 1;
 });

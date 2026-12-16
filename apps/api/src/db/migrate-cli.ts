@@ -1,4 +1,5 @@
 import { parseConfig } from '../config/config';
+import { toLoggableError } from '../http/logger';
 import { createDb } from './db';
 import { migrateToLatest } from './migrate';
 
@@ -24,15 +25,10 @@ async function run(): Promise<void> {
 }
 
 run().catch((error: unknown) => {
-  // The message only: a configuration error names the variable without its
-  // value (FR-023), and a migration error names the migration and the reason
-  // the database gave.
-  const reason =
-    error instanceof Error && error.cause instanceof Error
-      ? `: ${error.cause.message}`
-      : '';
-  console.error(
-    `${error instanceof Error ? error.message : 'Migration failed'}${reason}`,
-  );
+  // The same rule as a failed start of the application (main.ts): the message
+  // of a configuration or migration error, which names the variable or the
+  // migration, and the class and code of the database error behind it. The
+  // message of the database error can hold a credential (FR-023).
+  console.error(`Migration failed: ${toLoggableError(error).summary}`);
   process.exitCode = 1;
 });

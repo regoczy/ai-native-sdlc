@@ -22,7 +22,8 @@ import { toLoggableError } from './logger';
  * `HttpException`, gets only the name of its status: its message and stack
  * can hold a credential or an upstream response body, so neither reaches the
  * client (FR-023). The log gets only what {@link toLoggableError} keeps: the
- * class of the error, its code, and its stack frames, never its message. It
+ * class and code of the error and of its causes, and its stack frames, never a
+ * message that the API did not write itself. It
  * names the method and the path without the query string, which can hold an
  * OAuth code, and never the request headers (research.md R20).
  */
