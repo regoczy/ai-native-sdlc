@@ -34,6 +34,8 @@ const response = {
     changeFailRate: noData,
     deploymentReworkRate: noData,
   },
+  context: { botChangesExcluded: 0, awaitingDeployment: [], openIncidents: 0 },
+  dataQuality: [],
 } as unknown as DashboardResponse;
 
 describe('DashboardPage', () => {
@@ -102,6 +104,15 @@ describe('DashboardPage', () => {
     ).toHaveLength(5);
   });
 
+  it('shows the context panel once the data arrives', async () => {
+    expect(page().querySelector('app-context-panel')).toBeNull();
+
+    dashboardRequest().flush(response);
+    await fixture.whenStable();
+
+    expect(text('app-context-panel h2')).toBe('Context');
+  });
+
   it('shows an error when the data cannot be loaded', async () => {
     dashboardRequest().flush(null, {
       status: 503,
@@ -114,6 +125,7 @@ describe('DashboardPage', () => {
     );
     expect(page().querySelector('[role="status"]')).toBeNull();
     expect(page().querySelector('app-delivery-section')).toBeNull();
+    expect(page().querySelector('app-context-panel')).toBeNull();
   });
 
   it('keeps the header while the data of another window loads', async () => {

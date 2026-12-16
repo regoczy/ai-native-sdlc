@@ -20,5 +20,9 @@
   </p>
   } @else if (dashboard.data(); as data) {
   <app-delivery-section [delivery]="data.delivery" />
+  <app-context-panel
+    [context]="data.context"
+    [dataQuality]="data.dataQuality"
+  />
   }
 </main>
