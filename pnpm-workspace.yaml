@@ -16,12 +16,6 @@ allowBuilds:
   lmdb: false
   msgpackr-extract: false
 
-# pnpm refuses a version that was published less than 24 hours ago. offscope 0.2.0 was added on
-# its release day; it is the maintainer's own package, and the exception names this one version
-# only (ADR-0007). Remove the entry with the next update of offscope.
-minimumReleaseAgeExclude:
-  - offscope@0.2.0
-
 # The package also ships Claude Code skills. They come with the offscope plugin, so pnpm does not
 # install them.
 permissions:
