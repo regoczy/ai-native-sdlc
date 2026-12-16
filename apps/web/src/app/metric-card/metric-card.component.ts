@@ -119,8 +119,9 @@ export const originLabels: Readonly<Record<MetricOrigin, string>> = {
  * unit; `insufficient_data` shows "insufficient data" and no value; `no_data`
  * shows the text that the caller gives, because only the page knows why the
  * metric has no data. Every state shows the sample size with what it counts
- * (FR-004). The definition of the metric opens in place from the card with
- * one interaction (FR-006).
+ * (FR-004). Content that the caller places in the card, such as the trend
+ * chart of the metric, appears below the sample size. The definition of the
+ * metric opens in place from the card with one interaction (FR-006).
  */
 @Component({
   selector: 'app-metric-card',

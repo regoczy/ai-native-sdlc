@@ -1,3 +1,8 @@
+import {
+  ApplicationRef,
+  createComponent,
+  EnvironmentInjector,
+} from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { Metric } from '@ai-native-sdlc/contracts';
 import {
@@ -180,6 +185,35 @@ describe('MetricCardComponent', () => {
     expect(text(card, '.definition-panel__calculation')).toBe(
       failedDeploymentRecoveryTimeDefinition.calculation,
     );
+  });
+
+  it('shows the content that the caller places in it between the sample size and the definition', () => {
+    const chart = document.createElement('p');
+    chart.className = 'projected-chart';
+    const card = createComponent(MetricCardComponent, {
+      environmentInjector: TestBed.inject(EnvironmentInjector),
+      projectableNodes: [[chart]],
+    });
+    card.setInput('metric', metricOf({}));
+    card.setInput('definition', failedDeploymentRecoveryTimeDefinition);
+    card.setInput('noDataText', 'no resolved incidents in this period');
+    const app = TestBed.inject(ApplicationRef);
+    app.attachView(card.hostView);
+    card.changeDetectorRef.detectChanges();
+
+    const children = [
+      ...(card.location.nativeElement as HTMLElement).querySelectorAll(
+        'article > *',
+      ),
+    ].map((child) => child.className || child.tagName.toLowerCase());
+    expect(children.slice(-3)).toEqual([
+      'metric-card__sample',
+      'projected-chart',
+      'app-definition-panel',
+    ]);
+
+    app.detachView(card.hostView);
+    card.destroy();
   });
 
   it('follows a change of the metric', () => {

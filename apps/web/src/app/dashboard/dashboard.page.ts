@@ -6,6 +6,7 @@ import {
 } from '@angular/core';
 import type { DashboardMeta } from '@ai-native-sdlc/contracts';
 import { DashboardService } from './dashboard.service';
+import { DeliverySectionComponent } from './delivery-section.component';
 import { WindowSelectorComponent } from './window-selector.component';
 
 /**
@@ -14,13 +15,15 @@ import { WindowSelectorComponent } from './window-selector.component';
  * @remarks
  * The header names the product and the repository from the response and
  * states that all times are UTC. The window selector above the content keeps
- * the selected window in the query parameter `?window=`. The sections of the
- * page are added by later tasks of spec 001.
+ * the selected window in the query parameter `?window=`. Once the data of the
+ * selected window has arrived, the delivery section shows the five delivery
+ * metrics. The other sections of the page are added by later tasks of spec
+ * 001.
  */
 @Component({
   selector: 'app-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WindowSelectorComponent],
+  imports: [WindowSelectorComponent, DeliverySectionComponent],
   templateUrl: './dashboard.page.html',
   providers: [DashboardService],
 })
