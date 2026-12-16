@@ -5,6 +5,7 @@ import {
   linkedSignal,
 } from '@angular/core';
 import type { DashboardMeta } from '@ai-native-sdlc/contracts';
+import { ContextPanelComponent } from './context-panel.component';
 import { DashboardService } from './dashboard.service';
 import { DeliverySectionComponent } from './delivery-section.component';
 import { WindowSelectorComponent } from './window-selector.component';
@@ -17,13 +18,18 @@ import { WindowSelectorComponent } from './window-selector.component';
  * states that all times are UTC. The window selector above the content keeps
  * the selected window in the query parameter `?window=`. Once the data of the
  * selected window has arrived, the delivery section shows the five delivery
- * metrics. The other sections of the page are added by later tasks of spec
+ * metrics, and the context panel shows the context of those metrics and the
+ * data-quality warnings. The other sections of the page are added by later tasks of spec
  * 001.
  */
 @Component({
   selector: 'app-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WindowSelectorComponent, DeliverySectionComponent],
+  imports: [
+    WindowSelectorComponent,
+    DeliverySectionComponent,
+    ContextPanelComponent,
+  ],
   templateUrl: './dashboard.page.html',
   providers: [DashboardService],
 })

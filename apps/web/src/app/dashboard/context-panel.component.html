@@ -1,0 +1,37 @@
+<section class="context-panel" aria-labelledby="context-panel-title">
+  <h2 class="context-panel__title" id="context-panel-title">Context</h2>
+  <dl class="context-panel__values">
+    <div class="context-panel__value" data-context="awaitingDeployment">
+      <dt>
+        Changes awaiting deployment ({{ context().awaitingDeployment.length }})
+      </dt>
+      <dd>{{ awaitingDeployment() }}</dd>
+    </div>
+    <div class="context-panel__value" data-context="botChangesExcluded">
+      <dt>Bot changes merged in this period, excluded from all metrics</dt>
+      <dd>{{ context().botChangesExcluded }}</dd>
+    </div>
+    <div class="context-panel__value" data-context="openIncidents">
+      <dt>Open incidents</dt>
+      <dd>{{ context().openIncidents }}</dd>
+    </div>
+  </dl>
+
+  <h3 class="context-panel__subtitle">Data-quality warnings</h3>
+  @if (warnings().length === 0) {
+    <p class="context-panel__none">No data-quality warnings.</p>
+  } @else {
+    <ul class="context-panel__warnings">
+      @for (warning of warnings(); track warning.code) {
+        <li class="context-panel__warning" [attr.data-warning]="warning.code">
+          <span class="context-panel__warning-text">
+            {{ warning.text }}: {{ warning.count }}
+          </span>
+          @if (warning.refs) {
+            <span class="context-panel__refs">{{ warning.refs }}</span>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>
