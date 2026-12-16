@@ -46,6 +46,6 @@ The cost is the figure that Claude Code reports; the reviews are paid by a Claud
 ## Consequences
 
 - A review costs about five times as much as before and takes about half a minute instead of a few seconds.
-- The AI review findings per change and the AI review escape rate change their meaning at the change that merges this decision: values before and after it are not comparable. The maintainer kept the workflow version at `v1` on 2026-12-16, so the version comparison of the dashboard does not separate the two periods; the merge date of this decision is the boundary.
+- The AI review findings per change and the AI review escape rate change their meaning at the change that merges this decision: values before and after it are not comparable. The maintainer kept the workflow version at `v1` on 2026-12-16, so the version comparison of the dashboard does not separate the two periods; the merge date of this decision is the boundary. [research.md R18](../../specs/001-delivery-metrics/research.md#r18-counting-rules-for-ai-review) lists this among the limitations that the definitions of the two metrics state (tasks T051 and T053).
 - A defect that is not a breach of the spec, the constitution, or AGENTS.md is still not raised by the AI review. The human review stays responsible for it.
 - The calibration shows one change and one run per variant. If the AI review keeps missing defects that the human review finds, the transcripts of those reviews are the input of the next decision.

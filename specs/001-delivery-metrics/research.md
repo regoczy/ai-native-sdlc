@@ -328,6 +328,7 @@ Known limitations, stated in the metric definitions:
 - A finding that the AI reviewer repeats in a later round is counted again.
 - A dismissed review no longer has the state "changes requested" in the API and is not counted.
 - A human review submitted on a revision before the AI review of that revision has arrived is not counted as escaped, even if the AI review then misses the same problem. The same holds for a review for which GitHub no longer reports a commit.
+- What the AI reviewer finds depends on its model, its effort, and its prompt. A change of these changes what the findings and the escape rate measure, and the version comparison separates the periods only if the workflow version changes. The model and the effort changed without a version change in [ADR-0009](../../docs/adr/0009-ai-review-model.md); values from before and after its merge are not comparable.
 - The AI reviewer reads untrusted pull request content. A crafted pull request could influence the block it writes. Only blocks in reviews from the configured reviewer account are read, which stops direct forgery but not this indirect path.
 
 ### R19. Tests
