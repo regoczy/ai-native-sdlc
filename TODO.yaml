@@ -94,7 +94,7 @@ todos:
     trigger: >-
       T087 or T088, whichever first touches the start order in main.ts.
     notes: >-
-      Finding 001/PH2-4 of docs/reviews/phase-1-2-review.md. Direction: move the body
+      Finding 001/PH2-4 of docs/reviews/001-phase-1-2-review.md. Direction: move the body
       of bootstrap into an exported function that takes the module and the port,
       and add an integration test with the test database helper: the schema
       exists when the server answers, and a failing migration rejects before the
@@ -120,7 +120,7 @@ todos:
     trigger: >-
       T072, the next task that changes .env.example and config.ts together.
     notes: >-
-      Finding 001/PH2-5 of docs/reviews/phase-1-2-review.md. Direction: read and
+      Finding 001/PH2-5 of docs/reviews/001-phase-1-2-review.md. Direction: read and
       parse .env.example in the test and pass the result to parseConfig, or
       rename the test to what it checks.
     logged: 2026-12-16

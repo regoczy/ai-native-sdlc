@@ -26,7 +26,7 @@ This review changed no file except this report. Every finding below was checked 
 
 7 findings: 0 high, 1 medium, 6 low.
 
-A finding ID has the form `001/PH2-7`: spec 001, the review that closes the checkpoint of phase 2, finding 7. It is not a spec ID. The review first numbered its findings R-01 to R-07, and the maintainer renamed them on 2026-12-16, because those numbers look like the decisions of research.md (R4) and would repeat in the next review. Commit messages written before the rename use the old numbers: R-07 is 001/PH2-7.
+A finding ID has the form `001/PH2-7`: spec 001, the review that closes the checkpoint of phase 2, finding 7. It is not a spec ID. The review first numbered its findings R-01 to R-07, and the maintainer renamed them on 2026-12-16, because those numbers look like the decisions of research.md (R4) and would repeat in the next review. Commit messages written before the rename use the old numbers (R-07 is 001/PH2-7) and the first name of this file, `docs/reviews/phase-1-2-review.md`.
 
 The maintainer accepted every proposed disposition on 2026-12-16. For 001/PH2-1 this covers the disposition only: whether "Submit the AI review" becomes a required status check is still open (see the fix direction of 001/PH2-1).
 
