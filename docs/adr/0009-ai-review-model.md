@@ -28,7 +28,7 @@ Six variants reviewed the same change: the first revision of #63 (`29a37c2`) on 
 | #71 | Sonnet 5.5, high | current | 11 | 15 s | $0.13 | 298 | none |
 | #72 | Fable 5.2, high | current | 39 | 126 s | $2.59 | 8728 | none |
 
-The cost is the figure that Claude Code reports; the reviews are paid by a Claude subscription. Each variant ran once.
+The cost is the figure that Claude Code reports; the reviews are paid by a Claude subscription. Each variant ran once. The base and head commits of the variants, in the order of the table, are `1265c1b`/`b722203`, `bdcb2e9`/`90b2302`, `87b07e9`/`53ef02b`, `9d185d8`/`0b97883`, `1915b0f`/`bd49436`, and `25a8511`/`5b8ec78`.
 
 - No variant found the defect of #63.
 - Both Opus variants read the commits, the dashboard API contract, and the code that the change uses, and found the same smaller, valid defect: the TSDoc of the test helper `metricOf` said that the status follows from the sample size, but the helper defaults to `ok`.
@@ -46,6 +46,6 @@ The cost is the figure that Claude Code reports; the reviews are paid by a Claud
 ## Consequences
 
 - A review costs about five times as much as before and takes about half a minute instead of a few seconds.
-- The AI review findings per change and the AI review escape rate change their meaning at the change that merges this decision: values before and after it are not comparable. Whether the workflow version (`Assisted-by: ...; workflow=v1`) changes is the maintainer's decision; the version comparison of the dashboard shows such a change only if it does.
+- The AI review findings per change and the AI review escape rate change their meaning at the change that merges this decision: values before and after it are not comparable. The maintainer kept the workflow version at `v1` on 2026-12-16, so the version comparison of the dashboard does not separate the two periods; the merge date of this decision is the boundary.
 - A defect that is not a breach of the spec, the constitution, or AGENTS.md is still not raised by the AI review. The human review stays responsible for it.
 - The calibration shows one change and one run per variant. If the AI review keeps missing defects that the human review finds, the transcripts of those reviews are the input of the next decision.
