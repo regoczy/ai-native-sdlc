@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 4
+next_id: 6
 todos:
   - id: TODO-1
     title: Nx reports api:test as a flaky task
@@ -72,4 +72,55 @@ todos:
       can name the finding. The workflow would have to pass the visible lists of
       the earlier review bodies, without the result block, and the conversation
       comments of accounts with write access.
+    logged: 2026-12-16
+  - id: TODO-4
+    title: No test covers the start of the application in main.ts
+    type: improvement
+    status: open
+    severity: low
+    area: api
+    files:
+      - apps/api/src/main.ts
+    finding: >-
+      No spec file imports apps/api/src/main.ts. Three behaviors exist only
+      there and are unproven: the migrations run before app.listen; a failed
+      migration stops the start; the failed start is logged as one JSON record
+      without the error message, and the process ends with exit code 1. The
+      end-to-end job does not prove the first one either:
+      apps/web-e2e/src/global-setup.ts runs api:migrate itself, so the suite
+      stays green if main.ts stops migrating. Phase 5 adds the scheduler to the
+      same start order (research.md R20), on a sequence that no test holds in
+      place.
+    trigger: >-
+      T087 or T088, whichever first touches the start order in main.ts.
+    notes: >-
+      Finding R-04 of docs/reviews/phase-1-2-review.md. Direction: move the body
+      of bootstrap into an exported function that takes the module and the port,
+      and add an integration test with the test database helper: the schema
+      exists when the server answers, and a failing migration rejects before the
+      server listens.
+    logged: 2026-12-16
+  - id: TODO-5
+    title: The test "accepts the values of .env.example" does not read .env.example
+    type: improvement
+    status: open
+    severity: low
+    area: api
+    files:
+      - apps/api/src/config/config.spec.ts
+      - .github/workflows/ci.yml
+    finding: >-
+      The test passes a hand-written copy of the values to parseConfig, and the
+      copy has drifted: it uses port 5432, while .env.example uses 55432 since
+      #30. The test stays green if .env.example gets a value that parseConfig
+      rejects, which is the case its name describes. The comment "The local
+      values of .env.example" in .github/workflows/ci.yml has the same drift.
+      T072 and T093 extend both .env.example and the configuration; a new
+      variable that the example file misses or misspells would not be caught.
+    trigger: >-
+      T072, the next task that changes .env.example and config.ts together.
+    notes: >-
+      Finding R-05 of docs/reviews/phase-1-2-review.md. Direction: read and
+      parse .env.example in the test and pass the result to parseConfig, or
+      rename the test to what it checks.
     logged: 2026-12-16
