@@ -214,16 +214,35 @@ jobs:
           # run still executes the shell commands that Claude Code takes for read-only.
           # The permission mode denies every other call that no rule allows.
           # Reads of /proc are denied: the environment of the Claude process holds the
-          # OAuth token, and the findings are published.
+          # OAuth token, and the findings and the transcript are published.
+          # Reads of .git in the checkout are denied too: the action writes the GITHUB_TOKEN
+          # into the remote URL in .git/config, and the review needs nothing under .git,
+          # because the diff and the commits are in files of ai-review. A Read rule covers
+          # Grep and Glob as well.
           # The JSON schema holds the limits of contracts/ai-review-result.md "Fields", so
           # the answer is shaped to pass; the repo-ci command still validates it with the
           # schema of libs/contracts, which stays the source of the format.
           claude_args: >-
+            --model claude-fable-5-2
+            --effort high
             --permission-mode default
             --add-dir ${{ runner.temp }}/ai-review
             --allowedTools "Read,Glob,Grep"
-            --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Grep(//proc/**),Glob(//proc/**)"
+            --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Grep(//proc/**),Glob(//proc/**),Read(./.git/**)"
             --json-schema '{"type":"object","properties":{"schemaVersion":{"const":1},"findings":{"type":"array","maxItems":200,"items":{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":200},"severity":{"enum":["high","medium","low"]},"path":{"type":"string","maxLength":500},"line":{"type":"integer","minimum":1}},"required":["title"]}}},"required":["schemaVersion","findings"]}'
+
+      # Audit trail (constitution, Principle VI): the transcript of the review, which the
+      # action keeps out of the log. It shows which files the reviewer read and how many
+      # turns it took, so that the depth of a review can be checked after the fact. It holds
+      # what the reviewer read: files of the checkout and the files of ai-review, which are
+      # public text of the pull request. The run attempt keeps the name unique on a re-run.
+      - name: Upload the review transcript
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ai-review-transcript-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/claude-execution-output.json
+          if-no-files-found: warn
 
   submit:
     name: Submit the AI review
