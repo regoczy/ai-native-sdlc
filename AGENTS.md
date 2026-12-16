@@ -74,10 +74,10 @@ pnpm nx e2e web-e2e                        # Playwright against the seeded data
 - Every commit made with AI assistance ends with the AI-assistance marker as a trailer:
 
   ```text
-  Assisted-by: <agent name>; workflow=v1
+  Assisted-by: <agent name>; workflow=v2
   ```
 
-- The current workflow version is `v1`. The maintainer decides when it changes; do not change it yourself.
+- The current workflow version is `v2`. The maintainer decides when it changes; do not change it yourself. The ADR of a version says what changed with it: `v2` in [ADR-0009](docs/adr/0009-ai-review-model.md).
 
 ### Pull requests
 
