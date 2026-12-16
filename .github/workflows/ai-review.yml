@@ -1,4 +1,6 @@
-# AI review of every pull request revision (docs/project-brief.md deliverable 5).
+# AI review of every pull request revision (docs/project-brief.md deliverable 5), and again
+# when the title, description, or base of the pull request is edited: the review reads the
+# description, so an answer that refers to it is checked against the current text.
 # Claude reviews the change against AGENTS.md and the constitution and returns its
 # findings as JSON. The repo-ci:ai-review-body command (T024) validates them and builds
 # the review body with exactly one result block
@@ -48,11 +50,16 @@ name: AI review
 
 on:
   pull_request:
+    # The default types and edited. A review of an edited pull request reviews the same
+    # commit again: it keeps the round number, and the latest review of a commit is the one
+    # that counts (contracts/ai-review-result.md).
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
 
-# One review per pull request at a time; a new revision cancels the review of the older one.
+# One review per pull request at a time; a new revision or an edit cancels the review in
+# progress, so the latest description and commit are reviewed.
 concurrency:
   group: ai-review-${{ github.event.pull_request.number }}
   cancel-in-progress: true
