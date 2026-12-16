@@ -169,6 +169,19 @@ describe('MetricCardComponent', () => {
     expect(card.querySelector('.metric-card__value')).toBeNull();
   });
 
+  it('opens the definition of its metric in place with one click (FR-006)', () => {
+    const card = render(metricOf({}));
+    const panel = card.querySelector('details') as HTMLDetailsElement;
+
+    expect(panel.open).toBe(false);
+    (card.querySelector('summary') as HTMLElement).click();
+
+    expect(panel.open).toBe(true);
+    expect(text(card, '.definition-panel__calculation')).toBe(
+      failedDeploymentRecoveryTimeDefinition.calculation,
+    );
+  });
+
   it('follows a change of the metric', () => {
     render(metricOf({ status: 'no_data', value: null, sampleSize: 0 }));
 

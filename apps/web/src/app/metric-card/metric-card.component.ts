@@ -6,6 +6,7 @@ import {
 } from '@angular/core';
 import type { Metric } from '@ai-native-sdlc/contracts';
 import type { MetricDefinition, MetricOrigin } from '@ai-native-sdlc/metrics';
+import { DefinitionPanelComponent } from './definition-panel.component';
 
 /** The number format of metric values: at most one decimal. */
 const numberFormat = new Intl.NumberFormat('en-US', {
@@ -118,10 +119,12 @@ export const originLabels: Readonly<Record<MetricOrigin, string>> = {
  * unit; `insufficient_data` shows "insufficient data" and no value; `no_data`
  * shows the text that the caller gives, because only the page knows why the
  * metric has no data. Every state shows the sample size with what it counts
- * (FR-004).
+ * (FR-004). The definition of the metric opens in place from the card with
+ * one interaction (FR-006).
  */
 @Component({
   selector: 'app-metric-card',
+  imports: [DefinitionPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './metric-card.component.html',
 })
