@@ -1,0 +1,85 @@
+<figure class="trend-chart">
+  <svg
+    class="trend-chart__plot"
+    role="img"
+    [attr.aria-label]="label() + '. The data is in the table below the chart.'"
+    [attr.viewBox]="'0 0 ' + width + ' ' + height"
+  >
+    @for (band of geometry().partialBands; track band.x) {
+      <rect
+        class="trend-chart__partial"
+        [attr.x]="band.x"
+        y="0"
+        [attr.width]="band.width"
+        [attr.height]="height"
+      />
+    }
+    <line
+      class="trend-chart__baseline"
+      x1="0"
+      [attr.y1]="geometry().baseline"
+      [attr.x2]="width"
+      [attr.y2]="geometry().baseline"
+    />
+    @for (segment of geometry().segments; track segment.x1) {
+      <line
+        class="trend-chart__segment"
+        [class.trend-chart__segment--low-sample]="segment.lowSample"
+        [attr.x1]="segment.x1"
+        [attr.y1]="segment.y1"
+        [attr.x2]="segment.x2"
+        [attr.y2]="segment.y2"
+      />
+    }
+    @for (point of drawnPoints(); track point.x) {
+      <circle
+        class="trend-chart__point"
+        [class.trend-chart__point--low-sample]="point.lowSample"
+        [attr.cx]="point.x"
+        [attr.cy]="point.y"
+        r="2.5"
+      />
+    }
+  </svg>
+  @if (hasLowSample() || hasEmpty() || hasPartial()) {
+    <figcaption class="trend-chart__legend">
+      @if (hasLowSample()) {
+        <span>Hollow point: low sample.</span>
+      }
+      @if (hasEmpty()) {
+        <span>Gap: no data.</span>
+      }
+      @if (hasPartial()) {
+        <span>Shaded: partial period.</span>
+      }
+    </figcaption>
+  }
+  <details class="trend-chart__data">
+    <summary>Show the data as a table</summary>
+    <table class="trend-chart__table">
+      <caption>
+        {{
+          label()
+        }}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Period</th>
+          <th scope="col">Value</th>
+          <th scope="col">Sample size</th>
+          <th scope="col">Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.period) {
+          <tr>
+            <th scope="row">{{ row.period }}</th>
+            <td>{{ row.value }}</td>
+            <td>{{ row.sampleSize }}</td>
+            <td>{{ row.notes }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </details>
+</figure>

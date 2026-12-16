@@ -174,3 +174,80 @@ body {
   color: var(--color-text-muted);
   font-size: 0.875rem;
 }
+
+/* Trend chart (tasks.md T040) */
+
+.trend-chart {
+  margin: 0;
+  --trend-color: var(--color-text);
+}
+
+.trend-chart__plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.trend-chart__partial {
+  fill: var(--color-border);
+  opacity: 0.4;
+}
+
+.trend-chart__baseline {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.trend-chart__segment {
+  stroke: var(--trend-color);
+  stroke-width: 1.5;
+}
+
+.trend-chart__segment--low-sample {
+  stroke: var(--color-text-muted);
+  stroke-dasharray: 3 3;
+  opacity: 0.6;
+}
+
+.trend-chart__point {
+  fill: var(--trend-color);
+  stroke: var(--trend-color);
+  stroke-width: 1;
+}
+
+.trend-chart__point--low-sample {
+  fill: var(--color-surface);
+  stroke: var(--color-text-muted);
+}
+
+.trend-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.trend-chart__data summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+
+.trend-chart__table {
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-chart__table caption {
+  text-align: left;
+  font-weight: 600;
+}
+
+.trend-chart__table th,
+.trend-chart__table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
