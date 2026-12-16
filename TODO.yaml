@@ -127,35 +127,6 @@ todos:
       parse .env.example in the test and pass the result to parseConfig, or
       rename the test to what it checks.
     logged: 2026-12-16
-  - id: TODO-6
-    title: The production build of web exceeds its 500 kB warning budget because Zod is bundled
-    type: improvement
-    status: open
-    severity: low
-    area: web
-    files:
-      - apps/web/project.json
-      - libs/contracts/src/index.ts
-      - libs/contracts/src/lib/dashboard/metric.ts
-    finding: >-
-      Since T037 the web app imports one value from @ai-native-sdlc/contracts
-      (DEFAULT_WINDOW_DAYS). The index of the library defines Zod schemas at the
-      top level of its modules, so the bundler keeps all of them and Zod itself:
-      `pnpm nx build web` reports an initial total of 692 kB raw against the
-      warning budget of 500 kB in apps/web/project.json. With a type-only import
-      the same build is 232 kB. The page validates no response with Zod, so the
-      schemas are dead code in the browser. libs/metrics imports values from
-      contracts too (for example MIN_SAMPLE_SIZE), so T041, which shows the
-      definitions of libs/metrics, brings the same weight even if T037 did not.
-    trigger: >-
-      Before the checkpoint of phase 3 (US1), or the first change that makes the
-      build exceed the error budget of 1 MB, whichever comes first.
-    notes: >-
-      Direction: move the plain constants (window lengths, default window,
-      minimum sample size) into a module of libs/contracts without Zod and make
-      the library tree-shakable for the browser, for example with a separate
-      entry point for the constants; do not raise the budget.
-    logged: 2026-12-16
   - id: TODO-8
     title: The trend of deployment frequency reads as a zigzag because daily counts are drawn as a line
     type: improvement

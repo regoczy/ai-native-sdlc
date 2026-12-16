@@ -3,10 +3,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, type ParamMap } from '@angular/router';
 import {
   DEFAULT_WINDOW_DAYS,
-  windowDaysSchema,
-  windowQuerySchema,
+  WINDOW_DAYS,
+  windowDaysFromQuery,
   type WindowDays,
-} from '@ai-native-sdlc/contracts';
+} from '@ai-native-sdlc/contracts/without-zod';
 import { DashboardService } from './dashboard.service';
 
 /** The name of the query parameter that holds the selected window. */
@@ -27,10 +27,10 @@ export const WINDOW_QUERY_PARAMETER = 'window';
  */
 export function windowFromQuery(params: ParamMap): WindowDays {
   const values = params.getAll(WINDOW_QUERY_PARAMETER);
-  const query = windowQuerySchema.safeParse({
-    [WINDOW_QUERY_PARAMETER]: values.length > 1 ? values : values[0],
-  });
-  return query.success ? query.data.window : DEFAULT_WINDOW_DAYS;
+  return (
+    windowDaysFromQuery(values.length > 1 ? values : values[0]) ??
+    DEFAULT_WINDOW_DAYS
+  );
 }
 
 /**
@@ -56,8 +56,7 @@ export class WindowSelectorComponent {
   protected readonly dashboard = inject(DashboardService);
 
   /** The windows the visitor can choose, shortest first. */
-  protected readonly windows: readonly WindowDays[] =
-    windowDaysSchema.options.map((option) => option.value);
+  protected readonly windows: readonly WindowDays[] = WINDOW_DAYS;
 
   constructor() {
     this.#route.queryParamMap

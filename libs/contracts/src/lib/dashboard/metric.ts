@@ -1,45 +1,41 @@
 import { z } from 'zod';
 import { repositoryNameSchema } from '../repository-name';
-
-/**
- * The minimum sample size below which a metric is flagged as insufficient
- * data (FR-005).
- */
-export const MIN_SAMPLE_SIZE = 5;
-
-/** The window of the dashboard when the request names none (FR-002). */
-export const DEFAULT_WINDOW_DAYS = 30;
+import {
+  METRIC_STATUSES,
+  MIN_SAMPLE_SIZE,
+  statusForSampleSize,
+  WINDOW_DAYS,
+  windowDaysFromQuery,
+  type WindowDays,
+} from './window-and-status';
 
 /** The length of a time window in days (FR-002). */
-export const windowDaysSchema = z.union([
-  z.literal(7),
-  z.literal(30),
-  z.literal(90),
-]);
-
-/** The length of a time window in days: 7, 30, or 90. */
-export type WindowDays = z.infer<typeof windowDaysSchema>;
-
-/** Window lengths by their text in the query string. */
-const windowDaysByText = { '7': 7, '30': 30, '90': 90 } as const;
+export const windowDaysSchema = z.literal(WINDOW_DAYS);
 
 /**
  * The query parameters of the public dashboard endpoints.
  *
  * @remarks
  * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md, "Common rules".
- * `window` is the text `7`, `30`, or `90`; a missing `window` means 30. Any
- * other value, an empty one, or a repeated parameter fails, which the API
- * answers with `400`. Other parameters are stripped.
+ * `window` follows {@link windowDaysFromQuery}: the text `7`, `30`, or `90`;
+ * a missing `window` means 30. Any other value, an empty one, or a repeated
+ * parameter fails, which the API answers with `400`. Other parameters are
+ * stripped.
  */
-export const windowQuerySchema = z.object({
-  window: z
-    .enum(['7', '30', '90'])
-    .optional()
-    .transform((text): WindowDays =>
-      text === undefined ? DEFAULT_WINDOW_DAYS : windowDaysByText[text],
-    ),
-});
+export const windowQuerySchema = z
+  .object({ window: z.unknown().optional() })
+  .transform((query, context): { window: WindowDays } => {
+    const days = windowDaysFromQuery(query.window);
+    if (days === undefined) {
+      context.addIssue({
+        code: 'custom',
+        message: 'window must be 7, 30, or 90',
+        path: ['window'],
+      });
+      return z.NEVER;
+    }
+    return { window: days };
+  });
 
 /** The parsed query parameters of the public dashboard endpoints. */
 export type WindowQuery = z.infer<typeof windowQuerySchema>;
@@ -111,14 +107,7 @@ export const dashboardMetaSchema = z
 export type DashboardMeta = z.infer<typeof dashboardMetaSchema>;
 
 /** Whether a metric has a value, too small a sample, or no data (FR-005). */
-export const metricStatusSchema = z.enum([
-  'ok',
-  'insufficient_data',
-  'no_data',
-]);
-
-/** The status of a metric. */
-export type MetricStatus = z.infer<typeof metricStatusSchema>;
+export const metricStatusSchema = z.enum(METRIC_STATUSES);
 
 /** A count of items: an integer of 0 or more. */
 const countSchema = z.number().int().min(0);
@@ -150,20 +139,6 @@ export const trendBucketSchema = z
 
 /** One bucket of a metric trend. */
 export type TrendBucket = z.infer<typeof trendBucketSchema>;
-
-/**
- * The status that a sample size gives (FR-005).
- *
- * @param sampleSize - The number of items in the sample.
- * @returns `no_data` for 0, `insufficient_data` below {@link MIN_SAMPLE_SIZE},
- * and `ok` otherwise.
- */
-export function statusForSampleSize(sampleSize: number): MetricStatus {
-  if (sampleSize === 0) {
-    return 'no_data';
-  }
-  return sampleSize < MIN_SAMPLE_SIZE ? 'insufficient_data' : 'ok';
-}
 
 /**
  * One metric of the dashboard response.

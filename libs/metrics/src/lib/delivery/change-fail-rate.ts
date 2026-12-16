@@ -1,4 +1,5 @@
-import { MIN_SAMPLE_SIZE, type Metric } from '@ai-native-sdlc/contracts';
+import type { Metric } from '@ai-native-sdlc/contracts';
+import { MIN_SAMPLE_SIZE } from '@ai-native-sdlc/contracts/without-zod';
 import type { MetricDefinition } from '../definition';
 import { failedRunNumbers, isFailedDeployment } from '../derived-delivery';
 import type { DeploymentFact, Facts } from '../facts';

@@ -142,6 +142,36 @@ export default [
     },
   },
   {
+    // The page and the metric definitions it loads must not bundle Zod
+    // (TODO-6). They import values from the libraries only through the
+    // entry points without Zod; a type import from an index is erased and
+    // stays allowed. libs/metrics/src/lib/dashboard.ts builds the response
+    // with the schemas and is not loaded by the page.
+    files: ['apps/web/src/**/*.ts', 'libs/metrics/src/lib/**/*.ts'],
+    ignores: ['**/*.spec.ts', 'libs/metrics/src/lib/dashboard.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@ai-native-sdlc/contracts',
+              allowTypeImports: true,
+              message:
+                'Import values from @ai-native-sdlc/contracts/without-zod, so that the page does not bundle Zod.',
+            },
+            {
+              name: '@ai-native-sdlc/metrics',
+              allowTypeImports: true,
+              message:
+                'Import values from @ai-native-sdlc/metrics/definitions, so that the page does not bundle Zod.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // libs/metrics has no I/O. The module-boundary rule does not check Node.js
     // built-in modules, so they are forbidden here.
     files: ['libs/metrics/**/*.ts'],

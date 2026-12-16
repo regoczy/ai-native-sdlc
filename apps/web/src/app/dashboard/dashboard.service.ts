@@ -1,10 +1,10 @@
 import { httpResource } from '@angular/common/http';
 import { computed, Injectable, signal } from '@angular/core';
+import type { DashboardResponse } from '@ai-native-sdlc/contracts';
 import {
   DEFAULT_WINDOW_DAYS,
-  type DashboardResponse,
   type WindowDays,
-} from '@ai-native-sdlc/contracts';
+} from '@ai-native-sdlc/contracts/without-zod';
 
 /** The path of the dashboard endpoint (contracts/dashboard-api.md). */
 export const DASHBOARD_URL = '/api/v1/dashboard';

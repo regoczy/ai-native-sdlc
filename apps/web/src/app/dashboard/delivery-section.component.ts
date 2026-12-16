@@ -8,7 +8,7 @@ import type { Delivery, Metric } from '@ai-native-sdlc/contracts';
 import {
   metricDefinitions,
   type MetricDefinition,
-} from '@ai-native-sdlc/metrics';
+} from '@ai-native-sdlc/metrics/definitions';
 import {
   formatMetricValue,
   formatSampleSize,

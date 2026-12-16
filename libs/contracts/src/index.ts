@@ -10,6 +10,7 @@
 export * from './lib/ai-review-result';
 export * from './lib/dashboard/dashboard-response';
 export * from './lib/dashboard/metric';
+export * from './lib/dashboard/window-and-status';
 export * from './lib/deployment-record';
 export * from './lib/repository-name';
 export * from './lib/traceability-report';
