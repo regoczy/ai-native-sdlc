@@ -55,6 +55,8 @@ The project structure is defined in the plan of the feature ([spec 001: Project 
 5. Commit with the AI-assistance marker (see below).
 6. Open the pull request from the agent account.
 7. Wait for the CI gates and the AI review. Fix every finding, or answer it with a written reason. Write the answer as a reply to the inline comment of the finding: the next review round reads the replies. Every finding has an ID such as `PR12-R2-1` (pull request 12, round 2, finding 1); use it to name a finding in a commit message, a description, or a log entry.
+   - The description is part of the change. Before you push a fix, check that the description still matches the whole change: the spec IDs, the summary of the changes and of the tests, and the `Fixes-change:` lines. Update it before the push, so that the next round reviews the commits and the description together.
+   - Read the description back with `gh pr view` after you edit it. An answer to a finding claims only what the pushed commits and the read-back description show.
 8. Stop there. A human reviews, approves, and merges.
 
 ### Commands
