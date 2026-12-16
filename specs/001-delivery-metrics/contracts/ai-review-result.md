@@ -61,6 +61,16 @@ No findings:
 <!-- ai-review-result: {"schemaVersion":1,"findings":[]} -->
 ```
 
+## Finding IDs
+
+The visible text of a review gives every finding an ID, so that an answer, a commit message, or a log entry can name the finding without quoting it.
+
+- The form is `PR<number>-R<round>-<n>`: `number` is the number of the pull request, `round` is the number of the review round of the pull request, starting at 1, and `n` is the position of the finding in `findings`, starting at 1. `PR12-R2-1` is the first finding of the second round of pull request 12. The ID is unique in the repository.
+- A round is a reviewed commit, as in "Consumer behavior". A second review of the same commit keeps the round number.
+- The ID stands at the start of the finding in the review body and in its inline comment, for example `**PR12-R2-1 · high**: Session cookie is missing the Secure attribute`.
+- The ID is **not** part of the block. The block, its schema, and `schemaVersion` are unchanged, and the consumer does not read IDs.
+- The producer assigns the ID from the pull request number, the round number, and the position. The AI reviewer does not choose it.
+
 ## Consumer behavior
 
 | Situation | Round counted | Findings counted | Change flagged "incomplete AI review data" |

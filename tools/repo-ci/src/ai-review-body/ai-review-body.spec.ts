@@ -9,6 +9,7 @@ import {
   MAX_BLOCK_JSON_BYTES,
   MAX_REVIEW_BODY_CHARACTERS,
   parseAiReviewBodyOptions,
+  parseFindingIdSource,
   renderResultBlock,
   runAiReviewBody,
 } from './ai-review-body';
@@ -86,6 +87,40 @@ describe('buildAiReview', () => {
       '- **high** Session cookie is missing the Secure attribute (apps/api/src/auth/session.ts:42)',
     );
     expect(body).toContain('- **medium** No test covers the empty-window case');
+  });
+
+  it('gives every finding an ID of its pull request, round, and position', () => {
+    const { body, comments } = buildAiReview(
+      {
+        schemaVersion: 1,
+        findings: [
+          ...TWO_FINDINGS.findings,
+          { title: 'Whole file is unused', path: 'tools/old.ts' },
+        ],
+      },
+      { pullRequest: 12, round: 2 },
+    );
+    expect(body).toContain(
+      '- **PR12-R2-1 · high** Session cookie is missing the Secure attribute (apps/api/src/auth/session.ts:42)',
+    );
+    expect(body).toContain(
+      '- **PR12-R2-2 · medium** No test covers the empty-window case',
+    );
+    expect(body).toContain(
+      '- **PR12-R2-3** Whole file is unused (tools/old.ts)',
+    );
+    expect(comments.map((comment) => comment.body)).toEqual([
+      '**PR12-R2-1 · high**: Session cookie is missing the Secure attribute',
+    ]);
+  });
+
+  it('writes the same block with and without IDs', () => {
+    const withIds = readBlocks(
+      buildAiReview(TWO_FINDINGS, { pullRequest: 12, round: 3 }).body,
+    );
+    const withoutIds = readBlocks(buildAiReview(TWO_FINDINGS).body);
+    expect(withIds).toEqual(withoutIds);
+    expect(JSON.stringify(withIds)).not.toContain('PR12-R3-');
   });
 
   it('drops unknown fields from the block', () => {
@@ -223,6 +258,56 @@ describe('parseAiReviewBodyOptions', () => {
   });
 });
 
+describe('parseFindingIdSource', () => {
+  it('reads the pull request and the round', () => {
+    expect(
+      parseFindingIdSource({
+        AI_REVIEW_PULL_REQUEST: '39',
+        AI_REVIEW_ROUND: '2',
+      }),
+    ).toEqual({ pullRequest: 39, round: 2 });
+  });
+
+  it.each([[{}], [{ AI_REVIEW_PULL_REQUEST: '', AI_REVIEW_ROUND: '' }]])(
+    'returns no source for %j',
+    (environment) => {
+      expect(parseFindingIdSource(environment)).toBeUndefined();
+    },
+  );
+
+  it.each([
+    [{ AI_REVIEW_PULL_REQUEST: '39' }],
+    [{ AI_REVIEW_ROUND: '2' }],
+    [{ AI_REVIEW_PULL_REQUEST: '39', AI_REVIEW_ROUND: '' }],
+  ])('fails when only one variable is set: %j', (environment) => {
+    expect(() => parseFindingIdSource(environment)).toThrow('or neither');
+  });
+
+  it.each([['0'], ['-1'], ['1.5'], ['01'], ['10000'], ['2 '], ['R2'], ['two']])(
+    'fails for the round %j',
+    (round) => {
+      expect(() =>
+        parseFindingIdSource({
+          AI_REVIEW_PULL_REQUEST: '39',
+          AI_REVIEW_ROUND: round,
+        }),
+      ).toThrow('AI_REVIEW_ROUND');
+    },
+  );
+
+  it.each([['0'], ['-3'], ['3.5'], ['039'], ['1234567890'], ['#39'], ['PR39']])(
+    'fails for the pull request %j',
+    (pullRequest) => {
+      expect(() =>
+        parseFindingIdSource({
+          AI_REVIEW_PULL_REQUEST: pullRequest,
+          AI_REVIEW_ROUND: '2',
+        }),
+      ).toThrow('AI_REVIEW_PULL_REQUEST');
+    },
+  );
+});
+
 describe('runAiReviewBody', () => {
   let dir: string;
 
@@ -243,6 +328,19 @@ describe('runAiReviewBody', () => {
 
     const review = JSON.parse(await readFile(output, 'utf8'));
     expect(review).toEqual(buildAiReview(TWO_FINDINGS));
+  });
+
+  it('writes the finding IDs of the given round', async () => {
+    const input = join(dir, 'findings.json');
+    const output = join(dir, 'review.json');
+    await writeFile(input, JSON.stringify(TWO_FINDINGS), 'utf8');
+
+    const idSource = { pullRequest: 7, round: 4 };
+    await runAiReviewBody({ input, output, idSource });
+
+    const review = JSON.parse(await readFile(output, 'utf8'));
+    expect(review).toEqual(buildAiReview(TWO_FINDINGS, idSource));
+    expect(review.comments[0].body).toContain('PR7-R4-1');
   });
 
   it.each([
