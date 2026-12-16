@@ -214,7 +214,11 @@ jobs:
           # run still executes the shell commands that Claude Code takes for read-only.
           # The permission mode denies every other call that no rule allows.
           # Reads of /proc are denied: the environment of the Claude process holds the
-          # OAuth token, and the findings are published.
+          # OAuth token, and the findings and the transcript are published.
+          # Reads of .git in the checkout are denied too: the action writes the GITHUB_TOKEN
+          # into the remote URL in .git/config, and the review needs nothing under .git,
+          # because the diff and the commits are in files of ai-review. A Read rule covers
+          # Grep and Glob as well.
           # The JSON schema holds the limits of contracts/ai-review-result.md "Fields", so
           # the answer is shaped to pass; the repo-ci command still validates it with the
           # schema of libs/contracts, which stays the source of the format.
@@ -222,7 +226,7 @@ jobs:
             --permission-mode default
             --add-dir ${{ runner.temp }}/ai-review
             --allowedTools "Read,Glob,Grep"
-            --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Grep(//proc/**),Glob(//proc/**)"
+            --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Grep(//proc/**),Glob(//proc/**),Read(./.git/**)"
             --json-schema '{"type":"object","properties":{"schemaVersion":{"const":1},"findings":{"type":"array","maxItems":200,"items":{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":200},"severity":{"enum":["high","medium","low"]},"path":{"type":"string","maxLength":500},"line":{"type":"integer","minimum":1}},"required":["title"]}}},"required":["schemaVersion","findings"]}'
 
       # Audit trail (constitution, Principle VI): the transcript of the review, which the

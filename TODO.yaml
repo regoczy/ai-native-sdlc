@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 7
+next_id: 8
 todos:
   - id: TODO-1
     title: Nx reports api:test as a flaky task
@@ -152,4 +152,21 @@ todos:
       minimum sample size) into a module of libs/contracts without Zod and make
       the library tree-shakable for the browser, for example with a separate
       entry point for the constants; do not raise the budget.
+    logged: 2026-12-16
+  - id: TODO-7
+    title: The Grep and Glob deny rules for /proc in the AI review have no effect
+    type: improvement
+    status: open
+    severity: low
+    area: ci
+    files:
+      - .github/workflows/ai-review.yml
+    finding: >-
+      The --disallowedTools list of the review step has Grep(//proc/**) and
+      Glob(//proc/**). Claude Code does not match file permission checks against
+      Grep or Glob rules and warns about them; a Read(path) rule covers every
+      file-reading tool. Read(//proc/**) already blocks /proc, so the two rules
+      do nothing and suggest a layer that is not there.
+    trigger: >-
+      The next change to the claude_args of the AI review workflow.
     logged: 2026-12-16
