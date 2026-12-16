@@ -117,3 +117,60 @@ body {
   border-color: currentColor;
   font-weight: 600;
 }
+
+/* Metric card (tasks.md T039) */
+
+.metric-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--space-2);
+  background: var(--color-surface);
+}
+
+.metric-card p {
+  margin: 0;
+}
+
+.metric-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
+.metric-card__name {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.metric-card__origin {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.metric-card__value {
+  font-size: 1.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-card__status {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.metric-card__status--insufficient {
+  font-weight: 600;
+}
+
+.metric-card__sample {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
