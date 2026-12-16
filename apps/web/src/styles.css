@@ -1,9 +1,84 @@
 /* Global styles: plain CSS with custom properties, no UI library (research.md R16). */
 :root {
+  color-scheme: light dark;
+
+  --color-text: #1f2328;
+  --color-text-muted: #59636e;
+  --color-background: #ffffff;
+  --color-surface: #f6f8fa;
+  --color-border: #d1d9e0;
+  --color-error: #b42318;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2rem;
+
+  --content-width: 72rem;
+
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-background);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-text: #f0f6fc;
+    --color-text-muted: #9198a1;
+    --color-background: #0d1117;
+    --color-surface: #151b23;
+    --color-border: #3d444d;
+    --color-error: #ff8182;
+  }
 }
 
 body {
   margin: 0;
+}
+
+/* Page shell (tasks.md T037) */
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) max(var(--space-3), (100% - var(--content-width)) / 2);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.page-header p {
+  margin: 0;
+}
+
+.page-header__product {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.page-header__repository-name {
+  font-family: ui-monospace, monospace;
+}
+
+.page-header__timezone {
+  margin-left: auto;
+  color: var(--color-text-muted);
+}
+
+.page-content {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-3);
+}
+
+.page-status {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.page-status--error {
+  color: var(--color-error);
 }
