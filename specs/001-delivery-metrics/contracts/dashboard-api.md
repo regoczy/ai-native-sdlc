@@ -25,7 +25,7 @@ Common rules:
 
 - An invalid `window` gives `400`. A missing `window` means 30 (FR-002).
 - Errors have the shape `{ "error": { "code": string, "message": string } }`. Messages never contain credentials, stack traces, or upstream response bodies (FR-023).
-- Public `GET` responses carry an `ETag` and `Cache-Control: public, max-age=60`.
+- A successful response (`200`, or `304` for a matching `If-None-Match`) of `GET /api/v1/dashboard` and `GET /api/v1/workflow-versions` carries an `ETag` and `Cache-Control: public, max-age=60`. An error response of these endpoints carries `Cache-Control: no-store`. The rule does not apply to the other endpoints.
 
 ## `GET /api/v1/dashboard`
 
