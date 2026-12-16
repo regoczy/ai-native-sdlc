@@ -29,7 +29,7 @@ Common rules:
 
 ## `GET /api/v1/dashboard`
 
-Always answers `200`, also when collection is failing: it returns the last successfully collected data with `stale: true` (FR-020, SC-004). Before the first successful run, `asOf` is `null`, the window ends at the request time, and all metrics have status `no_data`.
+Always answers `200`, also when collection is failing: it returns the last successfully collected data with `stale: true` (FR-020, SC-004). Before the first successful run, `asOf` is `null`, `stale` is `false` (there is no collected data that could be out of date; the page shows its own text for this state), the window ends at the request time, and all metrics have status `no_data`.
 
 ```ts
 type DashboardResponse = {
