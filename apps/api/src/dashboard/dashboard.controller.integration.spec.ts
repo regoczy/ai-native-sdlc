@@ -181,7 +181,7 @@ describe('GET /api/v1/dashboard', () => {
     return dashboardResponseSchema.parse(response.body);
   }
 
-  it('001/US1-AS1 answers the five delivery metrics of the last 30 days with their sample sizes', async () => {
+  it('answers the five delivery metrics of the last 30 days with their sample sizes', async () => {
     await loadFacts(new Date(Date.now() - 10 * 60_000));
 
     const { meta, delivery, context } = await getDashboard();
@@ -223,7 +223,7 @@ describe('GET /api/v1/dashboard', () => {
     });
   });
 
-  it('001/US1-AS2 answers every metric and trend for the selected window', async () => {
+  it('answers every metric and trend for the selected window', async () => {
     await loadFacts(new Date(Date.now() - 10 * 60_000));
 
     const week = await getDashboard('window=7');
@@ -243,7 +243,7 @@ describe('GET /api/v1/dashboard', () => {
     }
   });
 
-  it('001/US1-AS4 flags a metric with a sample below 5 as insufficient data, without a value', async () => {
+  it('flags a metric with a sample below 5 as insufficient data, without a value', async () => {
     await loadFacts(new Date(Date.now() - 10 * 60_000));
 
     const { delivery } = await getDashboard();
