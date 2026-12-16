@@ -127,6 +127,21 @@ export default [
     },
   },
   {
+    // The end-to-end tests compare the page with the hand-calculated values of
+    // the golden dataset (tasks.md T045 to T048), and import them from
+    // tools/seed. The import path is exact, from apps/web-e2e/src.
+    files: ['apps/web-e2e/src/**/*.ts'],
+    rules: {
+      '@nx/enforce-module-boundaries': [
+        'error',
+        {
+          ...moduleBoundaries,
+          allow: ['^\\.\\./\\.\\./\\.\\./tools/seed/golden/expected-delivery$'],
+        },
+      ],
+    },
+  },
+  {
     // libs/metrics has no I/O. The module-boundary rule does not check Node.js
     // built-in modules, so they are forbidden here.
     files: ['libs/metrics/**/*.ts'],
