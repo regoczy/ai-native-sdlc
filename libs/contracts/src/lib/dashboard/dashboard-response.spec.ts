@@ -145,6 +145,8 @@ const comparisonSection = {
 const context = {
   botChangesExcluded: 4,
   awaitingDeployment: [141, 142],
+  changesWithoutAiReview: 3,
+  changesWithIncompleteAiReviewData: 2,
   openIncidents: 1,
 };
 
@@ -154,25 +156,68 @@ const warning = {
   refs: ['deploy-57', 'deploy-58'],
 };
 
-const response = { meta, delivery, context, dataQuality: [warning] };
+const response = {
+  meta,
+  delivery,
+  aiWorkflow,
+  traceability,
+  comparison: comparisonSection,
+  context,
+  dataQuality: [warning],
+};
+
+/** Every metric of a section with no data; the trend and the other fields are kept. */
+const withoutData = (section: Record<string, object>) =>
+  Object.fromEntries(
+    Object.entries(section).map(([name, metric]) => [
+      name,
+      { ...metric, status: 'no_data', value: null, sampleSize: 0 },
+    ]),
+  );
 
 describe('dashboardResponseSchema', () => {
-  it('accepts the first part of the response', () => {
+  it('accepts the full response', () => {
     expect(dashboardResponseSchema.parse(response)).toEqual(response);
   });
 
   it('accepts a response before the first successful run', () => {
     const empty = {
       meta: { ...meta, asOf: null },
-      delivery: Object.fromEntries(
-        Object.entries(delivery).map(([name, metric]) => [
-          name,
-          { ...metric, ...noDataMetric },
-        ]),
-      ),
+      delivery: withoutData(delivery),
+      aiWorkflow: {
+        ...withoutData(aiWorkflow),
+        aiAssistedShare: {
+          ...aiWorkflow.aiAssistedShare,
+          status: 'no_data',
+          value: null,
+          sampleSize: 0,
+          count: 0,
+        },
+      },
+      traceability: {
+        ...withoutData(traceability),
+        scenarioCoverage: {
+          ...traceability.scenarioCoverage,
+          status: 'no_data',
+          value: null,
+          sampleSize: 0,
+          snapshot: null,
+          uncoveredScenarioIds: [],
+        },
+      },
+      comparison: {
+        ...comparisonSection,
+        changeLeadTime: {
+          status: 'no_comparison_group',
+          reason: 'Fewer than 5 changes in both groups.',
+          sampleSizes: { aiAssisted: 0, other: 0 },
+        },
+      },
       context: {
         botChangesExcluded: 0,
         awaitingDeployment: [],
+        changesWithoutAiReview: 0,
+        changesWithIncompleteAiReviewData: 0,
         openIncidents: 0,
       },
       dataQuality: [],
@@ -184,6 +229,9 @@ describe('dashboardResponseSchema', () => {
     const dataQuality = [
       warning,
       { code: 'incident_unknown_deployment', count: 1, refs: ['#142'] },
+      { code: 'ai_review_result_unreadable', count: 3, refs: ['#116', '#122'] },
+      { code: 'traceability_report_unavailable', count: 1, refs: [] },
+      { code: 'unknown_scenario_id_in_tests', count: 1, refs: ['001/US2-AS9'] },
     ];
     expect(
       dashboardResponseSchema.safeParse({ ...response, dataQuality }).success,
@@ -193,6 +241,13 @@ describe('dashboardResponseSchema', () => {
   it.each([
     ['meta is missing', { meta: undefined }],
     ['delivery is missing', { delivery: undefined }],
+    ['aiWorkflow is missing', { aiWorkflow: undefined }],
+    ['traceability is missing', { traceability: undefined }],
+    ['comparison is missing', { comparison: undefined }],
+    [
+      'a section is not valid',
+      { comparison: { ...comparisonSection, note: '' } },
+    ],
     ['context is missing', { context: undefined }],
     ['dataQuality is missing', { dataQuality: undefined }],
     ['meta is not valid', { meta: { ...meta, timezone: 'CET' } }],
@@ -417,7 +472,7 @@ describe('comparisonSectionSchema', () => {
 });
 
 describe('dashboardContextSchema', () => {
-  it('accepts the delivery context values', () => {
+  it('accepts the context values', () => {
     expect(dashboardContextSchema.parse(context)).toEqual(context);
   });
 
@@ -425,6 +480,19 @@ describe('dashboardContextSchema', () => {
     ['botChangesExcluded is negative', { botChangesExcluded: -1 }],
     ['openIncidents is not an integer', { openIncidents: 0.5 }],
     ['openIncidents is missing', { openIncidents: undefined }],
+    [
+      'changesWithoutAiReview is missing',
+      { changesWithoutAiReview: undefined },
+    ],
+    ['changesWithoutAiReview is negative', { changesWithoutAiReview: -1 }],
+    [
+      'changesWithIncompleteAiReviewData is missing',
+      { changesWithIncompleteAiReviewData: undefined },
+    ],
+    [
+      'changesWithIncompleteAiReviewData is not an integer',
+      { changesWithIncompleteAiReviewData: 1.5 },
+    ],
     ['a pull request number is 0', { awaitingDeployment: [0] }],
     ['a pull request number is text', { awaitingDeployment: ['#141'] }],
     ['a pull request is listed twice', { awaitingDeployment: [141, 141] }],

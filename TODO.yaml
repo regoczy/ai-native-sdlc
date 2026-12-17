@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 10
+next_id: 11
 todos:
   - id: TODO-1
     title: Nx reports api:test as a flaky task
@@ -155,4 +155,37 @@ todos:
     notes: >-
       Found through the maintainer's comment on PR #99. Introduced by the first
       part of the response schema (T033, PR #55).
+    logged: 2026-12-17
+  - id: TODO-10
+    title: Nx stored a failed web:typecheck run in its cache as a success
+    type: improvement
+    status: open
+    severity: medium
+    area: tooling
+    files:
+      - apps/web/project.json
+      - nx.json
+    finding: >-
+      A local run of "pnpm nx run-many -t typecheck" reported web:typecheck as
+      succeeded although tsc found a type error in a spec file, and Nx cached
+      that result. Every later run with the cache answers "Successfully ran
+      target typecheck for project web" with exit code 0, while the replayed
+      output shows the TS2739 error and the line "Warning: command ... exited
+      with non-zero status code". The same command with --skip-nx-cache fails
+      with exit code 1 in three of three runs. A local green type check can
+      therefore be false; CI restores no Nx cache, so the gate in CI is not
+      affected. The cause is not known.
+    trigger: >-
+      The next local run in which web:typecheck is green from the cache while
+      "--skip-nx-cache" is red, or the next change to the typecheck target of
+      apps/web.
+    notes: >-
+      Seen on 2026-12-17 (UTC) on Windows with Nx 24.1.1, during T059, after
+      dashboardContextSchema got two fields that the test data of
+      context-panel.component.spec.ts did not have yet. The first run after the
+      change ran 2 of 7 typecheck tasks in parallel (5 from the cache) and
+      reported all as succeeded. Nx names web:typecheck a flaky task since then.
+      The target is a run-commands chain "ngc ... && tsc ..."; TODO-1 records a
+      similar notice for api:test. Until the cause is known, run the gates with
+      --skip-nx-cache before a push.
     logged: 2026-12-17

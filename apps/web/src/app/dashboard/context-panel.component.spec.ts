@@ -74,6 +74,8 @@ describe('ContextPanelComponent', () => {
   const context: DashboardContext = {
     botChangesExcluded: 4,
     awaitingDeployment: [42, 40],
+    changesWithoutAiReview: 0,
+    changesWithIncompleteAiReviewData: 0,
     openIncidents: 1,
   };
 

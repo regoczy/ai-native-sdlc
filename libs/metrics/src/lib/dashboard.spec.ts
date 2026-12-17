@@ -1,8 +1,15 @@
 import {
   dashboardResponseSchema,
+  dataQualityCodeSchema,
   type DashboardMeta,
 } from '@ai-native-sdlc/contracts';
 import { describe, expect, it } from 'vitest';
+import { aiAssistedShare } from './ai-workflow/ai-assisted-share';
+import { aiReviewEscapeRate } from './ai-workflow/ai-review-escape-rate';
+import { aiReviewFindings } from './ai-workflow/ai-review-findings';
+import { followUpFixRate } from './ai-workflow/follow-up-fix-rate';
+import { reviewFixRounds } from './ai-workflow/review-fix-rounds';
+import { aiAssistedComparison, CORRELATION_NOTE } from './comparison';
 import { computeDashboard } from './dashboard';
 import { changeFailRate } from './delivery/change-fail-rate';
 import { changeLeadTime } from './delivery/change-lead-time';
@@ -10,12 +17,17 @@ import { deploymentFrequency } from './delivery/deployment-frequency';
 import { deploymentReworkRate } from './delivery/deployment-rework-rate';
 import { failedDeploymentRecoveryTime } from './delivery/failed-deployment-recovery-time';
 import type {
+  AiReviewRoundFact,
   AuthorType,
   ChangeFact,
   DeploymentFact,
   Facts,
   IncidentFact,
+  RecordStatus,
+  TraceabilitySnapshotFact,
 } from './facts';
+import { scenarioCoverage } from './traceability/scenario-coverage';
+import { specReferenceShare } from './traceability/spec-reference-share';
 import { windowEndingAt } from './windows';
 
 const asOf = new Date('2026-12-29T14:03:11Z');
@@ -113,6 +125,33 @@ function incident(
   };
 }
 
+/** The AI review round of one commit of a change, submitted before every merge. */
+function round(
+  prNumber: number,
+  commit: number,
+  resultStatus: RecordStatus = 'valid',
+): AiReviewRoundFact {
+  return {
+    prNumber,
+    commitSha: `commit-sha-${prNumber}-${commit}`,
+    firstSubmittedAt: new Date('2026-11-30T12:00:00Z'),
+    resultStatus,
+  };
+}
+
+/** A scenario snapshot of an available report; a test overrides what it needs. */
+function snapshot(
+  overrides: Partial<TraceabilitySnapshotFact> = {},
+): TraceabilitySnapshotFact {
+  return {
+    commitSha: '0123456789abcdef0123456789abcdef01234567',
+    generatedAt: new Date('2026-12-29T13:40:00Z'),
+    unknownScenarioIds: [],
+    reportAvailable: true,
+    ...overrides,
+  };
+}
+
 /** A `meta` object for the 7-day window, to check the whole response. */
 const meta: DashboardMeta = {
   productName: 'AI-native SDLC metrics',
@@ -175,6 +214,50 @@ const facts: Facts = {
   ],
 };
 
+/**
+ * The dataset above with AI review rounds and a scenario snapshot.
+ *
+ * Non-bot changes merged in the 7-day window: #2 to #7. #2 and #6 have no
+ * round. #3 has three rounds, two of them unreadable; #5 has one unreadable
+ * round; #4 and #7 have one valid round each. Merged before the 7-day window
+ * and in the 30-day window: #1 with one unreadable round, and #9 without a
+ * round. The bot change #30 has an unreadable round, which counts nowhere.
+ * The rounds are given out of order.
+ *
+ * The snapshot has 3 scenarios, 2 of them covered, and 2 unknown scenario
+ * IDs; the latest CI run on main had no readable report.
+ */
+const reviewFacts: Facts = {
+  ...facts,
+  aiReviewRounds: [
+    round(5, 1, 'missing'),
+    round(30, 1, 'invalid'),
+    round(3, 1),
+    round(3, 2, 'missing'),
+    round(3, 3, 'invalid'),
+    round(7, 1),
+    round(4, 1),
+    round(1, 1, 'invalid'),
+  ],
+  acceptanceScenarios: [
+    {
+      scenarioId: '001/US1-AS1',
+      specId: '001',
+      coveringTests: ['001/US1-AS1 shows the delivery metrics'],
+    },
+    {
+      scenarioId: '001/US1-AS2',
+      specId: '001',
+      coveringTests: ['001/US1-AS2 changes the window'],
+    },
+    { scenarioId: '001/US2-AS1', specId: '001', coveringTests: [] },
+  ],
+  traceabilitySnapshot: snapshot({
+    unknownScenarioIds: ['001/US9-AS2', '001/US2-AS9'],
+    reportAvailable: false,
+  }),
+};
+
 describe('computeDashboard', () => {
   it('returns the five delivery metrics as the metric calculations give them', () => {
     const window = windowEndingAt(asOf, 7);
@@ -192,26 +275,107 @@ describe('computeDashboard', () => {
     expect(result.delivery.changeLeadTime.sampleSize).toBe(5);
   });
 
-  it('gives a response that passes the schema with a meta object', () => {
-    const result = computeDashboard(facts, asOf, 7);
+  it('returns the five AI workflow metrics as the metric calculations give them', () => {
+    const window = windowEndingAt(asOf, 7);
 
-    expect(dashboardResponseSchema.safeParse({ meta, ...result }).success).toBe(
-      true,
-    );
+    const result = computeDashboard(reviewFacts, asOf, 7);
+
+    expect(result.aiWorkflow).toEqual({
+      aiAssistedShare: aiAssistedShare(reviewFacts, window),
+      aiReviewFindings: aiReviewFindings(reviewFacts, window),
+      reviewFixRounds: reviewFixRounds(reviewFacts, window),
+      aiReviewEscapeRate: aiReviewEscapeRate(reviewFacts, window),
+      followUpFixRate: followUpFixRate(reviewFacts, window),
+    });
+    // Merged in the window: 6 non-bot changes, 4 of them reviewed (#3, #4,
+    // #5, #7), and 2 of those with complete AI review data (#4, #7).
+    expect(result.aiWorkflow.aiAssistedShare.sampleSize).toBe(6);
+    expect(result.aiWorkflow.reviewFixRounds).toMatchObject({
+      sampleSize: 4,
+      max: 3,
+    });
+    expect(result.aiWorkflow.aiReviewFindings.sampleSize).toBe(2);
   });
+
+  it('returns the two traceability metrics as the metric calculations give them', () => {
+    const window = windowEndingAt(asOf, 7);
+
+    const result = computeDashboard(reviewFacts, asOf, 7);
+
+    expect(result.traceability).toEqual({
+      specReferenceShare: specReferenceShare(reviewFacts, window),
+      scenarioCoverage: scenarioCoverage(reviewFacts),
+    });
+    expect(result.traceability.scenarioCoverage).toMatchObject({
+      sampleSize: 3,
+      trend: null,
+      snapshot: {
+        commitSha: '0123456789abcdef0123456789abcdef01234567',
+        generatedAt: '2026-12-29T13:40:00.000Z',
+      },
+      uncoveredScenarioIds: ['001/US2-AS1'],
+    });
+  });
+
+  it('gives the same scenario coverage for every window', () => {
+    const coverage = computeDashboard(reviewFacts, asOf, 7).traceability
+      .scenarioCoverage;
+
+    for (const days of [30, 90] as const) {
+      expect(
+        computeDashboard(reviewFacts, asOf, days).traceability.scenarioCoverage,
+      ).toEqual(coverage);
+    }
+  });
+
+  it('returns the comparison of AI-assisted and other changes as its calculation gives it', () => {
+    const result = computeDashboard(reviewFacts, asOf, 30);
+
+    expect(result.comparison).toEqual(
+      aiAssistedComparison(reviewFacts, windowEndingAt(asOf, 30)),
+    );
+    expect(result.comparison.note).toBe(CORRELATION_NOTE);
+  });
+
+  it.each([
+    ['without review rounds and a snapshot', facts],
+    ['with review rounds and a snapshot', reviewFacts],
+  ])(
+    'gives a response that passes the schema with a meta object (%s)',
+    (_case, input) => {
+      const result = computeDashboard(input, asOf, 7);
+
+      expect(
+        dashboardResponseSchema.safeParse({ meta, ...result }).success,
+      ).toBe(true);
+    },
+  );
 
   it.each([7, 30, 90] as const)(
     'gives no data, an empty context, and no warning without facts (%i days)',
     (days) => {
       const result = computeDashboard(noFacts, asOf, days);
 
-      for (const metric of Object.values(result.delivery)) {
+      for (const metric of [
+        ...Object.values(result.delivery),
+        ...Object.values(result.aiWorkflow),
+        ...Object.values(result.traceability),
+      ]) {
         expect(metric.status).toBe('no_data');
         expect(metric.value).toBeNull();
       }
+      expect(result.traceability.scenarioCoverage.snapshot).toBeNull();
+      expect(result.comparison.changeLeadTime.status).toBe(
+        'no_comparison_group',
+      );
+      expect(result.comparison.followUpFixRate.status).toBe(
+        'no_comparison_group',
+      );
       expect(result.context).toEqual({
         botChangesExcluded: 0,
         awaitingDeployment: [],
+        changesWithoutAiReview: 0,
+        changesWithIncompleteAiReviewData: 0,
         openIncidents: 0,
       });
       expect(result.dataQuality).toEqual([]);
@@ -237,6 +401,125 @@ describe('computeDashboard', () => {
     for (const days of [7, 30, 90] as const) {
       expect(computeDashboard(facts, asOf, days).context.openIncidents).toBe(2);
     }
+  });
+
+  it('counts the non-bot changes merged in the window that are not reviewed', () => {
+    // 7 days: #2 and #6. 30 days: also #9. The bot changes #31 and #32 have
+    // no round either and are not counted.
+    expect(
+      computeDashboard(reviewFacts, asOf, 7).context.changesWithoutAiReview,
+    ).toBe(2);
+    expect(
+      computeDashboard(reviewFacts, asOf, 30).context.changesWithoutAiReview,
+    ).toBe(3);
+  });
+
+  it('counts every non-bot change merged in the window as not reviewed when there are no rounds', () => {
+    expect(computeDashboard(facts, asOf, 7).context).toMatchObject({
+      changesWithoutAiReview: 6,
+      changesWithIncompleteAiReviewData: 0,
+    });
+  });
+
+  it('counts the reviewed changes merged in the window with incomplete AI review data, each once', () => {
+    // 7 days: #3 (two unreadable rounds) and #5. 30 days: also #1. The bot
+    // change #30 is not reviewed, whatever its round.
+    expect(
+      computeDashboard(reviewFacts, asOf, 7).context
+        .changesWithIncompleteAiReviewData,
+    ).toBe(2);
+    expect(
+      computeDashboard(reviewFacts, asOf, 30).context
+        .changesWithIncompleteAiReviewData,
+    ).toBe(3);
+  });
+
+  it('warns about the unreadable AI review results of the window: it counts the rounds and names each change once, oldest merge first', () => {
+    expect(computeDashboard(reviewFacts, asOf, 7).dataQuality).toContainEqual({
+      code: 'ai_review_result_unreadable',
+      count: 3,
+      refs: ['#3', '#5'],
+    });
+    expect(computeDashboard(reviewFacts, asOf, 30).dataQuality).toContainEqual({
+      code: 'ai_review_result_unreadable',
+      count: 4,
+      refs: ['#1', '#3', '#5'],
+    });
+  });
+
+  it('does not warn about an unreadable AI review result of a bot change', () => {
+    const result = computeDashboard(
+      {
+        ...noFacts,
+        changes: [change(30, '2026-12-24T09:00:00Z', null, 'bot')],
+        aiReviewRounds: [round(30, 1, 'invalid')],
+      },
+      asOf,
+      7,
+    );
+
+    expect(result.dataQuality).toEqual([]);
+    expect(result.context.changesWithIncompleteAiReviewData).toBe(0);
+  });
+
+  it('warns about the traceability report in every window: an unavailable report once and without references, unknown scenario IDs in character code order', () => {
+    for (const days of [7, 30, 90] as const) {
+      const dataQuality = computeDashboard(reviewFacts, asOf, days).dataQuality;
+
+      expect(dataQuality).toContainEqual({
+        code: 'traceability_report_unavailable',
+        count: 1,
+        refs: [],
+      });
+      expect(dataQuality).toContainEqual({
+        code: 'unknown_scenario_id_in_tests',
+        count: 2,
+        refs: ['001/US2-AS9', '001/US9-AS2'],
+      });
+    }
+  });
+
+  it('does not warn about the snapshot of an available report without unknown scenario IDs', () => {
+    expect(
+      computeDashboard(
+        { ...noFacts, traceabilitySnapshot: snapshot() },
+        asOf,
+        7,
+      ).dataQuality,
+    ).toEqual([]);
+  });
+
+  it('lists at most 20 unknown scenario IDs and counts all of them', () => {
+    // 25 IDs, 001/US1-AS10 to 001/US1-AS34, given in descending order.
+    const unknownScenarioIds = Array.from(
+      { length: 25 },
+      (_, index) => `001/US1-AS${34 - index}`,
+    );
+
+    expect(
+      computeDashboard(
+        { ...noFacts, traceabilitySnapshot: snapshot({ unknownScenarioIds }) },
+        asOf,
+        7,
+      ).dataQuality,
+    ).toEqual([
+      {
+        code: 'unknown_scenario_id_in_tests',
+        count: 25,
+        refs: Array.from(
+          { length: 20 },
+          (_, index) => `001/US1-AS${10 + index}`,
+        ),
+      },
+    ]);
+  });
+
+  it('gives a warning of every code in the order of the codes', () => {
+    expect(
+      computeDashboard(reviewFacts, asOf, 7).dataQuality.map(
+        (warning) => warning.code,
+      ),
+    ).toEqual(dataQualityCodeSchema.options);
   });
 
   it('warns about the deployment records and links of the window, in the order of the codes', () => {

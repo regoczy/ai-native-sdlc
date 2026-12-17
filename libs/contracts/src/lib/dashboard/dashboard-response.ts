@@ -251,7 +251,10 @@ export type ComparisonSection = z.infer<typeof comparisonSectionSchema>;
  * `awaitingDeployment` lists the numbers of all non-bot pull requests that are
  * merged but not deployed at `asOf`, each once, and is not windowed.
  * `openIncidents` counts all incidents open at `asOf` and is not windowed.
- * T059 adds the context values of the AI workflow.
+ * `changesWithoutAiReview` counts the non-bot changes merged in the window
+ * that are not reviewed, and `changesWithIncompleteAiReviewData` the reviewed
+ * changes merged in the window with incomplete AI review data (data-model.md
+ * "Derived values").
  */
 export const dashboardContextSchema = z.object({
   botChangesExcluded: countSchema,
@@ -260,6 +263,8 @@ export const dashboardContextSchema = z.object({
     .refine((numbers) => new Set(numbers).size === numbers.length, {
       message: 'awaitingDeployment must list each pull request once',
     }),
+  changesWithoutAiReview: countSchema,
+  changesWithIncompleteAiReviewData: countSchema,
   openIncidents: countSchema,
 });
 
@@ -272,7 +277,8 @@ export type DashboardContext = z.infer<typeof dashboardContextSchema>;
  * @remarks
  * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md. `count` is
  * the number of affected items, and `refs` names at most
- * {@link MAX_DATA_QUALITY_REFS} of them, for example `deploy-57` or `#142`.
+ * {@link MAX_DATA_QUALITY_REFS} of them, for example `deploy-57` or `#142`;
+ * `traceability_report_unavailable` has no `refs`.
  * A warning exists only for a problem that occurs, so `count` is at least 1.
  * Which items a warning counts, and the order of `refs`, belong to the
  * producer (contracts/dashboard-api.md, "Data quality").
@@ -296,15 +302,14 @@ export type DataQualityWarning = z.infer<typeof dataQualityWarningSchema>;
  *
  * @remarks
  * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md,
- * "`GET /api/v1/dashboard`". This first part has `meta`, `delivery`, the
- * delivery context values, and `dataQuality`, with one warning per code.
- * T059 adds the sections {@link aiWorkflowSchema}, {@link traceabilitySchema},
- * and {@link comparisonSectionSchema}, and the context values of the AI
- * workflow.
+ * "`GET /api/v1/dashboard`". `dataQuality` has one warning per code.
  */
 export const dashboardResponseSchema = z.object({
   meta: dashboardMetaSchema,
   delivery: deliverySchema,
+  aiWorkflow: aiWorkflowSchema,
+  traceability: traceabilitySchema,
+  comparison: comparisonSectionSchema,
   context: dashboardContextSchema,
   dataQuality: z
     .array(dataQualityWarningSchema)
