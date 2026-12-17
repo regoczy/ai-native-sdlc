@@ -28,27 +28,6 @@ todos:
       output of the failed run was not kept, so the failing test is not known.
       The failure appeared only while other tasks ran in parallel.
     logged: 2026-12-15
-  - id: TODO-2
-    title: The pnpm release-age exception for offscope 0.2.0 is still in place
-    type: improvement
-    status: open
-    severity: low
-    area: tooling
-    files:
-      - pnpm-workspace.yaml
-    finding: >-
-      pnpm-workspace.yaml lists offscope@0.2.0 under minimumReleaseAgeExclude,
-      because the version was added on its release day (2026-12-15 18:26 UTC).
-      The exception switches off a supply-chain check for that version and is no
-      longer needed once the version is older than 24 hours.
-    trigger: >-
-      Any time after 2026-12-16 18:27 UTC; at the latest at the next phase
-      checkpoint or the next update of offscope.
-    notes: >-
-      Remove the entry and its comment, then confirm that "pnpm install
-      --frozen-lockfile" passes. ADR-0007 mentions the exception under
-      "Consequences".
-    logged: 2026-12-16
   - id: TODO-3
     title: The AI reviewer cannot read an answer to a finding that has no line
     type: improvement
