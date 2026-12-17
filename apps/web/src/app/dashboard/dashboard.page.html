@@ -20,6 +20,7 @@
   </p>
   } @else if (dashboard.data(); as data) {
   <app-delivery-section [delivery]="data.delivery" />
+  <app-ai-workflow-section [aiWorkflow]="data.aiWorkflow" />
   <app-context-panel
     [context]="data.context"
     [dataQuality]="data.dataQuality"
