@@ -1,0 +1,61 @@
+<section class="comparison-section" aria-labelledby="comparison-title">
+  <h2 class="comparison-section__title" id="comparison-title">
+    AI-assisted and other changes
+  </h2>
+  <div class="comparison-section__metrics">
+    @for (item of metrics(); track item.metric) {
+      <article
+        class="comparison-section__metric"
+        [attr.data-metric]="item.metric"
+      >
+        <h3 class="comparison-section__name">{{ item.name }}</h3>
+        @switch (item.view.status) {
+          @case ('available') {
+            <dl class="comparison-section__chart">
+              @for (bar of item.view.bars; track bar.group) {
+                <div
+                  class="comparison-section__group"
+                  [attr.data-group]="bar.group"
+                >
+                  <dt>{{ bar.label }}</dt>
+                  <dd>
+                    <span class="comparison-section__value">{{
+                      bar.value
+                    }}</span>
+                    <span class="comparison-section__sample">{{
+                      bar.sampleSize
+                    }}</span>
+                    <span class="comparison-section__track" aria-hidden="true">
+                      <span
+                        class="comparison-section__bar"
+                        [style.width.%]="bar.width"
+                      ></span>
+                    </span>
+                  </dd>
+                </div>
+              }
+            </dl>
+          }
+          @case ('no_comparison_group') {
+            <p class="comparison-section__status">
+              {{ noComparisonGroupText }}
+            </p>
+            <p class="comparison-section__reason">{{ item.view.reason }}</p>
+            <dl class="metric-card__details">
+              @for (sample of item.view.samples; track sample.group) {
+                <div
+                  class="metric-card__detail"
+                  [attr.data-group]="sample.group"
+                >
+                  <dt>{{ sample.label }}</dt>
+                  <dd>{{ sample.sampleSize }}</dd>
+                </div>
+              }
+            </dl>
+          }
+        }
+      </article>
+    }
+  </div>
+  <p class="comparison-section__note">{{ comparison().note }}</p>
+</section>

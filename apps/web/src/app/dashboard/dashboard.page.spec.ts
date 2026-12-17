@@ -68,6 +68,21 @@ const response = {
       uncoveredScenarioIds: [],
     },
   },
+  comparison: {
+    changeLeadTime: {
+      status: 'no_comparison_group',
+      reason:
+        'Fewer than 5 changes in both groups count for change lead time in this period.',
+      sampleSizes: { aiAssisted: 0, other: 0 },
+    },
+    followUpFixRate: {
+      status: 'no_comparison_group',
+      reason:
+        'Fewer than 5 changes in both groups count for follow-up fix rate in this period.',
+      sampleSizes: { aiAssisted: 0, other: 0 },
+    },
+    note: 'This comparison shows correlation, not cause.',
+  },
   context: { botChangesExcluded: 0, awaitingDeployment: [], openIncidents: 0 },
   dataQuality: [],
 } as unknown as DashboardResponse;
@@ -168,6 +183,20 @@ describe('DashboardPage', () => {
     ).not.toBeNull();
   });
 
+  it('shows the comparison section after the traceability section once the data arrives', async () => {
+    expect(page().querySelector('app-comparison-section')).toBeNull();
+
+    dashboardRequest().flush(response);
+    await fixture.whenStable();
+
+    expect(
+      page().querySelectorAll('app-comparison-section article'),
+    ).toHaveLength(2);
+    expect(
+      page().querySelector('app-traceability-section + app-comparison-section'),
+    ).not.toBeNull();
+  });
+
   it('shows the context panel once the data arrives', async () => {
     expect(page().querySelector('app-context-panel')).toBeNull();
 
@@ -191,6 +220,7 @@ describe('DashboardPage', () => {
     expect(page().querySelector('app-delivery-section')).toBeNull();
     expect(page().querySelector('app-ai-workflow-section')).toBeNull();
     expect(page().querySelector('app-traceability-section')).toBeNull();
+    expect(page().querySelector('app-comparison-section')).toBeNull();
     expect(page().querySelector('app-context-panel')).toBeNull();
   });
 
