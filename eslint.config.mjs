@@ -145,15 +145,18 @@ export default [
   },
   {
     // The end-to-end tests compare the page with the hand-calculated values of
-    // the golden dataset (tasks.md T045 to T048), and import them from
-    // tools/seed. The import path is exact, from apps/web-e2e/src.
+    // the golden dataset (tasks.md T045 to T048 and T065 to T071), and import
+    // them from tools/seed. The import paths are exact, from apps/web-e2e/src.
     files: ['apps/web-e2e/src/**/*.ts'],
     rules: {
       '@nx/enforce-module-boundaries': [
         'error',
         {
           ...moduleBoundaries,
-          allow: ['^\\.\\./\\.\\./\\.\\./tools/seed/golden/expected-delivery$'],
+          allow: [
+            '^\\.\\./\\.\\./\\.\\./tools/seed/golden/expected-delivery$',
+            '^\\.\\./\\.\\./\\.\\./tools/seed/golden/expected-ai-workflow$',
+          ],
         },
       ],
     },
