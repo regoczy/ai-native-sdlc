@@ -1,0 +1,45 @@
+<section class="traceability-section" aria-labelledby="traceability-title">
+  <h2 class="traceability-section__title" id="traceability-title">
+    Traceability
+  </h2>
+  <div class="traceability-section__cards">
+    <app-metric-card
+      data-metric="specReferenceShare"
+      [metric]="traceability().specReferenceShare"
+      [definition]="definitions.specReferenceShare"
+      [noDataText]="specReferenceShareNoDataText"
+    >
+      @if (traceability().specReferenceShare.trend.length > 0) {
+        <app-trend-chart
+          [buckets]="traceability().specReferenceShare.trend"
+          [label]="specReferenceShareTrendLabel"
+          [formatValue]="formatRatio"
+        />
+      }
+    </app-metric-card>
+    <app-metric-card
+      data-metric="scenarioCoverage"
+      [metric]="traceability().scenarioCoverage"
+      [definition]="definitions.scenarioCoverage"
+      [noDataText]="scenarioCoverageNoDataText()"
+    >
+      <p class="traceability-section__snapshot-note">
+        Snapshot of main, not limited to the selected period.
+      </p>
+      @if (snapshotDetails().length > 0) {
+        <dl class="metric-card__details">
+          @for (detail of snapshotDetails(); track detail.id) {
+            <div
+              class="metric-card__detail"
+              [class.traceability-section__list]="detail.id === 'uncovered'"
+              [attr.data-detail]="detail.id"
+            >
+              <dt>{{ detail.label }}</dt>
+              <dd>{{ detail.value }}</dd>
+            </div>
+          }
+        </dl>
+      }
+    </app-metric-card>
+  </div>
+</section>

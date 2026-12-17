@@ -57,6 +57,17 @@ const response = {
       underObservation: { count: 0, alreadyFixed: 0 },
     },
   },
+  traceability: {
+    specReferenceShare: noAiWorkflowData,
+    scenarioCoverage: {
+      ...noAiWorkflowData,
+      sampleOf: 'scenarios',
+      attribution: 'snapshot',
+      trend: null,
+      snapshot: null,
+      uncoveredScenarioIds: [],
+    },
+  },
   context: { botChangesExcluded: 0, awaitingDeployment: [], openIncidents: 0 },
   dataQuality: [],
 } as unknown as DashboardResponse;
@@ -141,6 +152,22 @@ describe('DashboardPage', () => {
     ).not.toBeNull();
   });
 
+  it('shows the traceability section after the AI workflow section once the data arrives', async () => {
+    expect(page().querySelector('app-traceability-section')).toBeNull();
+
+    dashboardRequest().flush(response);
+    await fixture.whenStable();
+
+    expect(
+      page().querySelectorAll('app-traceability-section app-metric-card'),
+    ).toHaveLength(2);
+    expect(
+      page().querySelector(
+        'app-ai-workflow-section + app-traceability-section',
+      ),
+    ).not.toBeNull();
+  });
+
   it('shows the context panel once the data arrives', async () => {
     expect(page().querySelector('app-context-panel')).toBeNull();
 
@@ -163,6 +190,7 @@ describe('DashboardPage', () => {
     expect(page().querySelector('[role="status"]')).toBeNull();
     expect(page().querySelector('app-delivery-section')).toBeNull();
     expect(page().querySelector('app-ai-workflow-section')).toBeNull();
+    expect(page().querySelector('app-traceability-section')).toBeNull();
     expect(page().querySelector('app-context-panel')).toBeNull();
   });
 
