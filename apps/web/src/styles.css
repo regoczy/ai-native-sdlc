@@ -159,6 +159,39 @@ body {
   font-size: 0.875rem;
 }
 
+/* Traceability section (tasks.md T061) */
+
+.traceability-section {
+  margin-top: var(--space-5);
+}
+
+.traceability-section__title {
+  margin: 0 0 var(--space-3);
+  font-size: 1.25rem;
+}
+
+.traceability-section__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-3);
+}
+
+.traceability-section__snapshot-note {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+/* A list of scenario IDs wraps under its label instead of beside it. */
+.metric-card__detail.traceability-section__list {
+  flex-direction: column;
+  gap: 0;
+}
+
+.metric-card__detail.traceability-section__list dd {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
 /* Metric card (tasks.md T039) */
 
 .metric-card {
