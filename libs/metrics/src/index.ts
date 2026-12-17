@@ -17,6 +17,7 @@ export * from './lib/delivery/deployment-frequency';
 export * from './lib/delivery/deployment-rework-rate';
 export * from './lib/delivery/failed-deployment-recovery-time';
 export * from './lib/derived-delivery';
+export * from './lib/derived-review';
 export * from './lib/facts';
 export * from './lib/median';
 export * from './lib/windows';

@@ -180,7 +180,7 @@ Every metric task (T028 to T032) delivers three things in one file: the calculat
 
 Every metric task (T050 to T056) delivers the calculation, the exported definition labelled project-specific, and hand-calculated unit tests, as in phase 3.
 
-- [ ] T049 [P] [US2] Implement the derived review values in `libs/metrics/src/lib/derived-review.ts` per data-model.md "Derived values": reviewed change, incomplete AI review data, escaped finding, change followed by a fix, and change under observation
+- [X] T049 [P] [US2] Implement the derived review values in `libs/metrics/src/lib/derived-review.ts` per data-model.md "Derived values": reviewed change, incomplete AI review data, escaped finding, change followed by a fix, and change under observation
 - [ ] T050 [P] [US2] Implement the AI-assisted share with its count in `libs/metrics/src/lib/ai-workflow/ai-assisted-share.ts`; its definition states that contributors apply the marker (FR-007, FR-008)
 - [ ] T051 [P] [US2] Implement AI review findings per reviewed change with the counts by severity (`high`, `medium`, `low`, `unspecified`) in `libs/metrics/src/lib/ai-workflow/ai-review-findings.ts`; changes with incomplete AI review data are left out; its definition states the limitations of research.md R18 (FR-009)
 - [ ] T052 [P] [US2] Implement review–fix rounds (mean and maximum, with trend) in `libs/metrics/src/lib/ai-workflow/review-fix-rounds.ts`; its definition states the limitation of research.md R18 on a change of the AI reviewer (FR-010)
