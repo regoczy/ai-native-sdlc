@@ -54,6 +54,9 @@ import { isInWindow, windowEndingAt, type MetricWindow } from './windows';
  */
 export type DashboardMetrics = Omit<DashboardResponse, 'meta'>;
 
+/** The length of a commit SHA as a data-quality warning names it. */
+const SHORT_SHA_LENGTH = 7;
+
 /** An item that a data-quality warning names, with the time that orders it. */
 interface AffectedItem {
   /** The reference shown to visitors, for example `deploy-57` or `#142`. */
@@ -200,7 +203,9 @@ function windowedDataQuality(
  * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md, "Data
  * quality", and contracts/traceability-report.md "Consumer behavior". The
  * warnings describe the stored snapshot and do not follow the window.
- * `traceability_report_unavailable` has the count 1 and no references;
+ * The item that `traceability_report_unavailable` affects is the snapshot,
+ * which describes an older commit: the count is 1, and the reference is the
+ * first {@link SHORT_SHA_LENGTH} characters of the commit of the snapshot.
  * `unknown_scenario_id_in_tests` counts the unknown scenario IDs and names
  * them in character code order, at most {@link MAX_DATA_QUALITY_REFS}.
  *
@@ -218,7 +223,7 @@ function traceabilityDataQuality(
     warnings.push({
       code: 'traceability_report_unavailable',
       count: 1,
-      refs: [],
+      refs: [snapshot.commitSha.slice(0, SHORT_SHA_LENGTH)],
     });
   }
   // The default sort compares UTF-16 code units: the character code order of

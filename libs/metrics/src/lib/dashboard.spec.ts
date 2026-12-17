@@ -479,14 +479,14 @@ describe('computeDashboard', () => {
     expect(result.context.changesWithIncompleteAiReviewData).toBe(0);
   });
 
-  it('warns about the traceability report in every window: an unavailable report once and without references, unknown scenario IDs in character code order', () => {
+  it('warns about the traceability report in every window: an unavailable report once, named by the commit of the snapshot, and unknown scenario IDs in character code order', () => {
     for (const days of [7, 30, 90] as const) {
       const dataQuality = computeDashboard(reviewFacts, asOf, days).dataQuality;
 
       expect(dataQuality).toContainEqual({
         code: 'traceability_report_unavailable',
         count: 1,
-        refs: [],
+        refs: ['0123456'],
       });
       expect(dataQuality).toContainEqual({
         code: 'unknown_scenario_id_in_tests',
@@ -529,6 +529,12 @@ describe('computeDashboard', () => {
         ),
       },
     ]);
+  });
+
+  it('names at least one item in every warning, so that no warning reads as an item that is not named', () => {
+    for (const warning of computeDashboard(reviewFacts, asOf, 30).dataQuality) {
+      expect(warning.refs, warning.code).toHaveLength(warning.count);
+    }
   });
 
   it('gives a warning of every code in the order of the codes', () => {

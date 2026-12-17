@@ -277,8 +277,7 @@ export type DashboardContext = z.infer<typeof dashboardContextSchema>;
  * @remarks
  * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md. `count` is
  * the number of affected items, and `refs` names at most
- * {@link MAX_DATA_QUALITY_REFS} of them, for example `deploy-57` or `#142`;
- * `traceability_report_unavailable` has no `refs`.
+ * {@link MAX_DATA_QUALITY_REFS} of them, for example `deploy-57` or `#142`.
  * A warning exists only for a problem that occurs, so `count` is at least 1.
  * Which items a warning counts, and the order of `refs`, belong to the
  * producer (contracts/dashboard-api.md, "Data quality").

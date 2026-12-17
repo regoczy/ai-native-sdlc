@@ -451,7 +451,11 @@ describe('GET /api/v1/dashboard', () => {
 
     expect(dataQuality).toEqual([
       { code: 'ai_review_result_unreadable', count: 1, refs: ['#105'] },
-      { code: 'traceability_report_unavailable', count: 1, refs: [] },
+      {
+        code: 'traceability_report_unavailable',
+        count: 1,
+        refs: [SNAPSHOT_COMMIT_SHA.slice(0, 7)],
+      },
       {
         code: 'unknown_scenario_id_in_tests',
         count: 1,
