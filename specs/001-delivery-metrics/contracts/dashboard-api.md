@@ -137,6 +137,16 @@ Rules:
   | Deployments exist, `deploymentReworkRate` is `no_data` | "no deployments with complete deployment data in this period" |
 
   `deploymentFrequency` and `changeFailRate` count all deployments, so they are `no_data` only in the first situation.
+- **Text for `no_data` in the AI workflow section**: the page chooses the text; the response carries no text. Each metric names what its own sample is missing, whatever the other metrics show.
+
+  | Metric | Shown as |
+  |---|---|
+  | `aiAssistedShare` | "no changes merged in this period" |
+  | `aiReviewFindings` | "no reviewed changes with complete AI review data in this period" |
+  | `reviewFixRounds`, `aiReviewEscapeRate` | "no reviewed changes in this period" |
+  | `followUpFixRate` | "no changes whose observation period ended in this period" |
+
+- **Details of the AI workflow metrics**: `aiAssistedShare.count`, `aiReviewFindings.bySeverity`, `aiReviewEscapeRate.findingCount`, and `followUpFixRate.underObservation` are counts, not metric values, so the page shows them whatever the status of the metric. `reviewFixRounds.max` is shown unless it is `null`.
 - **Trend**: daily buckets for 7 and 30 days; 7-day buckets counted back from the window end for 90 days (13 buckets, the oldest marked `partial`). The bucket that contains `asOf` is `partial`. For `deploymentFrequency` the bucket value is the number of deployments and `lowSample` is always `false`.
 - **Context**: "reviewed" and "incomplete AI review data" are the derived values of [data-model.md](../data-model.md#derived-values). `changesWithoutAiReview` counts the non-bot changes merged in the window that are not reviewed. `changesWithIncompleteAiReviewData` counts the reviewed changes merged in the window that have incomplete AI review data. A bot change is in neither count; it is in `botChangesExcluded`.
 - **Data quality**: a warning exists only for a problem that occurs, and the warnings are in the order of `DataQualityCode`. `refs` stops at 20.
