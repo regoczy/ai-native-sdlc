@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  aiWorkflowSchema,
+  comparisonSectionSchema,
   dashboardContextSchema,
   dashboardResponseSchema,
   dataQualityWarningSchema,
   deliverySchema,
+  traceabilitySchema,
 } from './dashboard-response';
 
 const meta = {
@@ -73,6 +76,70 @@ const delivery = {
     unit: 'ratio',
     sampleOf: 'deployments',
   },
+};
+
+const mergeTimeMetric = {
+  ...okMetric,
+  unit: 'ratio',
+  sampleOf: 'changes',
+  attribution: 'merge_time',
+};
+
+const aiWorkflow = {
+  aiAssistedShare: { ...mergeTimeMetric, value: 0.5, sampleSize: 8, count: 4 },
+  aiReviewFindings: {
+    ...mergeTimeMetric,
+    value: 1.4,
+    unit: 'per_change',
+    bySeverity: { high: 1, medium: 4, low: 3, unspecified: 2 },
+  },
+  reviewFixRounds: {
+    ...noDataMetric,
+    unit: 'per_change',
+    sampleOf: 'changes',
+    attribution: 'merge_time',
+    max: null,
+  },
+  aiReviewEscapeRate: { ...mergeTimeMetric, value: 0.2, findingCount: 3 },
+  followUpFixRate: {
+    ...mergeTimeMetric,
+    status: 'insufficient_data',
+    value: null,
+    sampleSize: 4,
+    attribution: 'observation_end',
+    underObservation: { count: 6, alreadyFixed: 1 },
+  },
+};
+const traceability = {
+  specReferenceShare: { ...mergeTimeMetric, value: 0.75 },
+  scenarioCoverage: {
+    status: 'ok',
+    value: 0.9,
+    unit: 'ratio',
+    sampleSize: 10,
+    sampleOf: 'scenarios',
+    attribution: 'snapshot',
+    trend: null,
+    snapshot: {
+      commitSha: '0123456789abcdef0123456789abcdef01234567',
+      generatedAt: '2026-12-29T13:40:00Z',
+    },
+    uncoveredScenarioIds: ['001/US2-AS4'],
+  },
+};
+
+const comparisonSection = {
+  changeLeadTime: {
+    status: 'available',
+    aiAssisted: { value: 12.5, sampleSize: 6 },
+    other: { value: 20, sampleSize: 5 },
+  },
+  followUpFixRate: {
+    status: 'no_comparison_group',
+    reason: 'Fewer than 5 changes in the group of other changes.',
+    sampleSizes: { aiAssisted: 7, other: 2 },
+  },
+  note: 'This comparison shows correlation, not cause.',
 };
 
 const context = {
@@ -179,6 +246,172 @@ describe('deliverySchema', () => {
     };
     expect(
       deliverySchema.safeParse({ ...delivery, deploymentFrequency }).success,
+    ).toBe(false);
+  });
+});
+
+describe('aiWorkflowSchema', () => {
+  it('accepts the five AI workflow metrics', () => {
+    expect(aiWorkflowSchema.parse(aiWorkflow)).toEqual(aiWorkflow);
+  });
+
+  it.each(Object.keys(aiWorkflow))('rejects aiWorkflow without %s', (name) => {
+    expect(
+      aiWorkflowSchema.safeParse({ ...aiWorkflow, [name]: undefined }).success,
+    ).toBe(false);
+  });
+
+  it('accepts a review–fix round maximum while the mean has too small a sample', () => {
+    const reviewFixRounds = {
+      ...aiWorkflow.reviewFixRounds,
+      status: 'insufficient_data',
+      sampleSize: 3,
+      max: 4,
+    };
+    expect(
+      aiWorkflowSchema.safeParse({ ...aiWorkflow, reviewFixRounds }).success,
+    ).toBe(true);
+  });
+
+  it.each([
+    ['aiAssistedShare', { unit: 'per_change' }],
+    ['aiAssistedShare', { attribution: 'deployment_time' }],
+    ['aiAssistedShare', { count: undefined }],
+    ['aiAssistedShare', { count: 9 }],
+    ['aiReviewFindings', { unit: 'ratio' }],
+    ['aiReviewFindings', { sampleOf: 'deployments' }],
+    ['aiReviewFindings', { bySeverity: { high: 1, medium: 4, low: 3 } }],
+    [
+      'aiReviewFindings',
+      { bySeverity: { high: -1, medium: 4, low: 3, unspecified: 2 } },
+    ],
+    ['reviewFixRounds', { attribution: 'observation_end' }],
+    ['reviewFixRounds', { max: undefined }],
+    ['reviewFixRounds', { max: 1.5 }],
+    ['aiReviewEscapeRate', { unit: 'per_change' }],
+    ['aiReviewEscapeRate', { findingCount: -1 }],
+    ['followUpFixRate', { attribution: 'merge_time' }],
+    ['followUpFixRate', { underObservation: undefined }],
+    ['followUpFixRate', { underObservation: { count: 1, alreadyFixed: 2 } }],
+  ] as const)('rejects %s with %o', (name, overrides) => {
+    const metric = { ...aiWorkflow[name], ...overrides };
+    expect(
+      aiWorkflowSchema.safeParse({ ...aiWorkflow, [name]: metric }).success,
+    ).toBe(false);
+  });
+
+  it('keeps the rules of a metric', () => {
+    const aiReviewEscapeRate = {
+      ...aiWorkflow.aiReviewEscapeRate,
+      value: null,
+    };
+    expect(
+      aiWorkflowSchema.safeParse({ ...aiWorkflow, aiReviewEscapeRate }).success,
+    ).toBe(false);
+  });
+
+  it.each(Object.keys(aiWorkflow))('rejects %s without a trend', (name) => {
+    const metric = {
+      ...aiWorkflow[name as keyof typeof aiWorkflow],
+      trend: null,
+    };
+    expect(
+      aiWorkflowSchema.safeParse({ ...aiWorkflow, [name]: metric }).success,
+    ).toBe(false);
+  });
+});
+
+describe('traceabilitySchema', () => {
+  it('accepts the two traceability metrics', () => {
+    expect(traceabilitySchema.parse(traceability)).toEqual(traceability);
+  });
+
+  it('accepts scenario coverage before the first traceability report', () => {
+    const scenarioCoverage = {
+      ...traceability.scenarioCoverage,
+      status: 'no_data',
+      value: null,
+      sampleSize: 0,
+      snapshot: null,
+      uncoveredScenarioIds: [],
+    };
+    expect(
+      traceabilitySchema.safeParse({ ...traceability, scenarioCoverage })
+        .success,
+    ).toBe(true);
+  });
+
+  it.each(Object.keys(traceability))(
+    'rejects traceability without %s',
+    (name) => {
+      expect(
+        traceabilitySchema.safeParse({ ...traceability, [name]: undefined })
+          .success,
+      ).toBe(false);
+    },
+  );
+
+  it.each([
+    ['specReferenceShare', { attribution: 'snapshot' }],
+    ['specReferenceShare', { sampleOf: 'scenarios' }],
+    ['specReferenceShare', { trend: null }],
+    ['scenarioCoverage', { trend: [] }],
+    ['scenarioCoverage', { sampleOf: 'changes' }],
+    ['scenarioCoverage', { attribution: 'merge_time' }],
+    ['scenarioCoverage', { snapshot: undefined }],
+    [
+      'scenarioCoverage',
+      {
+        snapshot: {
+          commitSha: '0123456',
+          generatedAt: '2026-12-29T13:40:00Z',
+        },
+      },
+    ],
+    [
+      'scenarioCoverage',
+      {
+        snapshot: {
+          commitSha: '0123456789abcdef0123456789abcdef01234567',
+          generatedAt: '2026-12-29',
+        },
+      },
+    ],
+    ['scenarioCoverage', { uncoveredScenarioIds: ['US2-AS4'] }],
+    ['scenarioCoverage', { uncoveredScenarioIds: undefined }],
+  ] as const)('rejects %s with %o', (name, overrides) => {
+    const metric = { ...traceability[name], ...overrides };
+    expect(
+      traceabilitySchema.safeParse({ ...traceability, [name]: metric }).success,
+    ).toBe(false);
+  });
+});
+
+describe('comparisonSectionSchema', () => {
+  it('accepts one metric compared and the other without a comparison group', () => {
+    expect(comparisonSectionSchema.parse(comparisonSection)).toEqual(
+      comparisonSection,
+    );
+  });
+
+  it.each([
+    ['changeLeadTime is missing', { changeLeadTime: undefined }],
+    ['followUpFixRate is missing', { followUpFixRate: undefined }],
+    ['the note is missing', { note: undefined }],
+    ['the note is empty', { note: '' }],
+    [
+      'a comparison is not valid',
+      {
+        changeLeadTime: {
+          ...comparisonSection.changeLeadTime,
+          other: { value: 20, sampleSize: 4 },
+        },
+      },
+    ],
+  ])('rejects a comparison section where %s', (_case, overrides) => {
+    expect(
+      comparisonSectionSchema.safeParse({ ...comparisonSection, ...overrides })
+        .success,
     ).toBe(false);
   });
 });

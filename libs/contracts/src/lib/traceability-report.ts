@@ -11,7 +11,7 @@ import { z } from 'zod';
 const scenarioIdPattern = /^\d{3}\/US\d+-AS\d+$/;
 
 /** An acceptance scenario ID, for example `001/US1-AS3`. */
-const scenarioIdSchema = z
+export const scenarioIdSchema = z
   .string()
   .regex(scenarioIdPattern, 'must be a scenario ID such as 001/US1-AS3');
 
@@ -35,6 +35,14 @@ export const traceabilityScenarioSchema = z
     path: ['spec'],
   });
 
+/** The SHA of a commit: 40 lowercase hexadecimal characters. */
+export const commitShaSchema = z
+  .string()
+  .regex(
+    /^[0-9a-f]{40}$/,
+    'commitSha must be 40 lowercase hexadecimal characters',
+  );
+
 /**
  * The content of `traceability-report.json`, version 1.
  *
@@ -48,12 +56,7 @@ export const traceabilityScenarioSchema = z
  */
 export const traceabilityReportSchema = z.object({
   schemaVersion: z.literal(1),
-  commitSha: z
-    .string()
-    .regex(
-      /^[0-9a-f]{40}$/,
-      'commitSha must be 40 lowercase hexadecimal characters',
-    ),
+  commitSha: commitShaSchema,
   generatedAt: z.iso.datetime(),
   scenarios: z
     .array(traceabilityScenarioSchema)
