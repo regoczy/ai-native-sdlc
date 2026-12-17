@@ -10,6 +10,7 @@
  */
 export * from './lib/ai-workflow/ai-assisted-share';
 export * from './lib/ai-workflow/ai-review-findings';
+export * from './lib/ai-workflow/review-fix-rounds';
 export * from './lib/dashboard';
 export * from './lib/definition';
 export * from './lib/definitions';
