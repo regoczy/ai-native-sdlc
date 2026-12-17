@@ -131,13 +131,14 @@ describe('followUpFixRate (FR-012)', () => {
           change(30, '2026-12-12T10:00:00Z', 'bot'), // ends in the window
           change(31, '2026-12-29T14:03:12Z'), // one second after asOf
         ],
-        changeFixLinks: [...changeFixLinks, link(31, 3)],
+        changeFixLinks: [...changeFixLinks, link(31, 24)],
       },
       week,
     );
 
     // 1 ended before the window; 9, 24, 21, 22 are under observation, and 9
-    // already has a fix; 31 is merged after asOf, so its fix of 3 is not read.
+    // already has a fix. 31 is merged after asOf but within the period of 24,
+    // so only the asOf rule keeps its fix of 24 out of alreadyFixed.
     expect(withMore).toMatchObject({
       value: 0.5,
       sampleSize: 8,
