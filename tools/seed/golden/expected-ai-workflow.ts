@@ -55,12 +55,12 @@ export interface ExpectedAiWorkflow {
  * per window (SC-002).
  *
  * @remarks
- * `README.md`, "Expected AI workflow and traceability values", shows the
- * working. The values were not produced by running `libs/metrics`;
- * `expected-ai-workflow.spec.ts` checks that the library gives the same. A
- * ratio or a mean is written as the fraction it was counted as. The variant
- * `stale` has the same values; `mixed` has other values for the AI-assisted
- * share, and only its comparison is recorded, in
+ * `README.md`, "Expected AI workflow, traceability, and comparison values",
+ * shows the working. The values were not produced by running
+ * `libs/metrics`; `expected-ai-workflow.spec.ts` checks that the library gives
+ * the same. A ratio or a mean is written as the fraction it was counted
+ * as. The variant `stale` has the same values; `mixed` has other values for
+ * the AI-assisted share, and only its comparison is recorded, in
  * {@link EXPECTED_MIXED_COMPARISON}.
  */
 export const EXPECTED_AI_WORKFLOW: Readonly<
