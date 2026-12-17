@@ -5,6 +5,7 @@ import {
   dashboardMetaSchema,
   dataQualityCodeSchema,
   metricSchema,
+  trendBucketSchema,
 } from './metric';
 
 /** The most references that one data-quality warning lists. */
@@ -86,6 +87,16 @@ export type Delivery = z.infer<typeof deliverySchema>;
 const mergeTime = z.literal('merge_time');
 
 /**
+ * The trend of a windowed metric: an array, never `null`.
+ *
+ * @remarks
+ * Only scenario coverage, a snapshot of main, has no trend
+ * (contracts/dashboard-api.md). The order rules stay those of
+ * {@link metricSchema}.
+ */
+const windowedTrend = z.array(trendBucketSchema);
+
+/**
  * The follow-up fix rate metric.
  *
  * @remarks
@@ -100,6 +111,7 @@ const followUpFixRateSchema = metricSchema
     unit: z.literal('ratio'),
     sampleOf: z.literal('changes'),
     attribution: z.literal('observation_end'),
+    trend: windowedTrend,
     underObservation: z.object({
       count: countSchema,
       alreadyFixed: countSchema,
@@ -121,7 +133,8 @@ const followUpFixRateSchema = metricSchema
  * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md and plan.md
  * "Window attribution". Every metric counts changes and is attributed by
  * merge time, except the follow-up fix rate, which is attributed by the end
- * of the observation period. `aiAssistedShare.count` is the number of
+ * of the observation period. Every metric has a trend array.
+ * `aiAssistedShare.count` is the number of
  * AI-assisted changes in its sample, so it is not more than `sampleSize`.
  * `reviewFixRounds.max` and the counts by severity and of escaped findings
  * are given whatever the status; which changes they count belongs to the
@@ -133,6 +146,7 @@ export const aiWorkflowSchema = z.object({
       unit: z.literal('ratio'),
       sampleOf: z.literal('changes'),
       attribution: mergeTime,
+      trend: windowedTrend,
       count: countSchema,
     })
     .refine((metric) => metric.count <= metric.sampleSize, {
@@ -143,6 +157,7 @@ export const aiWorkflowSchema = z.object({
     unit: z.literal('per_change'),
     sampleOf: z.literal('changes'),
     attribution: mergeTime,
+    trend: windowedTrend,
     bySeverity: z.object({
       high: countSchema,
       medium: countSchema,
@@ -154,12 +169,14 @@ export const aiWorkflowSchema = z.object({
     unit: z.literal('per_change'),
     sampleOf: z.literal('changes'),
     attribution: mergeTime,
+    trend: windowedTrend,
     max: countSchema.nullable(),
   }),
   aiReviewEscapeRate: metricSchema.safeExtend({
     unit: z.literal('ratio'),
     sampleOf: z.literal('changes'),
     attribution: mergeTime,
+    trend: windowedTrend,
     findingCount: countSchema,
   }),
   followUpFixRate: followUpFixRateSchema,
@@ -174,7 +191,7 @@ export type AiWorkflow = z.infer<typeof aiWorkflowSchema>;
  * @remarks
  * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md and plan.md
  * "Window attribution". The spec reference share counts changes by merge
- * time. Scenario coverage is a snapshot of main, not windowed, so its trend
+ * time and has a trend array. Scenario coverage is a snapshot of main, not windowed, so its trend
  * is always `null`; `snapshot` names the commit and the creation time of the
  * traceability report it describes, and is `null` before the first report.
  * `uncoveredScenarioIds` uses the scenario ID format of the traceability
@@ -185,6 +202,7 @@ export const traceabilitySchema = z.object({
     unit: z.literal('ratio'),
     sampleOf: z.literal('changes'),
     attribution: mergeTime,
+    trend: windowedTrend,
   }),
   scenarioCoverage: metricSchema.safeExtend({
     unit: z.literal('ratio'),

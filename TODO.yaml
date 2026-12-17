@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 9
+next_id: 10
 todos:
   - id: TODO-1
     title: Nx reports api:test as a flaky task
@@ -134,3 +134,25 @@ todos:
       the frequency trend, changes R16 (and possibly contracts/dashboard-api.md
       "Rules" on the buckets) before the code.
     logged: 2026-12-16
+  - id: TODO-9
+    title: The delivery metrics of the dashboard response schema accept a null trend
+    type: bug
+    status: open
+    severity: low
+    area: contracts
+    files:
+      - libs/contracts/src/lib/dashboard/dashboard-response.ts
+      - libs/contracts/src/lib/dashboard/dashboard-response.spec.ts
+    finding: >-
+      contracts/dashboard-api.md says that only scenario coverage has trend
+      null, but the five metrics of deliverySchema inherit trend nullable from
+      metricSchema, so a delivery metric without a trend passes the schema and
+      the API integration test would not catch it. PR #99 (T058) fixes the same
+      gap for the AI workflow and traceability sections with a required trend
+      array.
+    trigger: >-
+      T059, or the next change to deliverySchema.
+    notes: >-
+      Found through the maintainer's comment on PR #99. Introduced by the first
+      part of the response schema (T033, PR #55).
+    logged: 2026-12-17

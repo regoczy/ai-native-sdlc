@@ -309,6 +309,16 @@ describe('aiWorkflowSchema', () => {
       aiWorkflowSchema.safeParse({ ...aiWorkflow, aiReviewEscapeRate }).success,
     ).toBe(false);
   });
+
+  it.each(Object.keys(aiWorkflow))('rejects %s without a trend', (name) => {
+    const metric = {
+      ...aiWorkflow[name as keyof typeof aiWorkflow],
+      trend: null,
+    };
+    expect(
+      aiWorkflowSchema.safeParse({ ...aiWorkflow, [name]: metric }).success,
+    ).toBe(false);
+  });
 });
 
 describe('traceabilitySchema', () => {
@@ -344,6 +354,7 @@ describe('traceabilitySchema', () => {
   it.each([
     ['specReferenceShare', { attribution: 'snapshot' }],
     ['specReferenceShare', { sampleOf: 'scenarios' }],
+    ['specReferenceShare', { trend: null }],
     ['scenarioCoverage', { trend: [] }],
     ['scenarioCoverage', { sampleOf: 'changes' }],
     ['scenarioCoverage', { attribution: 'merge_time' }],
