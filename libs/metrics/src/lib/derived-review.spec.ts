@@ -156,6 +156,15 @@ describe('incomplete AI review data (data-model.md "Derived values")', () => {
       hasIncompleteAiReviewData(change(4, '2026-12-02T00:00:00Z'), byChange),
     ).toBe(false);
   });
+
+  it('is absent for a bot change, even with an invalid round (FR-021)', () => {
+    expect(
+      hasIncompleteAiReviewData(
+        change(3, '2026-12-02T00:00:00Z', 'bot'),
+        byChange,
+      ),
+    ).toBe(false);
+  });
 });
 
 describe('escaped finding (data-model.md "Derived values", research.md R18)', () => {

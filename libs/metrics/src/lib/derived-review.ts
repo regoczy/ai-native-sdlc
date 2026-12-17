@@ -57,24 +57,28 @@ export function isReviewedChange(
 }
 
 /**
- * Whether a change has incomplete AI review data: the result block of at
- * least one of its rounds was missing or unreadable.
+ * Whether a change has incomplete AI review data: it is reviewed, and the
+ * result block of at least one of its rounds was missing or unreadable.
  *
  * @remarks
  * Rule: specs/001-delivery-metrics/data-model.md, "Derived values". Such a
  * change is left out of the AI review findings per change, because the
  * findings of the unreadable round are unknown, not zero
- * (contracts/ai-review-result.md). A change without a round is not reviewed
- * and has no incomplete data.
+ * (contracts/ai-review-result.md). A change that is not reviewed (see
+ * {@link isReviewedChange}) has no incomplete data: a change without a round,
+ * and a bot change even with an unreadable round (FR-021).
  *
  * @param change - The change.
  * @param roundsByChange - The result of {@link aiReviewRoundsByChange} for all rounds.
- * @returns `true` if a round of the change has a status other than `valid`.
+ * @returns `true` if the change is reviewed and a round of it has a status other than `valid`.
  */
 export function hasIncompleteAiReviewData(
   change: ChangeFact,
   roundsByChange: ReadonlyMap<number, readonly AiReviewRoundFact[]>,
 ): boolean {
+  if (!isReviewedChange(change, roundsByChange)) {
+    return false;
+  }
   const rounds = roundsByChange.get(change.prNumber) ?? [];
   return rounds.some((round) => round.resultStatus !== 'valid');
 }
