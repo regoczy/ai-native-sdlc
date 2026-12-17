@@ -6,6 +6,7 @@ import {
 } from '@angular/core';
 import type { DashboardMeta } from '@ai-native-sdlc/contracts';
 import { AiWorkflowSectionComponent } from './ai-workflow-section.component';
+import { ComparisonSectionComponent } from './comparison-section.component';
 import { ContextPanelComponent } from './context-panel.component';
 import { DashboardService } from './dashboard.service';
 import { DeliverySectionComponent } from './delivery-section.component';
@@ -22,7 +23,8 @@ import { WindowSelectorComponent } from './window-selector.component';
  * selected window has arrived, the delivery section shows the five delivery
  * metrics, the AI workflow section shows the five AI workflow metrics, the
  * traceability section shows the spec reference share and scenario coverage,
- * and the context panel shows the context of the metrics and the data-quality
+ * the comparison section compares AI-assisted and other changes, and the
+ * context panel shows the context of the metrics and the data-quality
  * warnings. The other sections of the page are added by later tasks of spec
  * 001.
  */
@@ -34,6 +36,7 @@ import { WindowSelectorComponent } from './window-selector.component';
     DeliverySectionComponent,
     AiWorkflowSectionComponent,
     TraceabilitySectionComponent,
+    ComparisonSectionComponent,
     ContextPanelComponent,
   ],
   templateUrl: './dashboard.page.html',

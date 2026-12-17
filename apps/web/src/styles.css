@@ -192,6 +192,103 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* Comparison section (tasks.md T062) */
+
+.comparison-section {
+  margin-top: var(--space-5);
+}
+
+.comparison-section__title {
+  margin: 0 0 var(--space-3);
+  font-size: 1.25rem;
+}
+
+.comparison-section__metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-3);
+}
+
+.comparison-section__metric {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--space-2);
+  background: var(--color-surface);
+}
+
+.comparison-section__metric p {
+  margin: 0;
+}
+
+.comparison-section__name {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.comparison-section__chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.comparison-section__group {
+  font-size: 0.875rem;
+}
+
+.comparison-section__group dt {
+  color: var(--color-text-muted);
+}
+
+.comparison-section__group dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.comparison-section__value {
+  font-weight: 600;
+}
+
+.comparison-section__sample {
+  color: var(--color-text-muted);
+}
+
+.comparison-section__track {
+  flex-basis: 100%;
+  height: var(--space-2);
+  border-radius: var(--space-1);
+  background: var(--color-border);
+}
+
+.comparison-section__bar {
+  display: block;
+  height: 100%;
+  border-radius: var(--space-1);
+  background: var(--color-text);
+}
+
+.comparison-section__status {
+  color: var(--color-text-muted);
+  font-style: italic;
+  font-weight: 600;
+}
+
+.comparison-section__reason,
+.comparison-section__note {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.comparison-section__note {
+  margin: var(--space-3) 0 0;
+}
+
 /* Metric card (tasks.md T039) */
 
 .metric-card {
