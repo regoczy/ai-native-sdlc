@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 11
+next_id: 12
 todos:
   - id: TODO-1
     title: Nx reports api:test as a flaky task
@@ -196,4 +196,23 @@ todos:
       The target is a run-commands chain "ngc ... && tsc ..."; TODO-1 records a
       similar notice for api:test. Until the cause is known, run the gates with
       --skip-nx-cache before a push.
+    logged: 2026-12-17
+  - id: TODO-11
+    title: The first end-to-end run against a freshly started web dev server fails with module load errors
+    type: improvement
+    status: open
+    severity: low
+    area: tooling
+    files:
+      - apps/web-e2e/playwright.config.ts
+    finding: >-
+      When Playwright starts "nx serve web" itself on a cold Vite cache, the
+      page logs "Failed to fetch dynamically imported module" for /@ng/component
+      URLs of the dashboard components, and several tests fail with missing
+      elements or a crashed target. The same run passes once the cache is warm.
+      Seen locally while working on T063; whether CI is affected was not
+      checked.
+    trigger: >-
+      The next change to the end-to-end setup or to the web dev server
+      configuration.
     logged: 2026-12-17
