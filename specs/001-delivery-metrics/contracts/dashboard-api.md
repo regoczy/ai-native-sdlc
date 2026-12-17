@@ -147,6 +147,15 @@ Rules:
   | `followUpFixRate` | "no changes whose observation period ended in this period" |
 
 - **Details of the AI workflow metrics**: `aiAssistedShare.count`, `aiReviewFindings.bySeverity`, `aiReviewEscapeRate.findingCount`, and `followUpFixRate.underObservation` are counts, not metric values, so the page shows them whatever the status of the metric. `reviewFixRounds.max` is shown unless it is `null`.
+- **Text for `no_data` in the traceability section**: the page chooses the text; the response carries no text.
+
+  | Situation | Shown as |
+  |---|---|
+  | `specReferenceShare` is `no_data` | "no changes merged in this period" |
+  | `scenarioCoverage` is `no_data` and `snapshot` is `null` | "no traceability report read yet" |
+  | `scenarioCoverage` is `no_data` and `snapshot` is not `null` | "no acceptance scenarios in the traceability report" |
+
+- **Details of scenario coverage**: while `snapshot` is not `null`, the page shows, whatever the status of the metric, the commit of the snapshot by the first 7 characters of its SHA, the creation time of the report in UTC, and `uncoveredScenarioIds` as plain text in the order of the response, or "none" when the list is empty. Before the first report (`snapshot` is `null`) the page shows none of them. Scenario coverage has no trend chart, and its card always states that it is a snapshot of main, not limited to the selected period.
 - **Trend**: daily buckets for 7 and 30 days; 7-day buckets counted back from the window end for 90 days (13 buckets, the oldest marked `partial`). The bucket that contains `asOf` is `partial`. For `deploymentFrequency` the bucket value is the number of deployments and `lowSample` is always `false`.
 - **Context**: "reviewed" and "incomplete AI review data" are the derived values of [data-model.md](../data-model.md#derived-values). `changesWithoutAiReview` counts the non-bot changes merged in the window that are not reviewed. `changesWithIncompleteAiReviewData` counts the reviewed changes merged in the window that have incomplete AI review data. A bot change is in neither count; it is in `botChangesExcluded`.
 - **Data quality**: a warning exists only for a problem that occurs, and the warnings are in the order of `DataQualityCode`. `refs` stops at 20.
