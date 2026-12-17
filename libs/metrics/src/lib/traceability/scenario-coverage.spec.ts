@@ -18,6 +18,7 @@ function scenario(
   return { scenarioId, specId: scenarioId.slice(0, 3), coveringTests };
 }
 
+/** The snapshot of the example report of contracts/traceability-report.md. */
 const traceabilitySnapshot: TraceabilitySnapshotFact = {
   commitSha: '3f9c2a7d1e4b5a6978c0d1e2f3a4b5c6d7e8f901',
   generatedAt: new Date('2026-12-29T13:52:40Z'),
@@ -25,8 +26,13 @@ const traceabilitySnapshot: TraceabilitySnapshotFact = {
   reportAvailable: true,
 };
 
-// Deliberately not in the order of the report, to show that the uncovered IDs
-// are sorted by the calculation.
+/**
+ * Eight scenarios of the snapshot, six of them covered.
+ *
+ * @remarks
+ * Deliberately not in the order of the report, to show that the uncovered IDs
+ * are sorted by the calculation.
+ */
 const acceptanceScenarios = [
   scenario('001/US2-AS1', []),
   scenario('001/US1-AS1', [
