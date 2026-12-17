@@ -17,7 +17,13 @@
     "sourceMap": true,
     "paths": {
       "@ai-native-sdlc/contracts": ["./libs/contracts/src/index.ts"],
-      "@ai-native-sdlc/metrics": ["./libs/metrics/src/index.ts"]
+      "@ai-native-sdlc/contracts/without-zod": [
+        "./libs/contracts/src/without-zod.ts"
+      ],
+      "@ai-native-sdlc/metrics": ["./libs/metrics/src/index.ts"],
+      "@ai-native-sdlc/metrics/definitions": [
+        "./libs/metrics/src/definitions.ts"
+      ]
     }
   },
   "exclude": ["node_modules", "tmp"]

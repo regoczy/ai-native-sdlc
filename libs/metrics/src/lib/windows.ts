@@ -1,10 +1,10 @@
+import type { TrendBucket } from '@ai-native-sdlc/contracts';
 import {
   MIN_SAMPLE_SIZE,
   statusForSampleSize,
   type MetricStatus,
-  type TrendBucket,
   type WindowDays,
-} from '@ai-native-sdlc/contracts';
+} from '@ai-native-sdlc/contracts/without-zod';
 
 /** The length of a UTC day in milliseconds. */
 const DAY_MS = 24 * 60 * 60 * 1000;

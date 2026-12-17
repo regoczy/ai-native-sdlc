@@ -35,6 +35,23 @@ const moduleBoundaries = {
 const seedApiImport = (file) =>
   `^\\.\\./\\.\\./\\.\\./apps/api/src/db/${file}$`;
 
+// Value imports from the indexes of the libraries, which bundle Zod (TODO-6).
+// A type import is erased and stays allowed.
+const indexValueImports = [
+  {
+    name: '@ai-native-sdlc/contracts',
+    allowTypeImports: true,
+    message:
+      'Import values from @ai-native-sdlc/contracts/without-zod, so that the page does not bundle Zod.',
+  },
+  {
+    name: '@ai-native-sdlc/metrics',
+    allowTypeImports: true,
+    message:
+      'Import values from @ai-native-sdlc/metrics/definitions, so that the page does not bundle Zod.',
+  },
+];
+
 export default [
   ...nx.configs['flat/base'],
   ...nx.configs['flat/typescript'],
@@ -137,6 +154,81 @@ export default [
         {
           ...moduleBoundaries,
           allow: ['^\\.\\./\\.\\./\\.\\./tools/seed/golden/expected-delivery$'],
+        },
+      ],
+    },
+  },
+  {
+    // The page and the metric definitions it loads must not bundle Zod
+    // (TODO-6). They import values from the libraries only through the
+    // entry points without Zod; a type import from an index is erased and
+    // stays allowed.
+    files: ['apps/web/src/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { paths: indexValueImports },
+      ],
+    },
+  },
+  {
+    // The same for the modules that @ai-native-sdlc/metrics/definitions
+    // reaches, the entry point included. They also must not import
+    // lib/dashboard.ts, which builds the response with the schemas and is
+    // not loaded by the page.
+    files: ['libs/metrics/src/lib/**/*.ts', 'libs/metrics/src/definitions.ts'],
+    ignores: ['**/*.spec.ts', 'libs/metrics/src/lib/dashboard.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: indexValueImports,
+          patterns: [
+            {
+              regex: '(^|/)dashboard$',
+              allowTypeImports: true,
+              message:
+                'lib/dashboard.ts uses the Zod schemas; the metric definitions must not import its values.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The entry point without Zod and the module behind it must stay free of
+    // Zod (TODO-6): window-and-status.ts imports nothing, and without-zod.ts
+    // only that module.
+    files: ['libs/contracts/src/lib/dashboard/window-and-status.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '.*',
+              message:
+                'window-and-status.ts imports nothing, so that @ai-native-sdlc/contracts/without-zod stays free of Zod.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['libs/contracts/src/without-zod.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(?!\\./lib/dashboard/window-and-status$)',
+              message:
+                'The entry point without Zod exports only lib/dashboard/window-and-status.',
+            },
+          ],
         },
       ],
     },

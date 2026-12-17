@@ -6,7 +6,6 @@ import {
   dataQualityCodeSchema,
   errorResponseSchema,
   metricSchema,
-  statusForSampleSize,
   trendBucketSchema,
   windowQuerySchema,
 } from './metric';
@@ -158,18 +157,6 @@ describe('dashboardMetaSchema', () => {
     expect(
       dashboardMetaSchema.safeParse({ ...meta, ...overrides }).success,
     ).toBe(false);
-  });
-});
-
-describe('statusForSampleSize', () => {
-  it.each([
-    [0, 'no_data'],
-    [1, 'insufficient_data'],
-    [4, 'insufficient_data'],
-    [5, 'ok'],
-    [120, 'ok'],
-  ])('gives sample size %d the status %s', (sampleSize, status) => {
-    expect(statusForSampleSize(sampleSize)).toBe(status);
   });
 });
 
