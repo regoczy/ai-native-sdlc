@@ -13,6 +13,7 @@ export * from './lib/ai-workflow/ai-review-escape-rate';
 export * from './lib/ai-workflow/ai-review-findings';
 export * from './lib/ai-workflow/follow-up-fix-rate';
 export * from './lib/ai-workflow/review-fix-rounds';
+export * from './lib/comparison';
 export * from './lib/dashboard';
 export * from './lib/definition';
 export * from './lib/definitions';

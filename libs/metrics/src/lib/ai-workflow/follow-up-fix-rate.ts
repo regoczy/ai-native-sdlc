@@ -79,20 +79,28 @@ export type FollowUpFixRateMetric = Metric & {
  * the window. The value is a ratio from 0 to 1 and follows the status rule;
  * `underObservation` is given for every status.
  *
+ * `inGroup` restricts the counted changes, and the changes under
+ * observation, to one group, as the comparison of AI-assisted and other
+ * changes needs (FR-014). The fixing changes are not restricted: a fix counts
+ * whoever opened the fixing change, so the changes cannot be filtered before
+ * the call.
+ *
  * @param facts - The changes and the fix and revert links between them.
  * @param window - The window, as `windowEndingAt` gives it.
+ * @param inGroup - Whether a change belongs to the counted group; by default every change does.
  * @returns The metric with the changes under observation.
  */
 export function followUpFixRate(
   facts: Pick<Facts, 'changes' | 'changeFixLinks'>,
   window: MetricWindow,
+  inGroup: (change: ChangeFact) => boolean = () => true,
 ): FollowUpFixRateMetric {
   const asOf = window.to;
   const merged = facts.changes.filter(
     (change) => change.mergedAt.getTime() <= asOf.getTime(),
   );
   const fixed = fixedChangeNumbers(merged, facts.changeFixLinks);
-  const counted = withoutBotChanges(merged);
+  const counted = withoutBotChanges(merged).filter(inGroup);
   const sample = counted.filter((change) =>
     isInWindow(window, observationEnd(change)),
   );
