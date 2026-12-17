@@ -25,5 +25,6 @@ export * from './lib/derived-delivery';
 export * from './lib/derived-review';
 export * from './lib/facts';
 export * from './lib/median';
+export * from './lib/traceability/scenario-coverage';
 export * from './lib/traceability/spec-reference-share';
 export * from './lib/windows';
