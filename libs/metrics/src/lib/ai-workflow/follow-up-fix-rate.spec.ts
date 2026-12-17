@@ -51,7 +51,7 @@ const changes = [
   change(1, '2026-12-08T23:59:59Z'), // 12-22 23:59:59: the day before the window
   change(2, '2026-12-09T08:00:00Z'), // 12-23 08:00, fixed by 20
   change(3, '2026-12-09T15:00:00Z', 'person'), // 12-23 15:00
-  change(4, '2026-12-10T10:00:00Z', 'bot'), // 12-24 10:00, bot: left out, fixed by 21
+  change(4, '2026-12-10T10:00:00Z', 'bot'), // 12-24 10:00, bot: left out although fixed by 20
   change(20, '2026-12-10T12:00:00Z', 'person'), // 12-24 12:00, fixed by 24
   change(5, '2026-12-11T09:00:00Z'), // 12-25 09:00, reverted by 21 at the end of its period
   change(6, '2026-12-12T12:00:00Z'), // 12-26 12:00, fixed by 22 one second too late
@@ -69,7 +69,7 @@ const changes = [
 
 const changeFixLinks = [
   link(20, 2),
-  link(21, 4, 'revert'),
+  link(20, 4),
   link(24, 20),
   link(21, 5, 'revert'),
   link(22, 6),
