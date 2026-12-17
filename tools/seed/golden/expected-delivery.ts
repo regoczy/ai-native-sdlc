@@ -20,7 +20,7 @@ export interface ExpectedTrendBucket {
 }
 
 /**
- * The hand-calculated headline and trend of one delivery metric in one window.
+ * The hand-calculated headline and trend of one metric in one window.
  *
  * @remarks
  * `trend` lists only the buckets that have items, oldest first. Every other
@@ -39,7 +39,7 @@ export interface ExpectedMetric {
 export type ExpectedDelivery = Readonly<Record<keyof Delivery, ExpectedMetric>>;
 
 /** A daily trend bucket of the day `offset`. */
-const day = (
+export const day = (
   offset: number,
   value: number,
   sampleSize: number,
@@ -58,7 +58,7 @@ const day = (
  * days before `toDay` and `toDay` itself. The oldest bucket, -89 to -84,
  * covers six days, because the window starts on day -89.
  */
-const week = (
+export const week = (
   toDay: number,
   value: number,
   sampleSize: number,
