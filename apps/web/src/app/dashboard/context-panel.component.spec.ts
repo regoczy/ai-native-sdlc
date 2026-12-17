@@ -61,9 +61,21 @@ describe('dataQualityText', () => {
     );
   });
 
-  it('shows the code of a warning that has no text yet', () => {
+  it('names the AI review results that leave changes out of the findings average', () => {
+    expect(dataQualityText('ai_review_result_unreadable')).toBe(
+      'Changes with a missing or unreadable AI review result, left out of AI review findings per reviewed change',
+    );
+  });
+
+  it('says that scenario coverage shows an older snapshot while no report is readable', () => {
+    expect(dataQualityText('traceability_report_unavailable')).toBe(
+      'No readable traceability report for the latest CI run on main, scenario coverage shows the snapshot of an older commit',
+    );
+  });
+
+  it('names the scenario IDs in test names that match no scenario', () => {
     expect(dataQualityText('unknown_scenario_id_in_tests')).toBe(
-      'unknown_scenario_id_in_tests',
+      'Scenario IDs in test names that match no acceptance scenario, not counted in scenario coverage',
     );
   });
 });
@@ -74,8 +86,8 @@ describe('ContextPanelComponent', () => {
   const context: DashboardContext = {
     botChangesExcluded: 4,
     awaitingDeployment: [42, 40],
-    changesWithoutAiReview: 0,
-    changesWithIncompleteAiReviewData: 0,
+    changesWithoutAiReview: 3,
+    changesWithIncompleteAiReviewData: 2,
     openIncidents: 1,
   };
 
@@ -108,6 +120,21 @@ describe('ContextPanelComponent', () => {
     expect(text('[data-context="openIncidents"] dd')).toBe('1');
   });
 
+  it('shows the changes without an AI review and the changes with incomplete AI review data', async () => {
+    await render(context, []);
+
+    expect(text('[data-context="changesWithoutAiReview"] dt')).toBe(
+      'Changes merged in this period without an AI review, excluded from the AI review metrics',
+    );
+    expect(text('[data-context="changesWithoutAiReview"] dd')).toBe('3');
+    expect(text('[data-context="changesWithIncompleteAiReviewData"] dt')).toBe(
+      'Reviewed changes merged in this period with incomplete AI review data, excluded from AI review findings per reviewed change',
+    );
+    expect(text('[data-context="changesWithIncompleteAiReviewData"] dd')).toBe(
+      '2',
+    );
+  });
+
   it('shows the pull request numbers as plain text, not as links', async () => {
     await render(context, []);
 
@@ -129,6 +156,7 @@ describe('ContextPanelComponent', () => {
         refs: ['deploy-57', 'deploy-61'],
       },
       { code: 'incident_unknown_deployment', count: 1, refs: ['#142'] },
+      { code: 'traceability_report_unavailable', count: 1, refs: ['3f9c2a7'] },
     ]);
 
     expect(text('[data-warning="deployment_record_missing"]')).toBe(
@@ -136,6 +164,9 @@ describe('ContextPanelComponent', () => {
     );
     expect(text('[data-warning="incident_unknown_deployment"]')).toBe(
       'Incidents that name an unknown deployment, left out of change fail rate and failed deployment recovery time: 1 #142',
+    );
+    expect(text('[data-warning="traceability_report_unavailable"]')).toBe(
+      'No readable traceability report for the latest CI run on main, scenario coverage shows the snapshot of an older commit: 1 3f9c2a7',
     );
     expect(panel().querySelector('a')).toBeNull();
     expect(panel().querySelector('.context-panel__none')).toBeNull();

@@ -11,15 +11,18 @@ import type {
 } from '@ai-native-sdlc/contracts';
 
 /**
- * The text of each data-quality warning about deployment records and incident
- * links: what is wrong and which metrics leave the affected items out.
+ * The text of each data-quality warning: what is wrong and what it does to the
+ * metrics.
  *
  * @remarks
- * The exclusions follow contracts/deployment-record.md "Collection" and
- * contracts/repository-conventions.md. T063 adds the texts of the warnings of
- * the AI workflow and of traceability.
+ * The exclusions of the delivery warnings follow contracts/deployment-record.md
+ * "Collection" and contracts/repository-conventions.md. A change with a
+ * missing or unreadable AI review result has incomplete AI review data and is
+ * left out of the findings average (data-model.md "Derived values"). The
+ * warnings about the traceability report follow
+ * contracts/traceability-report.md "Consumer behavior".
  */
-const dataQualityTexts: Readonly<Partial<Record<DataQualityCode, string>>> = {
+const dataQualityTexts: Readonly<Record<DataQualityCode, string>> = {
   deployment_record_missing:
     'Deployments without a deployment record, left out of deployment rework rate',
   deployment_record_invalid:
@@ -30,17 +33,22 @@ const dataQualityTexts: Readonly<Partial<Record<DataQualityCode, string>>> = {
     'Incidents that name no deployment, left out of change fail rate and failed deployment recovery time',
   incident_unknown_deployment:
     'Incidents that name an unknown deployment, left out of change fail rate and failed deployment recovery time',
+  ai_review_result_unreadable:
+    'Changes with a missing or unreadable AI review result, left out of AI review findings per reviewed change',
+  traceability_report_unavailable:
+    'No readable traceability report for the latest CI run on main, scenario coverage shows the snapshot of an older commit',
+  unknown_scenario_id_in_tests:
+    'Scenario IDs in test names that match no acceptance scenario, not counted in scenario coverage',
 };
 
 /**
  * Chooses the text of a data-quality warning.
  *
  * @param code - The code of the warning.
- * @returns The text of the warning, or the code itself for a warning that has
- *   no text yet.
+ * @returns The text of the warning.
  */
 export function dataQualityText(code: DataQualityCode): string {
-  return dataQualityTexts[code] ?? code;
+  return dataQualityTexts[code];
 }
 
 /**
@@ -88,16 +96,17 @@ interface DataQualityWarningView {
 }
 
 /**
- * Shows the context of the delivery metrics: the changes awaiting deployment,
- * the excluded bot changes, the open incidents, and the data-quality warnings
+ * Shows the context of the metrics: the changes awaiting deployment, the
+ * excluded bot changes, the changes without an AI review, the changes with
+ * incomplete AI review data, the open incidents, and the data-quality warnings
  * (FR-021).
  *
  * @remarks
  * The pull request numbers and the references of the warnings are plain text,
- * not links. The bot changes count those merged in the selected window
- * (FR-021); the changes awaiting deployment and the open incidents describe
- * the moment of the data and do not follow the window
- * (contracts/dashboard-api.md).
+ * not links. The bot changes, the changes without an AI review, and the
+ * changes with incomplete AI review data count those merged in the selected
+ * window; the changes awaiting deployment and the open incidents describe the
+ * moment of the data and do not follow the window (contracts/dashboard-api.md).
  */
 @Component({
   selector: 'app-context-panel',
