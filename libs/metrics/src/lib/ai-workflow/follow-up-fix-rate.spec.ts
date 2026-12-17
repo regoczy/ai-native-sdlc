@@ -250,6 +250,25 @@ describe('followUpFixRate (FR-012)', () => {
     });
     expect(metricSchema.safeParse(metric).success).toBe(true);
   });
+
+  it('restricts the counted changes and those under observation to a group, and still counts a fix from outside the group', () => {
+    const metric = followUpFixRate(
+      facts,
+      week,
+      (item) => item.authorType === 'agent',
+    );
+
+    // Agent changes whose period ended in the window: 2, 5, 6, 7, 10, 8.
+    // Followed by a fix: 2 (by the person change 20), 5 (reverted by the
+    // person change 21), 7 (reverted by the bot change 23). 3 / 6. Under
+    // observation: 9, 24, 22; 9 already has a fix.
+    expect(metric).toMatchObject({
+      status: 'ok',
+      value: 0.5,
+      sampleSize: 6,
+      underObservation: { count: 3, alreadyFixed: 1 },
+    });
+  });
 });
 
 describe('followUpFixRateDefinition (FR-006, FR-012)', () => {
