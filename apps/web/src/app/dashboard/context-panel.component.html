@@ -11,6 +11,23 @@
       <dt>Bot changes merged in this period, excluded from all metrics</dt>
       <dd>{{ context().botChangesExcluded }}</dd>
     </div>
+    <div class="context-panel__value" data-context="changesWithoutAiReview">
+      <dt>
+        Changes merged in this period without an AI review, excluded from the AI
+        review metrics
+      </dt>
+      <dd>{{ context().changesWithoutAiReview }}</dd>
+    </div>
+    <div
+      class="context-panel__value"
+      data-context="changesWithIncompleteAiReviewData"
+    >
+      <dt>
+        Reviewed changes merged in this period with incomplete AI review data,
+        excluded from AI review findings per reviewed change
+      </dt>
+      <dd>{{ context().changesWithIncompleteAiReviewData }}</dd>
+    </div>
     <div class="context-panel__value" data-context="openIncidents">
       <dt>Open incidents</dt>
       <dd>{{ context().openIncidents }}</dd>

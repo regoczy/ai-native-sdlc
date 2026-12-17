@@ -17,16 +17,11 @@ interface ExpectedContext {
   readonly awaitingDeployment: string;
   readonly awaitingDeploymentCount: number;
   readonly botChangesExcluded: number;
+  readonly changesWithoutAiReview: number;
+  readonly changesWithIncompleteAiReviewData: number;
   readonly openIncidents: number;
-  /** The delivery warnings in the order of the response; empty for none. */
+  /** The warnings in the order of the response; empty for none. */
   readonly warnings: readonly ExpectedWarning[];
-  /**
-   * The codes of the warnings about AI review results and the traceability
-   * report, which follow the delivery warnings. Only their presence and
-   * order are checked here: T063 adds their texts to the panel and to this
-   * test.
-   */
-  readonly laterWarningCodes: readonly DataQualityCode[];
 }
 
 /**
@@ -71,10 +66,42 @@ const DELIVERY_WARNINGS: readonly ExpectedWarning[] = [
   },
 ];
 
-/** The codes of the two warnings about the traceability report of `base`. */
-const TRACEABILITY_WARNING_CODES: readonly DataQualityCode[] = [
-  'traceability_report_unavailable',
-  'unknown_scenario_id_in_tests',
+/**
+ * The warning about the unreadable AI review results of `base`.
+ *
+ * @remarks
+ * #116 (merged on day -25, its second round `missing`) and #122 (day -16,
+ * its only round `invalid`), oldest first: in the 30- and 90-day windows,
+ * not in the 7-day window (README.md, "Review rounds and findings").
+ */
+const AI_REVIEW_WARNING: ExpectedWarning = {
+  code: 'ai_review_result_unreadable',
+  text: 'Changes with a missing or unreadable AI review result, left out of AI review findings per reviewed change',
+  count: 2,
+  refs: '#116, #122',
+};
+
+/**
+ * The two warnings about the traceability report of `base`.
+ *
+ * @remarks
+ * The snapshot describes the merge commit of #130, whose SHA starts with
+ * `a000000` in `base.ts`, and its unknown scenario ID is `001/US2-AS9`
+ * (README.md, "Scenario snapshot").
+ */
+const TRACEABILITY_WARNINGS: readonly ExpectedWarning[] = [
+  {
+    code: 'traceability_report_unavailable',
+    text: 'No readable traceability report for the latest CI run on main, scenario coverage shows the snapshot of an older commit',
+    count: 1,
+    refs: 'a000000',
+  },
+  {
+    code: 'unknown_scenario_id_in_tests',
+    text: 'Scenario IDs in test names that match no acceptance scenario, not counted in scenario coverage',
+    count: 1,
+    refs: '001/US2-AS9',
+  },
 ];
 
 /**
@@ -85,41 +112,48 @@ const TRACEABILITY_WARNING_CODES: readonly DataQualityCode[] = [
  * #132 and #133 await deployment and #148 is the open incident in every
  * window, because these values describe the moment of the data. The bot
  * changes follow the window: #117 (day -25) in 30 days, #108 (day -51) and
- * #117 in 90 days, none in 7 days. The delivery warnings follow the window as
- * well, and so does `ai_review_result_unreadable`: #116 (merged on day -25)
- * and #122 (day -16) have an unreadable AI review result. The two warnings
- * about the traceability report describe the snapshot and are in every
- * window (README.md, "Scenario snapshot").
+ * #117 in 90 days, none in 7 days. The changes without an AI review follow the
+ * window too: #124 (day -11) in 30 days, #103 (day -86), #110 (day -39), and
+ * #124 in 90 days, none in 7 days; #101 (day -97) is in no window. So do the
+ * changes with incomplete AI review data, #116 and #122, and the delivery
+ * warnings and `ai_review_result_unreadable`. The two warnings about the
+ * traceability report describe the snapshot and are in every window
+ * (README.md, "Scenario snapshot").
  */
 const EXPECTED_CONTEXT: Readonly<Record<WindowDays, ExpectedContext>> = {
   7: {
     awaitingDeployment: '#132, #133',
     awaitingDeploymentCount: 2,
     botChangesExcluded: 0,
+    changesWithoutAiReview: 0,
+    changesWithIncompleteAiReviewData: 0,
     openIncidents: 1,
-    warnings: [],
-    laterWarningCodes: TRACEABILITY_WARNING_CODES,
+    warnings: TRACEABILITY_WARNINGS,
   },
   30: {
     awaitingDeployment: '#132, #133',
     awaitingDeploymentCount: 2,
     botChangesExcluded: 1,
+    changesWithoutAiReview: 1,
+    changesWithIncompleteAiReviewData: 2,
     openIncidents: 1,
-    warnings: DELIVERY_WARNINGS,
-    laterWarningCodes: [
-      'ai_review_result_unreadable',
-      ...TRACEABILITY_WARNING_CODES,
+    warnings: [
+      ...DELIVERY_WARNINGS,
+      AI_REVIEW_WARNING,
+      ...TRACEABILITY_WARNINGS,
     ],
   },
   90: {
     awaitingDeployment: '#132, #133',
     awaitingDeploymentCount: 2,
     botChangesExcluded: 2,
+    changesWithoutAiReview: 3,
+    changesWithIncompleteAiReviewData: 2,
     openIncidents: 1,
-    warnings: DELIVERY_WARNINGS,
-    laterWarningCodes: [
-      'ai_review_result_unreadable',
-      ...TRACEABILITY_WARNING_CODES,
+    warnings: [
+      ...DELIVERY_WARNINGS,
+      AI_REVIEW_WARNING,
+      ...TRACEABILITY_WARNINGS,
     ],
   },
 };
@@ -150,24 +184,24 @@ for (const days of [30, 7, 90] as const) {
     await expect(value('botChangesExcluded')).toHaveText(
       `${expected.botChangesExcluded}`,
     );
+    await expect(value('changesWithoutAiReview')).toHaveText(
+      `${expected.changesWithoutAiReview}`,
+    );
+    await expect(value('changesWithIncompleteAiReviewData')).toHaveText(
+      `${expected.changesWithIncompleteAiReviewData}`,
+    );
     await expect(value('openIncidents')).toHaveText(
       `${expected.openIncidents}`,
     );
 
     const warnings = panel.locator('.context-panel__warning');
-    const codes = [
-      ...expected.warnings.map((warning) => warning.code),
-      ...expected.laterWarningCodes,
-    ];
-    await expect(warnings).toHaveCount(codes.length);
-    for (const [index, code] of codes.entries()) {
-      await expect(warnings.nth(index), code).toHaveAttribute(
-        'data-warning',
-        code,
-      );
-    }
+    await expect(warnings).toHaveCount(expected.warnings.length);
     for (const [index, warning] of expected.warnings.entries()) {
       const item = warnings.nth(index);
+      await expect(item, warning.code).toHaveAttribute(
+        'data-warning',
+        warning.code,
+      );
       await expect(
         item.locator('.context-panel__warning-text'),
         warning.code,
