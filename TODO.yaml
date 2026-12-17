@@ -135,26 +135,60 @@ todos:
     area: web
     files:
       - apps/web/project.json
+      - apps/web/src/app/dashboard/window-selector.component.ts
       - libs/contracts/src/index.ts
+      - libs/contracts/src/lib/dashboard/dashboard-response.ts
       - libs/contracts/src/lib/dashboard/metric.ts
+      - libs/metrics/src/index.ts
+      - libs/metrics/src/lib/windows.ts
     finding: >-
-      Since T037 the web app imports one value from @ai-native-sdlc/contracts
-      (DEFAULT_WINDOW_DAYS). The index of the library defines Zod schemas at the
-      top level of its modules, so the bundler keeps all of them and Zod itself:
-      `pnpm nx build web` reports an initial total of 692 kB raw against the
-      warning budget of 500 kB in apps/web/project.json. With a type-only import
-      the same build is 232 kB. The page validates no response with Zod, so the
-      schemas are dead code in the browser. libs/metrics imports values from
-      contracts too (for example MIN_SAMPLE_SIZE), so T041, which shows the
-      definitions of libs/metrics, brings the same weight even if T037 did not.
+      The web app imports values from @ai-native-sdlc/contracts and
+      @ai-native-sdlc/metrics. Both names resolve to the index of the library
+      (tsconfig.base.json, "paths"), and the modules of libs/contracts define
+      Zod schemas at their top level, so the bundler keeps the schemas and Zod
+      itself. At c559808, `pnpm nx build web` reports an initial total of
+      730.22 kB raw (151.25 kB transfer size), against the warning budget of
+      500 kB and the error budget of 1 MB in apps/web/project.json. It was
+      692 kB after T037, and 232 kB with a type-only import at that time. The
+      page uses three kinds of values. Plain constants: DEFAULT_WINDOW_DAYS in
+      dashboard.service.ts and window-selector.component.ts. Two Zod schemas at
+      run time, since T038: window-selector.component.ts calls
+      windowQuerySchema.safeParse and reads windowDaysSchema.options. The
+      metric definitions: delivery-section.component.ts imports
+      metricDefinitions from libs/metrics. libs/metrics imports values from
+      contracts itself: MIN_SAMPLE_SIZE in every metric file and in windows.ts,
+      statusForSampleSize in windows.ts, and in dashboard.ts the schemas
+      deliverySchema and dataQualityCodeSchema and the constant
+      MAX_DATA_QUALITY_REFS, which dashboard-response.ts defines next to its
+      schemas. The index of libs/metrics exports dashboard.ts next to the
+      definitions. These are all the values that the non-test files of
+      apps/web and libs/metrics import from the two libraries at c559808; every
+      other import is a type. The page validates no response with
+      Zod. No CI job builds the production bundle, so a change that lifts it
+      over the error budget is first noticed by the image build of T116.
     trigger: >-
       Before the checkpoint of phase 3 (US1), or the first change that makes the
       build exceed the error budget of 1 MB, whichever comes first.
     notes: >-
-      Direction: move the plain constants (window lengths, default window,
-      minimum sample size) into a module of libs/contracts without Zod and make
-      the library tree-shakable for the browser, for example with a separate
-      entry point for the constants; do not raise the budget.
+      Reviewed in docs/reviews/001-phase-3-review.md. The maintainer decided on
+      2026-12-16 to fix it before the checkpoint of phase 3. Direction, in four
+      steps. (1) Move the plain constants and plain functions (window lengths,
+      default window, minimum sample size, statusForSampleSize, and
+      MAX_DATA_QUALITY_REFS if the browser can reach it) into a module of
+      libs/contracts that does not import Zod, and build the Zod schemas from
+      them, so that libs/contracts stays the single source. (2) Let the browser
+      reach these values and the metric definitions without loading a Zod
+      module, for example through a separate entry point of each library; an
+      import from the index keeps the schema modules, as the 692 kB showed.
+      (3) Stop importing windowQuerySchema and windowDaysSchema as values in
+      the window selector. It needs the list of window lengths and the rule "a
+      missing or invalid value means the default". Keep that rule defined once
+      in libs/contracts, as a plain function that the schema also uses; do not
+      write a second version of it in the page (AGENTS.md, "Code conventions").
+      (4) Measure with `pnpm nx build web` after each step; the 232 kB were
+      not measured again. Do not raise the budget. Whether a CI job builds the
+      production bundle, with an error budget close to the new size, is a
+      separate decision of the maintainer and not part of this fix.
     logged: 2026-12-16
   - id: TODO-8
     title: The trend of deployment frequency reads as a zigzag because daily counts are drawn as a line
