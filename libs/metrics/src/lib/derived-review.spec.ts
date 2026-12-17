@@ -11,21 +11,26 @@ import {
 } from './derived-review';
 import type {
   AiReviewRoundFact,
+  AuthorType,
   ChangeFact,
   ChangeFixLinkFact,
   RecordStatus,
   ReviewFindingFact,
 } from './facts';
 
-/** A change with the given number and merge time. */
-function change(prNumber: number, mergedAt: string): ChangeFact {
+/** A change with the given number, merge time, and author type. */
+function change(
+  prNumber: number,
+  mergedAt: string,
+  authorType: AuthorType = 'agent',
+): ChangeFact {
   return {
     prNumber,
     openedAt: new Date('2026-11-01T00:00:00Z'),
     mergedAt: new Date(mergedAt),
     firstCommitAuthoredAt: new Date('2026-11-01T00:00:00Z'),
     mergeCommitSha: `merge-${prNumber}`,
-    authorType: 'agent',
+    authorType,
     aiAssisted: true,
     workflowVersion: 'v2',
     specRefs: [],
@@ -104,6 +109,18 @@ describe('reviewed change (data-model.md "Derived values")', () => {
     expect(isReviewedChange(change(2, '2026-12-02T00:00:00Z'), byChange)).toBe(
       false,
     );
+  });
+
+  it('is never a bot change, even with an AI review round (FR-021)', () => {
+    expect(
+      isReviewedChange(change(1, '2026-12-02T00:00:00Z', 'bot'), byChange),
+    ).toBe(false);
+  });
+
+  it('can be a change opened by a person', () => {
+    expect(
+      isReviewedChange(change(1, '2026-12-02T00:00:00Z', 'person'), byChange),
+    ).toBe(true);
   });
 });
 

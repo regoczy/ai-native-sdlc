@@ -1,3 +1,4 @@
+import { isBotChange } from './derived-delivery';
 import type {
   AiReviewRoundFact,
   ChangeFact,
@@ -34,20 +35,25 @@ export function aiReviewRoundsByChange(
 
 /**
  * Whether a change is reviewed: the AI reviewer reviewed at least one of its
- * commits.
+ * commits, and the change was not opened by a bot.
  *
  * @remarks
- * Rule: specs/001-delivery-metrics/data-model.md, "Derived values".
+ * Rule: specs/001-delivery-metrics/data-model.md, "Derived values". A bot
+ * change is never reviewed, even with a round, because bot changes are left
+ * out of every metric (FR-021).
  *
  * @param change - The change.
  * @param roundsByChange - The result of {@link aiReviewRoundsByChange} for all rounds.
- * @returns `true` if the change has at least one AI review round.
+ * @returns `true` if the change is not a bot change and has at least one AI review round.
  */
 export function isReviewedChange(
   change: ChangeFact,
   roundsByChange: ReadonlyMap<number, readonly AiReviewRoundFact[]>,
 ): boolean {
-  return (roundsByChange.get(change.prNumber)?.length ?? 0) > 0;
+  return (
+    !isBotChange(change) &&
+    (roundsByChange.get(change.prNumber)?.length ?? 0) > 0
+  );
 }
 
 /**

@@ -251,7 +251,7 @@ Calculated in `libs/metrics`, not stored:
 | Deployment is **failed** | At least one incident has `caused_by_run_number` equal to its run number. |
 | Incident link is **broken** | `caused_by_run_number` is null, or names no stored deployment. The incident is excluded from change fail rate and recovery time. |
 | Unplanned deployment link is **broken** | `resolves_incident_number` names no stored incident. The deployment is excluded from deployment rework rate. |
-| Change is **reviewed** | It has at least one `ai_review_round`. |
+| Change is **reviewed** | It has at least one `ai_review_round`, and its `author_type` is not `bot`. |
 | Change has **incomplete AI review data** | At least one of its rounds has a `result_status` other than `valid`. Excluded from the findings average. |
 | Finding is **escaped** | `source = 'human'`, and the change has an `ai_review_round` with the same `commit_sha` whose `first_submitted_at` is earlier than the finding's `raised_at`. The round's `result_status` does not matter. A finding with a null `commit_sha` is never escaped. |
 | Change is **followed by a fix** | Another change has a `change_fix_link` to it and was merged no more than 14 days after it. |
