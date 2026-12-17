@@ -297,7 +297,8 @@ Tooling notes for the scaffold:
 
 **Rationale**:
 
-- All charts are of one kind: up to 30 buckets, one series, de-emphasized points, gaps. A single component of this size is less than a chart library's configuration and gives full control over the de-emphasis and the accessible table.
+- All trend charts are of one kind: up to 30 buckets, one series, de-emphasized points, gaps. A single component of this size is less than a chart library's configuration and gives full control over the de-emphasis and the accessible table.
+- The comparison of AI-assisted and other changes (FR-014) is two bars per metric whose values are shown as text beside them. Its section draws the bars in HTML and CSS; it needs no chart component.
 - A chart library would be a new technology that needs an ADR under Principle VIII, for no requirement that needs it.
 
 **Alternatives considered**: *Chart.js or ECharts* (dependency and canvas accessibility work); *server-side rendering* (no need for one public page).

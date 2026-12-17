@@ -164,6 +164,14 @@ Rules:
   - For every warning, `count` is the number of affected items and `refs` names the first of them, so `count` minus the length of `refs` is the number of items that are not named.
   - The warnings about the traceability report describe the stored snapshot and do not follow the window. `traceability_report_unavailable` exists while the latest successful CI run on main has no readable report, so that `scenarioCoverage` describes an older commit; the affected item is the stored snapshot, so its count is 1 and `refs` names the commit that the snapshot describes, by the first 7 characters of its SHA. `unknown_scenario_id_in_tests` counts the unknown scenario IDs of the snapshot, and `refs` names them in character code order. Before the first report is read there is no snapshot and neither warning exists.
 - **Comparison** (FR-014): a metric is `available` only if both groups have a sample of at least 5 under that metric's own attribution rule; otherwise it is `no_comparison_group` and the page draws no chart for it.
+- **Display of the comparison**: the page shows the two metrics side by side, each under its name, and `note` below them whatever the status of the two comparisons (FR-016). Each metric follows its own status:
+
+  | Status | Shown as |
+  |---|---|
+  | `available` | The comparison chart: one horizontal bar per group, AI-assisted first, labelled "AI-assisted" and "Other changes", each with its value in the unit of the metric (hours for `changeLeadTime`, a percentage for `followUpFixRate`) and its sample size in changes. The bars of change lead time are scaled to the larger of the two values, the bars of the follow-up fix rate to 100%. |
+  | `no_comparison_group` | "no comparison group available", `reason` as the explanation, and the sample sizes of both groups in changes; no chart. |
+
+  The bars are drawn in HTML and CSS and only repeat the values that are shown as text.
 - **Attribution** follows [plan.md](../plan.md#window-attribution).
 - Metric definitions (FR-006) are not part of the response. They are constants in `libs/metrics` that the page imports, keyed by the same metric names.
 
