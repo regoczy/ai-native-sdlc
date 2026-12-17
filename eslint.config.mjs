@@ -35,6 +35,23 @@ const moduleBoundaries = {
 const seedApiImport = (file) =>
   `^\\.\\./\\.\\./\\.\\./apps/api/src/db/${file}$`;
 
+// Value imports from the indexes of the libraries, which bundle Zod (TODO-6).
+// A type import is erased and stays allowed.
+const indexValueImports = [
+  {
+    name: '@ai-native-sdlc/contracts',
+    allowTypeImports: true,
+    message:
+      'Import values from @ai-native-sdlc/contracts/without-zod, so that the page does not bundle Zod.',
+  },
+  {
+    name: '@ai-native-sdlc/metrics',
+    allowTypeImports: true,
+    message:
+      'Import values from @ai-native-sdlc/metrics/definitions, so that the page does not bundle Zod.',
+  },
+];
+
 export default [
   ...nx.configs['flat/base'],
   ...nx.configs['flat/typescript'],
@@ -145,26 +162,34 @@ export default [
     // The page and the metric definitions it loads must not bundle Zod
     // (TODO-6). They import values from the libraries only through the
     // entry points without Zod; a type import from an index is erased and
-    // stays allowed. libs/metrics/src/lib/dashboard.ts builds the response
-    // with the schemas and is not loaded by the page.
-    files: ['apps/web/src/**/*.ts', 'libs/metrics/src/lib/**/*.ts'],
+    // stays allowed.
+    files: ['apps/web/src/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { paths: indexValueImports },
+      ],
+    },
+  },
+  {
+    // The same for the modules that @ai-native-sdlc/metrics/definitions
+    // reaches, the entry point included. They also must not import
+    // lib/dashboard.ts, which builds the response with the schemas and is
+    // not loaded by the page.
+    files: ['libs/metrics/src/lib/**/*.ts', 'libs/metrics/src/definitions.ts'],
     ignores: ['**/*.spec.ts', 'libs/metrics/src/lib/dashboard.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
         {
-          paths: [
+          paths: indexValueImports,
+          patterns: [
             {
-              name: '@ai-native-sdlc/contracts',
+              regex: '(^|/)dashboard$',
               allowTypeImports: true,
               message:
-                'Import values from @ai-native-sdlc/contracts/without-zod, so that the page does not bundle Zod.',
-            },
-            {
-              name: '@ai-native-sdlc/metrics',
-              allowTypeImports: true,
-              message:
-                'Import values from @ai-native-sdlc/metrics/definitions, so that the page does not bundle Zod.',
+                'lib/dashboard.ts uses the Zod schemas; the metric definitions must not import its values.',
             },
           ],
         },
