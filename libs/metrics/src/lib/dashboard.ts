@@ -93,10 +93,9 @@ function incidentItem(incident: IncidentFact): AffectedItem {
 }
 
 /**
- * The reference of an unreadable AI review result in a data-quality warning:
- * its change.
+ * The reference of a change in a data-quality warning.
  *
- * @param change - The change the AI review round belongs to.
+ * @param change - The change.
  * @returns The change as a warning names it, for example `#116`, ordered by
  * its merge time.
  */
@@ -117,9 +116,9 @@ function changeItem(change: ChangeFact): AffectedItem {
  * quality", and data-model.md "Derived values". The deployment warnings count
  * the deployments whose deployment time is in the window, and the incident
  * warnings the incidents opened in the window. `ai_review_result_unreadable`
- * counts the AI review rounds with a missing or invalid result block of the
- * reviewed changes merged in the window, and names each of their changes
- * once. A warning exists only for a problem that occurs; the warnings follow
+ * counts the changes merged in the window with incomplete AI review data,
+ * each once, however many of its rounds have a missing or invalid result
+ * block. A warning exists only for a problem that occurs; the warnings follow
  * the order of `DataQualityCode`, and the references of a warning are oldest
  * first and stop at {@link MAX_DATA_QUALITY_REFS}.
  *
@@ -172,15 +171,10 @@ function windowedDataQuality(
   const roundsByChange = aiReviewRoundsByChange(facts.aiReviewRounds);
   for (const change of facts.changes) {
     if (
-      !isInWindow(window, change.mergedAt) ||
-      !isReviewedChange(change, roundsByChange)
+      isInWindow(window, change.mergedAt) &&
+      hasIncompleteAiReviewData(change, roundsByChange)
     ) {
-      continue;
-    }
-    for (const round of roundsByChange.get(change.prNumber) ?? []) {
-      if (round.resultStatus !== 'valid') {
-        add('ai_review_result_unreadable', changeItem(change));
-      }
+      add('ai_review_result_unreadable', changeItem(change));
     }
   }
 
@@ -189,14 +183,12 @@ function windowedDataQuality(
     if (items === undefined) {
       return [];
     }
-    const ordered = [...items]
+    const refs = [...items]
       .sort(
         (a, b) => a.time.getTime() - b.time.getTime() || a.number - b.number,
       )
+      .slice(0, MAX_DATA_QUALITY_REFS)
       .map((item) => item.ref);
-    // A change with several unreadable rounds is counted once per round and
-    // named once.
-    const refs = [...new Set(ordered)].slice(0, MAX_DATA_QUALITY_REFS);
     return [{ code, count: items.length, refs }];
   });
 }

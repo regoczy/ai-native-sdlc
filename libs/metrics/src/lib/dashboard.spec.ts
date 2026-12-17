@@ -434,17 +434,34 @@ describe('computeDashboard', () => {
     ).toBe(3);
   });
 
-  it('warns about the unreadable AI review results of the window: it counts the rounds and names each change once, oldest merge first', () => {
+  it('warns about the unreadable AI review results of the window: it counts and names each change once, oldest merge first', () => {
+    // #3 has two unreadable rounds and is counted once.
     expect(computeDashboard(reviewFacts, asOf, 7).dataQuality).toContainEqual({
       code: 'ai_review_result_unreadable',
-      count: 3,
+      count: 2,
       refs: ['#3', '#5'],
     });
     expect(computeDashboard(reviewFacts, asOf, 30).dataQuality).toContainEqual({
       code: 'ai_review_result_unreadable',
-      count: 4,
+      count: 3,
       refs: ['#1', '#3', '#5'],
     });
+  });
+
+  it('counts the same changes in the warning about unreadable AI review results as in the context value', () => {
+    for (const days of [7, 30, 90] as const) {
+      const { context, dataQuality } = computeDashboard(
+        reviewFacts,
+        asOf,
+        days,
+      );
+
+      expect(
+        dataQuality.find(
+          (warning) => warning.code === 'ai_review_result_unreadable',
+        )?.count,
+      ).toBe(context.changesWithIncompleteAiReviewData);
+    }
   });
 
   it('does not warn about an unreadable AI review result of a bot change', () => {

@@ -229,7 +229,7 @@ describe('dashboardResponseSchema', () => {
     const dataQuality = [
       warning,
       { code: 'incident_unknown_deployment', count: 1, refs: ['#142'] },
-      { code: 'ai_review_result_unreadable', count: 3, refs: ['#116', '#122'] },
+      { code: 'ai_review_result_unreadable', count: 2, refs: ['#116', '#122'] },
       { code: 'traceability_report_unavailable', count: 1, refs: [] },
       { code: 'unknown_scenario_id_in_tests', count: 1, refs: ['001/US2-AS9'] },
     ];

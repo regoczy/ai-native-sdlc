@@ -26,7 +26,15 @@ todos:
       failed in "nx run-many -t lint typecheck test --skip-nx-cache", then passed
       in the next two runs of the same command and in three runs on its own. The
       output of the failed run was not kept, so the failing test is not known.
-      The failure appeared only while other tasks ran in parallel.
+      The failure appeared only while other tasks ran in parallel. Seen again
+      on 2026-12-17 (UTC) during T059, in the same command: "ConfigModule >
+      provides the configuration parsed from the environment"
+      (config.module.spec.ts) and "DbModule > provides a Kysely instance
+      without connecting to the database" (db.module.spec.ts) failed with
+      "Test timed out in 5000ms" after about 5.3 s each; api:test on its own
+      passed right after. Both tests compile a Nest testing module and use no
+      database, so the cause looks like a slow first import under parallel
+      load, not the tests themselves.
     logged: 2026-12-15
   - id: TODO-3
     title: The AI reviewer cannot read an answer to a finding that has no line
