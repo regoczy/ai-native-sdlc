@@ -331,6 +331,9 @@ describe('aiReviewFindingsDefinition (FR-006, FR-009)', () => {
       /raises again in a later round is counted again/,
     );
     expect(limitations).toMatch(/model, its effort, and its prompt/);
+    expect(limitations).toMatch(
+      /without a workflow version.*the merge date of ADR-0009 is the boundary/,
+    );
     expect(limitations).toMatch(/crafted pull request/);
   });
 

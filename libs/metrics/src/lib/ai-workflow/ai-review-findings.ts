@@ -36,7 +36,7 @@ export const aiReviewFindingsDefinition = {
   },
   limitations: [
     'A finding that the AI reviewer raises again in a later round is counted again.',
-    'What the AI reviewer finds depends on its model, its effort, and its prompt. A change of these changes what the metric measures. The version comparison separates the periods only if the workflow version changes; the model and the effort changed together with the version from v1 to v2.',
+    'What the AI reviewer finds depends on its model, its effort, and its prompt. A change of these changes what the metric measures. The version comparison separates the periods only if the workflow version changes; the model and the effort changed together with the version from v1 to v2 (ADR-0009). A reviewed change without a workflow version, such as a change of a person or one marked only by the ai-assisted label, is in no version; for such changes the merge date of ADR-0009 is the boundary.',
     'The AI reviewer reads untrusted pull request content, so a crafted pull request could influence the result block it writes. Only blocks in reviews from the configured reviewer account are read, which stops direct forgery but not this indirect path.',
   ],
   minSampleSize: MIN_SAMPLE_SIZE,
