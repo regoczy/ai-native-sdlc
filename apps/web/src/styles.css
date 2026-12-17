@@ -137,6 +137,28 @@ body {
   gap: var(--space-3);
 }
 
+/* AI workflow section (tasks.md T060) */
+
+.ai-workflow-section {
+  margin-top: var(--space-5);
+}
+
+.ai-workflow-section__title {
+  margin: 0 0 var(--space-3);
+  font-size: 1.25rem;
+}
+
+.ai-workflow-section__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-3);
+}
+
+.ai-workflow-section__context {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
 /* Metric card (tasks.md T039) */
 
 .metric-card {
@@ -192,6 +214,30 @@ body {
 .metric-card__sample {
   color: var(--color-text-muted);
   font-size: 0.875rem;
+}
+
+.metric-card__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.metric-card__detail {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.metric-card__detail dt {
+  color: var(--color-text-muted);
+}
+
+.metric-card__detail dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
 /* Definition panel (tasks.md T041) */

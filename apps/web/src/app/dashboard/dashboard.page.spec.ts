@@ -20,6 +20,14 @@ const noData: Metric = {
   trend: [],
 };
 
+/** An AI workflow metric without data. */
+const noAiWorkflowData = {
+  ...noData,
+  unit: 'ratio',
+  sampleOf: 'changes',
+  attribution: 'merge_time',
+};
+
 /** A response with the fields that the page shows. */
 const response = {
   meta: {
@@ -33,6 +41,21 @@ const response = {
     failedDeploymentRecoveryTime: noData,
     changeFailRate: noData,
     deploymentReworkRate: noData,
+  },
+  aiWorkflow: {
+    aiAssistedShare: { ...noAiWorkflowData, count: 0 },
+    aiReviewFindings: {
+      ...noAiWorkflowData,
+      unit: 'per_change',
+      bySeverity: { high: 0, medium: 0, low: 0, unspecified: 0 },
+    },
+    reviewFixRounds: { ...noAiWorkflowData, unit: 'per_change', max: null },
+    aiReviewEscapeRate: { ...noAiWorkflowData, findingCount: 0 },
+    followUpFixRate: {
+      ...noAiWorkflowData,
+      attribution: 'observation_end',
+      underObservation: { count: 0, alreadyFixed: 0 },
+    },
   },
   context: { botChangesExcluded: 0, awaitingDeployment: [], openIncidents: 0 },
   dataQuality: [],
@@ -104,6 +127,20 @@ describe('DashboardPage', () => {
     ).toHaveLength(5);
   });
 
+  it('shows the AI workflow section after the delivery section once the data arrives', async () => {
+    expect(page().querySelector('app-ai-workflow-section')).toBeNull();
+
+    dashboardRequest().flush(response);
+    await fixture.whenStable();
+
+    expect(
+      page().querySelectorAll('app-ai-workflow-section app-metric-card'),
+    ).toHaveLength(5);
+    expect(
+      page().querySelector('app-delivery-section + app-ai-workflow-section'),
+    ).not.toBeNull();
+  });
+
   it('shows the context panel once the data arrives', async () => {
     expect(page().querySelector('app-context-panel')).toBeNull();
 
@@ -125,6 +162,7 @@ describe('DashboardPage', () => {
     );
     expect(page().querySelector('[role="status"]')).toBeNull();
     expect(page().querySelector('app-delivery-section')).toBeNull();
+    expect(page().querySelector('app-ai-workflow-section')).toBeNull();
     expect(page().querySelector('app-context-panel')).toBeNull();
   });
 

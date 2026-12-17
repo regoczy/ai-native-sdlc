@@ -1,0 +1,36 @@
+<section class="ai-workflow-section" aria-labelledby="ai-workflow-title">
+  <h2 class="ai-workflow-section__title" id="ai-workflow-title">AI workflow</h2>
+  <div class="ai-workflow-section__cards">
+    @for (item of metrics(); track item.name) {
+      <app-metric-card
+        [attr.data-metric]="item.name"
+        [metric]="item.metric"
+        [definition]="item.definition"
+        [noDataText]="item.noDataText"
+      >
+        @if (item.name === 'aiAssistedShare') {
+          <p class="ai-workflow-section__context">
+            Context for the other metrics.
+          </p>
+        }
+        @if (item.details.length > 0) {
+          <dl class="metric-card__details">
+            @for (detail of item.details; track detail.id) {
+              <div class="metric-card__detail" [attr.data-detail]="detail.id">
+                <dt>{{ detail.label }}</dt>
+                <dd>{{ detail.value }}</dd>
+              </div>
+            }
+          </dl>
+        }
+        @if (item.metric.trend.length > 0) {
+          <app-trend-chart
+            [buckets]="item.metric.trend"
+            [label]="item.trendLabel"
+            [formatValue]="item.formatTrendValue"
+          />
+        }
+      </app-metric-card>
+    }
+  </div>
+</section>
