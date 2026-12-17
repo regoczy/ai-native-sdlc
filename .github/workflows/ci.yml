@@ -18,8 +18,10 @@ jobs:
 
     services:
       # The database for integration tests, with the values of deploy/compose.dev.yml.
+      # The image is the Docker Official Image from its mirror on Amazon ECR Public:
+      # anonymous pulls from Docker Hub fail on the shared runners with rate limits.
       db:
-        image: postgres:18-alpine
+        image: public.ecr.aws/docker/library/postgres:18-alpine
         env:
           POSTGRES_USER: metrics
           POSTGRES_PASSWORD: metrics
@@ -71,9 +73,10 @@ jobs:
 
     services:
       # The database of the API and the seed loader, with the values of
-      # deploy/compose.dev.yml.
+      # deploy/compose.dev.yml. The image comes from the ECR Public mirror, as in
+      # the job above.
       db:
-        image: postgres:18-alpine
+        image: public.ecr.aws/docker/library/postgres:18-alpine
         env:
           POSTGRES_USER: metrics
           POSTGRES_PASSWORD: metrics
