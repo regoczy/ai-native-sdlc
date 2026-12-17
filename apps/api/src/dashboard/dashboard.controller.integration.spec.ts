@@ -7,12 +7,22 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { type Insertable, sql } from 'kysely';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { configureApp } from '../app';
 import { AppModule } from '../app.module';
 import { APP_CONFIG } from '../config/config.module';
 import { TEST_CONFIG } from '../config/testing';
 import type { CollectionRunTable, DeploymentTable } from '../db/tables';
+import { FactsRepository } from './facts.repository';
 import { createTestDatabase, type TestDatabase } from '../db/testing';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -77,6 +87,10 @@ describe('GET /api/v1/dashboard', () => {
   afterAll(async () => {
     await app.close();
     await database.destroy();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   beforeEach(async () => {
@@ -315,9 +329,33 @@ describe('GET /api/v1/dashboard', () => {
     expect(first.headers['cache-control']).toBe('public, max-age=60');
     const etag = first.headers['etag'];
     expect(etag).toEqual(expect.any(String));
-    await request(server)
+    const notModified = await request(server)
       .get('/api/v1/dashboard')
       .set('If-None-Match', etag as string)
       .expect(304);
+    expect(notModified.headers['cache-control']).toBe('public, max-age=60');
+  });
+
+  it('answers 400 with Cache-Control no-store, so that no cache keeps the error', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/dashboard?window=14')
+      .expect(400);
+
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
+  it('answers 500 with Cache-Control no-store when the facts cannot be read', async () => {
+    vi.spyOn(app.get(FactsRepository), 'read').mockRejectedValue(
+      new Error('connect ECONNREFUSED'),
+    );
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/dashboard')
+      .expect(500);
+
+    expect(errorResponseSchema.parse(response.body).error.code).toBe(
+      'internal_server_error',
+    );
+    expect(response.headers['cache-control']).toBe('no-store');
   });
 });

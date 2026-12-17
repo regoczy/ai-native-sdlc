@@ -6,9 +6,10 @@ import {
   BadRequestException,
   Controller,
   Get,
-  Header,
   Query,
+  UseInterceptors,
 } from '@nestjs/common';
+import { PublicCacheInterceptor } from '../http/public-cache.interceptor';
 import { DashboardService } from './dashboard.service';
 
 /**
@@ -18,7 +19,8 @@ import { DashboardService } from './dashboard.service';
  * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md. The endpoint
  * is public and read-only and needs no sign-in (FR-027). Express adds a weak
  * `ETag` to every response and answers a matching `If-None-Match` with `304`;
- * the controller adds `Cache-Control`.
+ * {@link PublicCacheInterceptor} sets `Cache-Control`: public on success,
+ * `no-store` on an error.
  */
 @Controller('v1/dashboard')
 export class DashboardController {
@@ -35,7 +37,7 @@ export class DashboardController {
    * or repeated.
    */
   @Get()
-  @Header('Cache-Control', 'public, max-age=60')
+  @UseInterceptors(PublicCacheInterceptor)
   async dashboard(@Query() query: unknown): Promise<DashboardResponse> {
     const parsed = windowQuerySchema.safeParse(query);
     if (!parsed.success) {
