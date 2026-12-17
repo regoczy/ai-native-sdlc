@@ -9,6 +9,7 @@
  * @packageDocumentation
  */
 export * from './lib/ai-workflow/ai-assisted-share';
+export * from './lib/ai-workflow/ai-review-escape-rate';
 export * from './lib/ai-workflow/ai-review-findings';
 export * from './lib/ai-workflow/review-fix-rounds';
 export * from './lib/dashboard';
