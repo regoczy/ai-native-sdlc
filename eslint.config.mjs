@@ -172,6 +172,43 @@ export default [
     },
   },
   {
+    // The entry point without Zod and the module behind it must stay free of
+    // Zod (TODO-6): window-and-status.ts imports nothing, and without-zod.ts
+    // only that module.
+    files: ['libs/contracts/src/lib/dashboard/window-and-status.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '.*',
+              message:
+                'window-and-status.ts imports nothing, so that @ai-native-sdlc/contracts/without-zod stays free of Zod.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['libs/contracts/src/without-zod.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(?!\\./lib/dashboard/window-and-status$)',
+              message:
+                'The entry point without Zod exports only lib/dashboard/window-and-status.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // libs/metrics has no I/O. The module-boundary rule does not check Node.js
     // built-in modules, so they are forbidden here.
     files: ['libs/metrics/**/*.ts'],
