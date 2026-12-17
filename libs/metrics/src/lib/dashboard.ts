@@ -1,13 +1,21 @@
 import {
+  aiWorkflowSchema,
   dataQualityCodeSchema,
   deliverySchema,
   MAX_DATA_QUALITY_REFS,
+  traceabilitySchema,
   type DashboardContext,
   type DashboardResponse,
   type DataQualityCode,
   type DataQualityWarning,
   type WindowDays,
 } from '@ai-native-sdlc/contracts';
+import { aiAssistedShare } from './ai-workflow/ai-assisted-share';
+import { aiReviewEscapeRate } from './ai-workflow/ai-review-escape-rate';
+import { aiReviewFindings } from './ai-workflow/ai-review-findings';
+import { followUpFixRate } from './ai-workflow/follow-up-fix-rate';
+import { reviewFixRounds } from './ai-workflow/review-fix-rounds';
+import { aiAssistedComparison } from './comparison';
 import { changeFailRate } from './delivery/change-fail-rate';
 import { changeLeadTime } from './delivery/change-lead-time';
 import { deploymentFrequency } from './delivery/deployment-frequency';
@@ -20,7 +28,20 @@ import {
   isUnplannedLinkBroken,
   withoutBotChanges,
 } from './derived-delivery';
-import type { DeploymentFact, Facts, IncidentFact } from './facts';
+import {
+  aiReviewRoundsByChange,
+  hasIncompleteAiReviewData,
+  isReviewedChange,
+} from './derived-review';
+import type {
+  ChangeFact,
+  DeploymentFact,
+  Facts,
+  IncidentFact,
+  TraceabilitySnapshotFact,
+} from './facts';
+import { scenarioCoverage } from './traceability/scenario-coverage';
+import { specReferenceShare } from './traceability/spec-reference-share';
 import { isInWindow, windowEndingAt, type MetricWindow } from './windows';
 
 /**
@@ -33,13 +54,16 @@ import { isInWindow, windowEndingAt, type MetricWindow } from './windows';
  */
 export type DashboardMetrics = Omit<DashboardResponse, 'meta'>;
 
+/** The length of a commit SHA as a data-quality warning names it. */
+const SHORT_SHA_LENGTH = 7;
+
 /** An item that a data-quality warning names, with the time that orders it. */
 interface AffectedItem {
   /** The reference shown to visitors, for example `deploy-57` or `#142`. */
   readonly ref: string;
   /** The time by which the references are ordered, oldest first. */
   readonly time: Date;
-  /** The run or issue number, which orders items with the same time. */
+  /** The run, issue, or pull request number, which orders items with the same time. */
   readonly number: number;
 }
 
@@ -72,24 +96,45 @@ function incidentItem(incident: IncidentFact): AffectedItem {
 }
 
 /**
- * The data-quality warnings about deployment records and links in a window.
+ * The reference of a change in a data-quality warning.
+ *
+ * @param change - The change.
+ * @returns The change as a warning names it, for example `#116`, ordered by
+ * its merge time.
+ */
+function changeItem(change: ChangeFact): AffectedItem {
+  return {
+    ref: `#${change.prNumber}`,
+    time: change.mergedAt,
+    number: change.prNumber,
+  };
+}
+
+/**
+ * The data-quality warnings that follow the window: those about deployment
+ * records and links, and the one about unreadable AI review results.
  *
  * @remarks
  * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md, "Data
  * quality", and data-model.md "Derived values". The deployment warnings count
  * the deployments whose deployment time is in the window, and the incident
- * warnings the incidents opened in the window. A warning exists only for a
- * problem that occurs; the warnings follow the order of `DataQualityCode`,
- * and the references of a warning are oldest first and stop at
- * {@link MAX_DATA_QUALITY_REFS}. T059 adds the warnings about AI review
- * results and the traceability report.
+ * warnings the incidents opened in the window. `ai_review_result_unreadable`
+ * counts the changes merged in the window with incomplete AI review data,
+ * each once, however many of its rounds have a missing or invalid result
+ * block. A warning exists only for a problem that occurs; the warnings follow
+ * the order of `DataQualityCode`, and the references of a warning are oldest
+ * first and stop at {@link MAX_DATA_QUALITY_REFS}.
  *
- * @param facts - The deployments and the incidents.
+ * @param facts - The changes, their AI review rounds, the deployments, and
+ * the incidents.
  * @param window - The window.
  * @returns One warning per code that has affected items.
  */
-function deliveryDataQuality(
-  facts: Pick<Facts, 'deployments' | 'incidents'>,
+function windowedDataQuality(
+  facts: Pick<
+    Facts,
+    'changes' | 'aiReviewRounds' | 'deployments' | 'incidents'
+  >,
   window: MetricWindow,
 ): DataQualityWarning[] {
   const runNumbers = new Set(
@@ -126,6 +171,15 @@ function deliveryDataQuality(
       add('incident_unknown_deployment', incidentItem(incident));
     }
   }
+  const roundsByChange = aiReviewRoundsByChange(facts.aiReviewRounds);
+  for (const change of facts.changes) {
+    if (
+      isInWindow(window, change.mergedAt) &&
+      hasIncompleteAiReviewData(change, roundsByChange)
+    ) {
+      add('ai_review_result_unreadable', changeItem(change));
+    }
+  }
 
   return dataQualityCodeSchema.options.flatMap((code) => {
     const items = affected.get(code);
@@ -143,33 +197,88 @@ function deliveryDataQuality(
 }
 
 /**
- * The delivery context values of the dashboard response.
+ * The data-quality warnings about the traceability report.
  *
  * @remarks
- * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md and spec.md,
- * edge cases. `botChangesExcluded` counts the bot changes merged in the
- * window (FR-021). `awaitingDeployment` lists every non-bot change awaiting
- * deployment, in ascending order, and `openIncidents` counts every incident
- * that is still open; neither depends on the window.
+ * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md, "Data
+ * quality", and contracts/traceability-report.md "Consumer behavior". The
+ * warnings describe the stored snapshot and do not follow the window.
+ * The item that `traceability_report_unavailable` affects is the snapshot,
+ * which describes an older commit: the count is 1, and the reference is the
+ * first {@link SHORT_SHA_LENGTH} characters of the commit of the snapshot.
+ * `unknown_scenario_id_in_tests` counts the unknown scenario IDs and names
+ * them in character code order, at most {@link MAX_DATA_QUALITY_REFS}.
  *
- * @param facts - The changes and the incidents.
+ * @param snapshot - The snapshot, or `null` before the first report.
+ * @returns The warnings that apply, in the order of `DataQualityCode`.
+ */
+function traceabilityDataQuality(
+  snapshot: TraceabilitySnapshotFact | null,
+): DataQualityWarning[] {
+  if (snapshot === null) {
+    return [];
+  }
+  const warnings: DataQualityWarning[] = [];
+  if (!snapshot.reportAvailable) {
+    warnings.push({
+      code: 'traceability_report_unavailable',
+      count: 1,
+      refs: [snapshot.commitSha.slice(0, SHORT_SHA_LENGTH)],
+    });
+  }
+  // The default sort compares UTF-16 code units: the character code order of
+  // the traceability report, whatever order the facts come in.
+  const unknownIds = [...new Set(snapshot.unknownScenarioIds)].sort();
+  if (unknownIds.length > 0) {
+    warnings.push({
+      code: 'unknown_scenario_id_in_tests',
+      count: unknownIds.length,
+      refs: unknownIds.slice(0, MAX_DATA_QUALITY_REFS),
+    });
+  }
+  return warnings;
+}
+
+/**
+ * The context values of the dashboard response.
+ *
+ * @remarks
+ * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md, "Context",
+ * and spec.md, edge cases. `botChangesExcluded` counts the bot changes merged
+ * in the window (FR-021). `awaitingDeployment` lists every non-bot change
+ * awaiting deployment, in ascending order, and `openIncidents` counts every
+ * incident that is still open; neither depends on the window.
+ * `changesWithoutAiReview` counts the non-bot changes merged in the window
+ * that are not reviewed, and `changesWithIncompleteAiReviewData` the reviewed
+ * changes merged in the window with incomplete AI review data.
+ *
+ * @param facts - The changes, their AI review rounds, and the incidents.
  * @param window - The window.
  * @returns The context values.
  */
-function deliveryContext(
-  facts: Pick<Facts, 'changes' | 'incidents'>,
+function contextValues(
+  facts: Pick<Facts, 'changes' | 'aiReviewRounds' | 'incidents'>,
   window: MetricWindow,
 ): DashboardContext {
+  const nonBotChanges = withoutBotChanges(facts.changes);
   const awaiting = new Set(
-    withoutBotChanges(facts.changes)
-      .filter(isAwaitingDeployment)
-      .map((change) => change.prNumber),
+    nonBotChanges.filter(isAwaitingDeployment).map((change) => change.prNumber),
   );
+  const merged = nonBotChanges.filter((change) =>
+    isInWindow(window, change.mergedAt),
+  );
+  const roundsByChange = aiReviewRoundsByChange(facts.aiReviewRounds);
   return {
     botChangesExcluded: facts.changes.filter(
       (change) => isBotChange(change) && isInWindow(window, change.mergedAt),
     ).length,
     awaitingDeployment: [...awaiting].sort((a, b) => a - b),
+    changesWithoutAiReview: merged.filter(
+      (change) => !isReviewedChange(change, roundsByChange),
+    ).length,
+    changesWithIncompleteAiReviewData: merged.filter((change) =>
+      hasIncompleteAiReviewData(change, roundsByChange),
+    ).length,
     openIncidents: facts.incidents.filter(
       (incident) => incident.closedAt === null,
     ).length,
@@ -177,14 +286,16 @@ function deliveryContext(
 }
 
 /**
- * The dashboard for one window: the delivery metrics, the context values,
- * and the data-quality warnings.
+ * The dashboard for one window: the delivery, AI workflow, and traceability
+ * metrics, the comparison of AI-assisted and other changes, the context
+ * values, and the data-quality warnings.
  *
  * @remarks
  * Rules: specs/001-delivery-metrics/research.md R15 and
  * contracts/dashboard-api.md, "`GET /api/v1/dashboard`". The function is pure:
  * it reads only its arguments and does not change them. Each metric leaves
- * the bot changes out itself (FR-021).
+ * the bot changes out itself (FR-021). Scenario coverage is a snapshot and
+ * the same for every window.
  *
  * @param facts - The stored facts of the 120 days before `asOf` and the older
  * rows they refer to (data-model.md, "Facts read for the dashboard").
@@ -192,8 +303,8 @@ function deliveryContext(
  * successful collection run, or the request time before the first one.
  * @param days - The length of the window.
  * @returns Every section of the dashboard response except `meta`.
- * @throws Error if a delivery metric breaks the response schema, which is a
- * defect of the library.
+ * @throws Error if a metric breaks the response schema, which is a defect of
+ * the library.
  */
 export function computeDashboard(
   facts: Facts,
@@ -211,7 +322,24 @@ export function computeDashboard(
       changeFailRate: changeFailRate(facts, window),
       deploymentReworkRate: deploymentReworkRate(facts, window),
     }),
-    context: deliveryContext(facts, window),
-    dataQuality: deliveryDataQuality(facts, window),
+    aiWorkflow: aiWorkflowSchema.parse({
+      aiAssistedShare: aiAssistedShare(facts, window),
+      aiReviewFindings: aiReviewFindings(facts, window),
+      reviewFixRounds: reviewFixRounds(facts, window),
+      aiReviewEscapeRate: aiReviewEscapeRate(facts, window),
+      followUpFixRate: followUpFixRate(facts, window),
+    }),
+    traceability: traceabilitySchema.parse({
+      specReferenceShare: specReferenceShare(facts, window),
+      scenarioCoverage: scenarioCoverage(facts),
+    }),
+    comparison: aiAssistedComparison(facts, window),
+    context: contextValues(facts, window),
+    // Both lists follow the order of `DataQualityCode`, and the codes of the
+    // traceability report are its last ones.
+    dataQuality: [
+      ...windowedDataQuality(facts, window),
+      ...traceabilityDataQuality(facts.traceabilitySnapshot),
+    ],
   };
 }

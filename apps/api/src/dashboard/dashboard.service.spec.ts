@@ -83,12 +83,26 @@ describe('DashboardService', () => {
 
     expect(dashboardResponseSchema.parse(response)).toEqual(response);
     expect(response.meta.asOf).toBeNull();
-    expect(
-      Object.values(response.delivery).map((metric) => metric.status),
-    ).toEqual(['no_data', 'no_data', 'no_data', 'no_data', 'no_data']);
+    const metrics = [
+      ...Object.values(response.delivery),
+      ...Object.values(response.aiWorkflow),
+      ...Object.values(response.traceability),
+    ];
+    expect(metrics).toHaveLength(12);
+    for (const metric of metrics) {
+      expect(metric.status).toBe('no_data');
+    }
+    expect(response.comparison.changeLeadTime.status).toBe(
+      'no_comparison_group',
+    );
+    expect(response.comparison.followUpFixRate.status).toBe(
+      'no_comparison_group',
+    );
     expect(response.context).toEqual({
       botChangesExcluded: 0,
       awaitingDeployment: [],
+      changesWithoutAiReview: 0,
+      changesWithIncompleteAiReviewData: 0,
       openIncidents: 0,
     });
     expect(response.dataQuality).toEqual([]);

@@ -77,8 +77,8 @@ type DashboardResponse = {
   context: {
     botChangesExcluded: number;             // merged in the window
     awaitingDeployment: number[];           // pull request numbers of all non-bot changes awaiting deployment at asOf; not windowed
-    changesWithoutAiReview: number;         // merged in the window
-    changesWithIncompleteAiReviewData: number;
+    changesWithoutAiReview: number;         // non-bot changes merged in the window that are not reviewed
+    changesWithIncompleteAiReviewData: number;   // reviewed changes merged in the window
     openIncidents: number;                  // all incidents open at asOf; not windowed
   };
   dataQuality: Array<{
@@ -138,7 +138,12 @@ Rules:
 
   `deploymentFrequency` and `changeFailRate` count all deployments, so they are `no_data` only in the first situation.
 - **Trend**: daily buckets for 7 and 30 days; 7-day buckets counted back from the window end for 90 days (13 buckets, the oldest marked `partial`). The bucket that contains `asOf` is `partial`. For `deploymentFrequency` the bucket value is the number of deployments and `lowSample` is always `false`.
-- **Data quality**: a warning exists only for a problem that occurs. The warnings about deployment records and links follow the window: `deployment_record_missing`, `deployment_record_invalid`, and `unplanned_deployment_not_incident` count the deployments whose deployment time is in the window, and `incident_missing_deployment` and `incident_unknown_deployment` count the incidents opened in the window. `refs` names the affected items oldest first (`deploy-<run number>` for a deployment, `#<issue number>` for an incident) and stops at 20.
+- **Context**: "reviewed" and "incomplete AI review data" are the derived values of [data-model.md](../data-model.md#derived-values). `changesWithoutAiReview` counts the non-bot changes merged in the window that are not reviewed. `changesWithIncompleteAiReviewData` counts the reviewed changes merged in the window that have incomplete AI review data. A bot change is in neither count; it is in `botChangesExcluded`.
+- **Data quality**: a warning exists only for a problem that occurs, and the warnings are in the order of `DataQualityCode`. `refs` stops at 20.
+  - The warnings about deployment records and links follow the window: `deployment_record_missing`, `deployment_record_invalid`, and `unplanned_deployment_not_incident` count the deployments whose deployment time is in the window, and `incident_missing_deployment` and `incident_unknown_deployment` count the incidents opened in the window. `refs` names the affected items oldest first (`deploy-<run number>` for a deployment, `#<issue number>` for an incident).
+  - `ai_review_result_unreadable` follows the window: it counts the changes that `changesWithIncompleteAiReviewData` counts, each change once, however many of its rounds have a missing or unreadable result block. `refs` names these changes (`#<pull request number>`) by merge time, oldest first.
+  - For every warning, `count` is the number of affected items and `refs` names the first of them, so `count` minus the length of `refs` is the number of items that are not named.
+  - The warnings about the traceability report describe the stored snapshot and do not follow the window. `traceability_report_unavailable` exists while the latest successful CI run on main has no readable report, so that `scenarioCoverage` describes an older commit; the affected item is the stored snapshot, so its count is 1 and `refs` names the commit that the snapshot describes, by the first 7 characters of its SHA. `unknown_scenario_id_in_tests` counts the unknown scenario IDs of the snapshot, and `refs` names them in character code order. Before the first report is read there is no snapshot and neither warning exists.
 - **Comparison** (FR-014): a metric is `available` only if both groups have a sample of at least 5 under that metric's own attribution rule; otherwise it is `no_comparison_group` and the page draws no chart for it.
 - **Attribution** follows [plan.md](../plan.md#window-attribution).
 - Metric definitions (FR-006) are not part of the response. They are constants in `libs/metrics` that the page imports, keyed by the same metric names.
