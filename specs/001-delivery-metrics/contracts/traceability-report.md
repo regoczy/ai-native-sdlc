@@ -73,8 +73,8 @@ The collector takes the latest successful run of the CI workflow on main (push e
 | Situation | Effect |
 |---|---|
 | Report valid and `commitSha` equals the run's commit | `acceptance_scenario` is replaced; `traceability_snapshot` is updated |
-| The run is the one already stored | Nothing is downloaded |
-| Artifact missing or expired, file invalid, or `commitSha` does not match | The stored snapshot is kept; data-quality warning `traceability_report_unavailable`; the collection run still succeeds |
+| The run is the one already stored: its commit is the commit of the stored snapshot | Nothing is downloaded; the stored report counts as available |
+| No successful run, artifact missing or expired, file invalid, `commitSha` does not match, or a test name contains the character U+0000, which the database cannot store | The stored snapshot is kept; data-quality warning `traceability_report_unavailable`; the collection run still succeeds |
 | `unknownScenarioIds` is not empty | Data-quality warning `unknown_scenario_id_in_tests` |
 
 The dashboard shows the commit and time of the snapshot next to the coverage value. Test names are shown as plain text.
