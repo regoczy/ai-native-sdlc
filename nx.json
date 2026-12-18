@@ -10,6 +10,11 @@
     ],
     "sharedGlobals": ["{workspaceRoot}/tsconfig.base.json"]
   },
+  "pluginsConfig": {
+    "@nx/js": {
+      "analyzeSourceFiles": true
+    }
+  },
   "plugins": [
     {
       "plugin": "@nx/eslint/plugin",
