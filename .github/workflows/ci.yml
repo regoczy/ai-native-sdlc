@@ -89,7 +89,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
-    # The values of .env.example, with the port of the service container above.
+    # The values of .env.example that the application reads, with the port of
+    # the service container above.
     # The Playwright configuration starts the API with the collector disabled;
     # the global setup migrates the database and loads the golden dataset.
     env:
