@@ -238,7 +238,7 @@ Each run reads:
 | Changes | Pull requests sorted by update time | Updated within the last 120 days; details only for merged ones |
 | Commits of a change | Pull request commits | First author date, `Assisted-by:` trailers, revert messages |
 | Reviews and review comments | Pull request reviews and comments | AI review rounds, human findings |
-| Incidents | Issues labelled `incident` | Updated within the last 120 days |
+| Incidents | Issues with and without the label `incident`, so that a removed label is seen | Updated within the last 120 days |
 | Deployments | Successful runs of the deploy workflow | Created within the last 120 days; record and commit range only for runs not yet stored |
 | Traceability report | Artifact of the latest successful CI run on main | Latest only |
 
