@@ -22,7 +22,7 @@ export type JsonArtifactResult<T> =
 
 /**
  * Downloads and validates the JSON document that a workflow run published as
- * an artifact (research.md R17).
+ * an artifact (research.md R11).
  *
  * @remarks
  * The archive is read in memory. An artifact that is absent, expired, or gone
