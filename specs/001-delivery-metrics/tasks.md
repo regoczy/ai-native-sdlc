@@ -203,7 +203,7 @@ Every metric task (T050 to T056) delivers the calculation, the exported definiti
 - [X] T066 [P] [US2] Add the end-to-end test `001/US2-AS2 shows the average and maximum review-fix rounds with a trend` in `apps/web-e2e/src/us2-as2-review-fix-rounds.spec.ts`
 - [X] T067 [P] [US2] Add the end-to-end test `001/US2-AS3 shows the AI review escape rate and the number of escaped findings` in `apps/web-e2e/src/us2-as3-escape-rate.spec.ts`
 - [X] T068 [P] [US2] Add the end-to-end test `001/US2-AS4 shows the spec reference share and the scenario coverage` in `apps/web-e2e/src/us2-as4-traceability.spec.ts`, including the commit of the coverage snapshot
-- [ ] T069 [P] [US2] Add the end-to-end test `001/US2-AS5 shows the share and count of AI-assisted changes as context` in `apps/web-e2e/src/us2-as5-ai-assisted-share.spec.ts`
+- [X] T069 [P] [US2] Add the end-to-end test `001/US2-AS5 shows the share and count of AI-assisted changes as context` in `apps/web-e2e/src/us2-as5-ai-assisted-share.spec.ts`
 - [ ] T070 [P] [US2] Add the end-to-end test `001/US2-AS6 compares AI-assisted and other changes side by side` in `apps/web-e2e/src/us2-as6-comparison.spec.ts` in the variant project with the `mixed` dataset: change lead time and follow-up fix rate for both groups, each with its sample size, and the note that the comparison shows correlation, not cause
 - [ ] T071 [P] [US2] Add the end-to-end test `001/US2-AS7 shows no comparison group available and no chart` in `apps/web-e2e/src/us2-as7-no-comparison-group.spec.ts` with the `base` dataset: the text, a short explanation, and no comparison chart in the page (SC-008)
 
