@@ -51,6 +51,8 @@ Expected: all pass; the traceability report lists every acceptance scenario of s
 
 The expected numbers for the golden dataset are hand-calculated and documented next to it (`tools/seed/golden/README.md`). "Matches" below means exactly equal to that document (SC-002).
 
+A step that loads a variant and reloads needs a response that the browser has not cached. The dashboard response carries `Cache-Control: public, max-age=60` ([contracts/dashboard-api.md](./contracts/dashboard-api.md)), so a reload within 60 seconds of the last request of the page for the same window shows the dataset that was loaded before, and nothing on the page says so. After loading a variant, either wait until 60 seconds have passed since the page last loaded its data and then reload, or close every private window and open the page in a new one (private windows of one browser share their cache).
+
 ### V1. Delivery metrics (US1)
 
 1. Open `http://localhost:4200`.
@@ -66,7 +68,7 @@ The expected numbers for the golden dataset are hand-calculated and documented n
 2. **Expect**: AI review findings per reviewed change with the severity distribution; mean and maximum review–fix rounds with a trend; escape rate with the number of escaped findings; spec reference share; scenario coverage with the commit of its snapshot; AI-assisted share with its count. All match the golden dataset (`001/US2-AS1` to `AS5`).
 3. **Expect**: follow-up fix rate shows the number of changes still under observation, and its definition states the 14-day lag.
 4. **Expect**: the comparison shows "no comparison group available" with an explanation and no chart, because the golden dataset has fewer than 5 changes that are not AI-assisted (`001/US2-AS7`, SC-008).
-5. Load the variant with a comparison group and reload:
+5. Load the variant with a comparison group and reload as described at the head of the validation scenarios:
 
    ```bash
    pnpm nx run seed:load -- --variant=mixed
@@ -77,7 +79,7 @@ The expected numbers for the golden dataset are hand-calculated and documented n
 ### V3. Freshness, refresh, and audit (US3)
 
 1. **Expect** on the dashboard: "last updated" equals the completion time of the seeded successful run (`001/US3-AS1`).
-2. Load the stale variant and reload:
+2. Load the stale variant and reload as described at the head of the validation scenarios:
 
    ```bash
    pnpm nx run seed:load -- --variant=stale
