@@ -89,9 +89,9 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
-    # The local values of .env.example. The Playwright configuration starts the
-    # API with the collector disabled; the global setup migrates the database
-    # and loads the golden dataset.
+    # The values of .env.example, with the port of the service container above.
+    # The Playwright configuration starts the API with the collector disabled;
+    # the global setup migrates the database and loads the golden dataset.
     env:
       APP_ENV: development
       DATABASE_URL: postgres://metrics:metrics@localhost:5432/metrics
