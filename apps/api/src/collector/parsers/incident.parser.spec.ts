@@ -105,8 +105,11 @@ describe('parseCausedByRunNumber', () => {
     ).toBe(57);
   });
 
-  it('returns null for a run number that no stored deployment can have', () => {
-    expect(parseCausedByRunNumber(formBody('deploy-0'))).toBeNull();
+  it('returns a run number that names no deployment, so that it is reported as unknown', () => {
+    expect(parseCausedByRunNumber(formBody('deploy-0'))).toBe(0);
+  });
+
+  it('returns null for a run number that the column cannot store', () => {
     expect(parseCausedByRunNumber(formBody('deploy-2147483648'))).toBeNull();
     expect(parseCausedByRunNumber(formBody('deploy-2147483647'))).toBe(
       2_147_483_647,

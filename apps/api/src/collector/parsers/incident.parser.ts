@@ -5,8 +5,8 @@ import { MAX_MARKER_TEXT_LENGTH } from './description.parser';
  *
  * @remarks
  * `incident.caused_by_run_number` and `deployment.run_number` are PostgreSQL
- * `integer` columns. A larger number names no stored deployment and cannot be
- * stored, so it is treated as unreadable.
+ * `integer` columns. A larger number cannot be stored, so it is treated as
+ * unreadable.
  */
 const MAX_RUN_NUMBER = 2_147_483_647;
 
@@ -39,8 +39,10 @@ const LINE_BREAK = /\r\n|\r|\n/;
  *
  * @param body - The issue body; `null` or `undefined` if it is empty.
  * @returns The run number (data-model.md `incident.caused_by_run_number`), or
- * `null` if the heading or the value is missing, or the number cannot be a
- * stored run number.
+ * `null` if the heading or the value is missing, or the number is larger
+ * than the column can store. A number that names no deployment, such as 0, is
+ * returned, so that it is reported as an unknown deployment
+ * (contracts/repository-conventions.md, "Incident").
  */
 export function parseCausedByRunNumber(
   body: string | null | undefined,
@@ -60,10 +62,8 @@ export function parseCausedByRunNumber(
   return match ? toRunNumber(match[1]) : null;
 }
 
-/** Converts matched digits to a run number, or `null` if no stored deployment can have it. */
+/** Converts matched digits to a run number, or `null` if the column cannot store it. */
 function toRunNumber(digits: string): number | null {
   const number = Number(digits);
-  return Number.isInteger(number) && number >= 1 && number <= MAX_RUN_NUMBER
-    ? number
-    : null;
+  return Number.isInteger(number) && number <= MAX_RUN_NUMBER ? number : null;
 }
