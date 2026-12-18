@@ -3,6 +3,18 @@ import { App, Octokit } from 'octokit';
 /** The status codes the retry plugin of `octokit` does not retry. */
 const DO_NOT_RETRY = [400, 401, 403, 404, 410, 422, 429, 451];
 
+/**
+ * The permissions of the installation token: read-only, and only those that
+ * the collector needs (research.md R13).
+ */
+const READ_PERMISSIONS = {
+  metadata: 'read',
+  contents: 'read',
+  pull_requests: 'read',
+  issues: 'read',
+  actions: 'read',
+} as const;
+
 /** The settings of {@link createGitHubClient}. */
 export interface GitHubClientOptions {
   /** The ID of the read-only GitHub App. */
@@ -46,11 +58,13 @@ export type GitHubOctokit = Octokit;
 /** An authenticated client of the GitHub REST API for one repository. */
 export interface GitHubClient {
   /**
-   * The `octokit` instance, authenticated as the installation of the App.
+   * The `octokit` instance, authenticated with an installation token of the
+   * App.
    *
    * @remarks
-   * It requests an installation token on its first request and a new one
-   * before the token expires.
+   * The token is limited to the tracked repository and to read permissions,
+   * and it is valid for one hour, longer than the time limit of a run. A run
+   * creates its own client.
    */
   readonly octokit: GitHubOctokit;
   /** The owner and the name of the tracked repository, as the REST methods take them. */
@@ -61,8 +75,10 @@ export interface GitHubClient {
  * Creates the GitHub client of the collector (research.md R13).
  *
  * @remarks
- * The client authenticates as the installation of the GitHub App with
- * short-lived installation tokens. It pages through lists with
+ * The client requests an installation token of the GitHub App that is
+ * limited to the tracked repository and to read permissions, so that access
+ * is read-only even if the App is granted more (FR-022). It pages through
+ * lists with
  * `octokit.paginate`, retries server errors and network failures, and waits
  * out a rate limit when GitHub asks for it and the wait ends before
  * `deadline`. A rate limit that outlasts the deadline makes the request fail
@@ -70,8 +86,9 @@ export interface GitHubClient {
  *
  * @param options - The App credentials, the repository, the deadline, and the
  * `fetch` function.
- * @returns The client. No request is made until the first API call.
- * @throws `Error` if `repository` is not of the form `owner/name`.
+ * @returns The client, with its installation token.
+ * @throws `Error` if `repository` is not of the form `owner/name`, and the
+ * `RequestError` of GitHub if the token cannot be created.
  */
 export async function createGitHubClient(
   options: GitHubClientOptions,
@@ -101,6 +118,12 @@ export async function createGitHubClient(
     privateKey: options.privateKey,
     Octokit: ClientOctokit,
   });
-  const octokit = await app.getInstallationOctokit(options.installationId);
+  // The App authenticates the token request with a JWT signed by its key.
+  const { data } = await app.octokit.rest.apps.createInstallationAccessToken({
+    installation_id: options.installationId,
+    repositories: [repo],
+    permissions: READ_PERMISSIONS,
+  });
+  const octokit = new ClientOctokit({ auth: data.token });
   return { octokit, repo: { owner, repo } };
 }

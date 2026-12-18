@@ -15,7 +15,7 @@ import {
 } from '../testing/fixture-fetch';
 import { createGitHubClient } from './github.client';
 
-// A key made for the test run, so that no key is stored in the repository.
+/** A key made for the test run, so that no key is stored in the repository. */
 const { privateKey: PRIVATE_KEY, publicKey: PUBLIC_KEY } = generateKeyPairSync(
   'rsa',
   {
@@ -94,6 +94,46 @@ describe('createGitHubClient', () => {
         `token ${FIXTURE_INSTALLATION_TOKEN}`,
       );
     }
+  });
+
+  it('limits the installation token to the tracked repository and to read permissions', async () => {
+    const { requests } = await clientWith({});
+
+    const tokenRequests = requests.filter(
+      (r) => `${r.method} ${r.url.pathname}` === TOKEN_ROUTE,
+    );
+    expect(tokenRequests).toHaveLength(1);
+    expect(tokenRequests[0].body).toEqual({
+      repositories: ['name'],
+      permissions: {
+        metadata: 'read',
+        contents: 'read',
+        pull_requests: 'read',
+        issues: 'read',
+        actions: 'read',
+      },
+    });
+  });
+
+  it('fails when the installation token cannot be created', async () => {
+    const fixture = createFixtureFetch({
+      [TOKEN_ROUTE]: errorResponse(
+        422,
+        'The permissions requested are not granted to this installation.',
+      ),
+    });
+
+    await expect(
+      createGitHubClient({
+        appId: APP_ID,
+        installationId: INSTALLATION_ID,
+        privateKey: PRIVATE_KEY,
+        repository: 'owner/name',
+        deadline: inMinutes(10),
+        fetch: fixture.fetch,
+        waitUnitMs: 0,
+      }),
+    ).rejects.toMatchObject({ status: 422 });
   });
 
   it('names the tracked repository for the REST methods', async () => {
