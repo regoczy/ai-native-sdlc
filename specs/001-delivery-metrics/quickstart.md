@@ -51,7 +51,7 @@ Expected: all pass; the traceability report lists every acceptance scenario of s
 
 The expected numbers for the golden dataset are hand-calculated and documented next to it (`tools/seed/golden/README.md`). "Matches" below means exactly equal to that document (SC-002).
 
-A step that loads a variant and reloads needs a response that the browser has not cached. The dashboard response carries `Cache-Control: public, max-age=60` ([contracts/dashboard-api.md](./contracts/dashboard-api.md)), so a reload within 60 seconds of the last request of the page for the same window shows the dataset that was loaded before, and nothing on the page says so. After loading a variant, either wait until 60 seconds have passed since the page last loaded its data and then reload, or open the page in a new private window.
+A step that loads a variant and reloads needs a response that the browser has not cached. The dashboard response carries `Cache-Control: public, max-age=60` ([contracts/dashboard-api.md](./contracts/dashboard-api.md)), so a reload within 60 seconds of the last request of the page for the same window shows the dataset that was loaded before, and nothing on the page says so. After loading a variant, either wait until 60 seconds have passed since the page last loaded its data and then reload, or close every private window and open the page in a new one (private windows of one browser share their cache).
 
 ### V1. Delivery metrics (US1)
 
