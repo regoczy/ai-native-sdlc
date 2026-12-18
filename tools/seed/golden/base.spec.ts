@@ -1,4 +1,7 @@
-import { traceabilityReportSchema } from '@ai-native-sdlc/contracts';
+import {
+  commitShaSchema,
+  traceabilityReportSchema,
+} from '@ai-native-sdlc/contracts';
 import { describe, expect, it } from 'vitest';
 import { buildBaseDataset, type GoldenDataset, startOfUtcDay } from './base';
 
@@ -407,6 +410,24 @@ describe('golden dataset base: display states of research.md R7', () => {
     );
     expect(covered.length).toBeGreaterThan(0);
     expect(covered.length).toBeLessThan(dataset.acceptanceScenarios.length);
+  });
+
+  it('tells every commit apart by the first 7 characters the page shows', () => {
+    const shas = new Set([
+      ...dataset.changes.map((change) => change.mergeCommitSha),
+      ...dataset.aiReviewRounds.map((round) => round.commitSha),
+      ...dataset.reviewFindings.flatMap((finding) =>
+        finding.commitSha === null ? [] : [finding.commitSha],
+      ),
+      ...dataset.deployments.map((deployment) => deployment.sha),
+      ...dataset.deploymentCommits.map((commit) => commit.sha),
+      dataset.traceabilitySnapshot.commitSha,
+    ]);
+    for (const sha of shas) {
+      expect(commitShaSchema.safeParse(sha).error).toBeUndefined();
+    }
+    const shortIds = new Set([...shas].map((sha) => sha.slice(0, 7)));
+    expect(shortIds.size).toBe(shas.size);
   });
 });
 
