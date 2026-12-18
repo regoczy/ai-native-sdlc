@@ -5,6 +5,11 @@ import {
   type WindowDays,
 } from '@ai-native-sdlc/contracts';
 import {
+  EXPECTED_AI_WORKFLOW,
+  EXPECTED_SPEC_REFERENCE_SHARE,
+  type ExpectedAiWorkflow,
+} from '../../../tools/seed/golden/expected-ai-workflow';
+import {
   EXPECTED_DELIVERY,
   EXPECTED_TREND_BUCKETS,
   type ExpectedMetric,
@@ -12,7 +17,6 @@ import {
 import {
   countOf,
   DELIVERY_GROUPS,
-  deliveryGroup,
   metricCard,
   type MetricOnPage,
 } from './support/delivery-page';
@@ -26,6 +30,159 @@ const dayFormat = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   timeZone: 'UTC',
 });
+
+/** The number format of the page for values per change. */
+const oneDecimal = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 1,
+});
+
+/** Shows a value per change with at most one decimal, for example `1.4 per change`. */
+const perChange = (value: number): string =>
+  `${oneDecimal.format(value)} per change`;
+
+/** The number format of the page for ratios. */
+const percent = new Intl.NumberFormat('en-US', {
+  style: 'percent',
+  maximumFractionDigits: 1,
+});
+
+/** Shows a ratio as a percentage with at most one decimal, for example `35.7%`. */
+const ratio = (value: number): string => percent.format(value);
+
+/** How the page names and shows one windowed metric of any section. */
+interface CardOnPage extends Omit<MetricOnPage, 'key'> {
+  /**
+   * Whether a trend bucket counts items instead of averaging them, as the
+   * buckets of deployment frequency do: an empty one is 0 and none is a low
+   * sample (contracts/dashboard-api.md "Trend").
+   */
+  readonly counted: boolean;
+}
+
+/** One metric card that the test reads in a window, with what it expects. */
+interface CardInWindow {
+  /** The name of the region that holds the card. */
+  readonly region: string;
+  readonly metric: CardOnPage;
+  /** The hand-calculated values of the metric in the window. */
+  readonly expected: ExpectedMetric;
+  /**
+   * The counts that the card shows next to its value, as label and text, in
+   * order; `null` where the test does not read them.
+   */
+  readonly details: readonly (readonly [label: string, value: string])[] | null;
+}
+
+/**
+ * Lists the counts that the card of an AI workflow metric shows next to its
+ * value (FR-008 to FR-012, contracts/dashboard-api.md "Rules").
+ *
+ * @param expected - The hand-calculated AI workflow values of the window.
+ * @param name - The metric.
+ * @returns The labels and the texts of the counts, in the order of the card.
+ */
+function aiWorkflowDetails(
+  expected: ExpectedAiWorkflow,
+  name: keyof ExpectedAiWorkflow,
+): readonly (readonly [string, string])[] {
+  switch (name) {
+    case 'aiReviewFindings': {
+      const { high, medium, low, unspecified } =
+        expected.aiReviewFindings.bySeverity;
+      return [
+        ['High severity', String(high)],
+        ['Medium severity', String(medium)],
+        ['Low severity', String(low)],
+        ['No severity given', String(unspecified)],
+      ];
+    }
+    case 'reviewFixRounds': {
+      const { max } = expected.reviewFixRounds;
+      return max === null ? [] : [['Maximum rounds', String(max)]];
+    }
+    case 'aiReviewEscapeRate':
+      return [
+        ['Escaped findings', String(expected.aiReviewEscapeRate.findingCount)],
+      ];
+    case 'followUpFixRate': {
+      const { count, alreadyFixed } = expected.followUpFixRate.underObservation;
+      return [
+        ['Changes under observation', String(count)],
+        ['Of them, already with a fix', String(alreadyFixed)],
+      ];
+    }
+    case 'aiAssistedShare':
+      return [['AI-assisted changes', String(expected.aiAssistedShare.count)]];
+  }
+}
+
+/** The AI workflow metrics in the order of the page, with their names and units (FR-008). */
+const AI_WORKFLOW_METRICS: readonly {
+  readonly key: keyof ExpectedAiWorkflow;
+  readonly name: string;
+  readonly format: (value: number) => string;
+}[] = [
+  {
+    key: 'aiReviewFindings',
+    name: 'AI review findings per change',
+    format: perChange,
+  },
+  { key: 'reviewFixRounds', name: 'Review–fix rounds', format: perChange },
+  { key: 'aiReviewEscapeRate', name: 'AI review escape rate', format: ratio },
+  { key: 'followUpFixRate', name: 'Follow-up fix rate', format: ratio },
+  { key: 'aiAssistedShare', name: 'AI-assisted share', format: ratio },
+];
+
+/**
+ * Lists every metric card of the page that depends on the window, with its
+ * expected values in one window.
+ *
+ * @remarks
+ * These are the five delivery metrics, the five AI workflow metrics, and the
+ * spec reference share. The counts next to the value are read for the AI
+ * workflow metrics; the spec reference share has none. Scenario coverage is a
+ * snapshot of main and is not windowed, so it is not in this list.
+ *
+ * @param window - The window in days.
+ * @returns The cards in the order of the page.
+ */
+function cardsOf(window: WindowDays): CardInWindow[] {
+  const delivery = DELIVERY_GROUPS.flatMap((group) =>
+    group.metrics.map((metric): CardInWindow => ({
+      region: group.title,
+      metric: { ...metric, counted: metric.key === 'deploymentFrequency' },
+      expected: EXPECTED_DELIVERY[window][metric.key],
+      details: null,
+    })),
+  );
+  const aiWorkflow = AI_WORKFLOW_METRICS.map(
+    ({ key, name, format }): CardInWindow => ({
+      region: 'AI workflow',
+      metric: {
+        name,
+        format,
+        formatBucket: format,
+        sampleOf: ['change', 'changes'],
+        counted: false,
+      },
+      expected: EXPECTED_AI_WORKFLOW[window][key],
+      details: aiWorkflowDetails(EXPECTED_AI_WORKFLOW[window], key),
+    }),
+  );
+  const specReferenceShare: CardInWindow = {
+    region: 'Traceability',
+    metric: {
+      name: 'Spec reference share',
+      format: ratio,
+      formatBucket: ratio,
+      sampleOf: ['change', 'changes'],
+      counted: false,
+    },
+    expected: EXPECTED_SPEC_REFERENCE_SHARE[window],
+    details: [],
+  };
+  return [...delivery, ...aiWorkflow, specReferenceShare];
+}
 
 /** One trend bucket of a window, as the page shows it. */
 interface BucketOnPage {
@@ -49,9 +206,9 @@ interface BucketOnPage {
  * The 7- and 30-day windows have one bucket per day, up to day 0. The 90-day
  * window has weekly buckets counted back from day 0; the oldest bucket starts
  * on day -89, the first day of the window (tools/seed/golden/README.md). An
- * empty bucket has no value, except for deployment frequency, whose bucket
- * counts deployments and is 0. A bucket with a value below the minimum sample
- * size is a low sample, except for deployment frequency
+ * empty bucket has no value, except for a counted metric such as deployment
+ * frequency, whose bucket counts deployments and is 0. A bucket with a value
+ * below the minimum sample size is a low sample, except for a counted metric
  * (contracts/dashboard-api.md "Trend").
  *
  * @param metric - How the page shows the metric.
@@ -60,13 +217,13 @@ interface BucketOnPage {
  * @returns The buckets of the trend.
  */
 function bucketsOf(
-  metric: MetricOnPage,
+  metric: CardOnPage,
   expected: ExpectedMetric,
   window: WindowDays,
 ): BucketOnPage[] {
   const { count, partialFromDays } = EXPECTED_TREND_BUCKETS[window];
   const length = window === 90 ? 7 : 1;
-  const counted = metric.key === 'deploymentFrequency';
+  const { counted } = metric;
   return Array.from({ length: count }, (_, index) => {
     const toDay = -(count - 1 - index) * length;
     const fromDay = Math.max(toDay - length + 1, 1 - window);
@@ -97,7 +254,7 @@ function bucketsOf(
  * @returns The texts of the cells, in reading order.
  */
 function trendCells(
-  metric: MetricOnPage,
+  metric: CardOnPage,
   buckets: readonly BucketOnPage[],
   loadDay: number,
 ): string[] {
@@ -255,7 +412,7 @@ async function expectChart(
  */
 async function expectHeadline(
   card: Locator,
-  metric: MetricOnPage,
+  metric: CardOnPage,
   expected: ExpectedMetric,
 ): Promise<void> {
   const { status, value, sampleSize } = expected;
@@ -297,6 +454,21 @@ test('001/US1-AS2 updates all metrics and trends for the selected window', async
     asOf.getUTCDate(),
   );
 
+  // Scenario coverage is a snapshot of main, not a windowed metric (FR-013):
+  // its card must stay as the default window of 30 days shows it.
+  // `001/US2-AS4` checks that card against the golden dataset.
+  await expect(page.getByRole('radio', { name: '30 days' })).toBeChecked();
+  const coverageCard = metricCard(
+    page,
+    page.getByRole('region', { name: 'Traceability', exact: true }),
+    'Scenario coverage',
+  );
+  const coverageTexts = coverageCard.locator(
+    '.metric-card__value, .metric-card__sample, .metric-card__detail dd',
+  );
+  await expect(coverageTexts.first()).toBeVisible();
+  const coverageAt30 = await coverageTexts.allTextContents();
+
   for (const window of [7, 90] as const) {
     await page.getByRole('radio', { name: `${window} days` }).check();
     await expect(page).toHaveURL(new RegExp(`[?&]window=${window}(&|$)`));
@@ -304,22 +476,35 @@ test('001/US1-AS2 updates all metrics and trends for the selected window', async
       page.getByRole('radio', { name: `${window} days` }),
     ).toBeChecked();
 
-    for (const group of DELIVERY_GROUPS) {
-      const region = deliveryGroup(page, group.title);
-      for (const metric of group.metrics) {
-        const expected = EXPECTED_DELIVERY[window][metric.key];
-        const card = metricCard(page, region, metric.name);
-        const buckets = bucketsOf(metric, expected, window);
-        await test.step(`${window} days: ${metric.name}`, async () => {
-          await expectHeadline(card, metric, expected);
-          await expect(
-            card.locator('.trend-chart__table tbody tr > *'),
-          ).toHaveText(trendCells(metric, buckets, loadDay));
-          // The table above has the data of the window, so the chart, drawn
-          // from the same buckets, is read only now.
-          await expectChart(card, buckets);
-        });
-      }
+    for (const { region, metric, expected, details } of cardsOf(window)) {
+      const card = metricCard(
+        page,
+        page.getByRole('region', { name: region, exact: true }),
+        metric.name,
+      );
+      const buckets = bucketsOf(metric, expected, window);
+      await test.step(`${window} days: ${metric.name}`, async () => {
+        await expectHeadline(card, metric, expected);
+        if (details !== null) {
+          const shown = card.locator('.metric-card__detail');
+          await expect(shown.locator('dt')).toHaveText(
+            details.map(([label]) => label),
+          );
+          await expect(shown.locator('dd')).toHaveText(
+            details.map(([, value]) => value),
+          );
+        }
+        await expect(
+          card.locator('.trend-chart__table tbody tr > *'),
+        ).toHaveText(trendCells(metric, buckets, loadDay));
+        // The table above has the data of the window, so the chart, drawn
+        // from the same buckets, is read only now.
+        await expectChart(card, buckets);
+      });
     }
+
+    await test.step(`${window} days: Scenario coverage`, async () => {
+      await expect(coverageTexts).toHaveText(coverageAt30);
+    });
   }
 });
