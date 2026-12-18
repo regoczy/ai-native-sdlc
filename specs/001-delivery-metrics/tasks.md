@@ -200,7 +200,7 @@ Every metric task (T050 to T056) delivers the calculation, the exported definiti
 
 - [X] T064 [P] [US2] Calculate the expected AI workflow, traceability, and comparison values by hand and record them in `tools/seed/golden/README.md` (with the working) and in `tools/seed/golden/expected-ai-workflow.ts`: every value of T050 to T056 for 7, 30, and 90 days with its non-empty trend buckets for `base`, and the comparison values for `mixed` (SC-002)
 - [X] T065 [P] [US2] Add the end-to-end test `001/US2-AS1 shows AI review findings per reviewed change and their severity distribution` in `apps/web-e2e/src/us2-as1-ai-review-findings.spec.ts`
-- [ ] T066 [P] [US2] Add the end-to-end test `001/US2-AS2 shows the average and maximum review-fix rounds with a trend` in `apps/web-e2e/src/us2-as2-review-fix-rounds.spec.ts`
+- [X] T066 [P] [US2] Add the end-to-end test `001/US2-AS2 shows the average and maximum review-fix rounds with a trend` in `apps/web-e2e/src/us2-as2-review-fix-rounds.spec.ts`
 - [ ] T067 [P] [US2] Add the end-to-end test `001/US2-AS3 shows the AI review escape rate and the number of escaped findings` in `apps/web-e2e/src/us2-as3-escape-rate.spec.ts`
 - [ ] T068 [P] [US2] Add the end-to-end test `001/US2-AS4 shows the spec reference share and the scenario coverage` in `apps/web-e2e/src/us2-as4-traceability.spec.ts`, including the commit of the coverage snapshot
 - [ ] T069 [P] [US2] Add the end-to-end test `001/US2-AS5 shows the share and count of AI-assisted changes as context` in `apps/web-e2e/src/us2-as5-ai-assisted-share.spec.ts`

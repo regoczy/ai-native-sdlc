@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 12
+next_id: 13
 todos:
   - id: TODO-1
     title: Nx reports api:test as a flaky task
@@ -215,4 +215,34 @@ todos:
     trigger: >-
       The next change to the end-to-end setup or to the web dev server
       configuration.
+    logged: 2026-12-17
+  - id: TODO-12
+    title: The Nx project graph has no dependency from the apps to the workspace libraries, so cached builds go stale
+    type: bug
+    status: open
+    severity: medium
+    area: tooling
+    files:
+      - nx.json
+      - tsconfig.base.json
+      - apps/api/project.json
+    finding: >-
+      "pnpm nx graph --file=graph.json" lists no dependencies for api, web,
+      metrics, and contracts, although api and web import
+      @ai-native-sdlc/metrics and @ai-native-sdlc/contracts through the paths of
+      tsconfig.base.json. The "^production" inputs of the cached targets
+      therefore never include the source of the libraries. "pnpm nx build api"
+      answered "existing outputs match the cache" with an apps/api/dist from
+      before the AI workflow section of libs/metrics, so "pnpm nx e2e web-e2e"
+      served a dashboard response without aiWorkflow and 6 of 11 tests failed;
+      with --skip-nx-cache all 11 passed. CI restores no Nx cache, so the gates
+      in CI are not affected; local runs from the cache can be wrong.
+    trigger: >-
+      The next change to nx.json or to the targets of a project.json, or the
+      next local run whose result differs with --skip-nx-cache.
+    notes: >-
+      Seen on 2026-12-17 (UTC) on Windows during T066. It may also be the cause
+      of TODO-10: web:typecheck does not get a new hash when libs/contracts
+      changes. Until it is fixed, run local gates and the end-to-end tests with
+      --skip-nx-cache.
     logged: 2026-12-17
