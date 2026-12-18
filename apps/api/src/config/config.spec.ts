@@ -1,7 +1,25 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { ConfigError, parseConfig } from './config';
+
+// A key made for the test run, so that no key is stored in the repository.
+const PRIVATE_KEY = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
+  publicKeyEncoding: { type: 'spki', format: 'pem' },
+}).privateKey;
+
+const COLLECTOR_ENV = {
+  GITHUB_APP_ID: '123456',
+  GITHUB_APP_INSTALLATION_ID: '7890123',
+  GITHUB_APP_PRIVATE_KEY: PRIVATE_KEY,
+  AGENT_ACCOUNT_ID: '1001',
+  AI_REVIEWER_ACCOUNT_ID: '1002',
+  DEPLOY_WORKFLOW_FILE: 'deploy.yml',
+  CI_WORKFLOW_FILE: 'ci.yaml',
+};
 
 const VALID_ENV = {
   APP_ENV: 'production',
@@ -11,6 +29,7 @@ const VALID_ENV = {
   PUBLIC_BASE_URL: 'https://metrics.example.com',
   COLLECT_INTERVAL_MINUTES: '15',
   COLLECTOR_ENABLED: 'true',
+  ...COLLECTOR_ENV,
 };
 
 function parseError(env: Record<string, string | undefined>): ConfigError {
@@ -34,7 +53,16 @@ describe('parseConfig', () => {
       githubRepository: 'owner/repo.name_1',
       publicBaseUrl: 'https://metrics.example.com',
       collectIntervalMinutes: 15,
-      collectorEnabled: true,
+      collector: {
+        enabled: true,
+        githubAppId: 123456,
+        githubAppInstallationId: 7890123,
+        githubAppPrivateKey: PRIVATE_KEY,
+        agentAccountId: 1001,
+        aiReviewerAccountId: 1002,
+        deployWorkflowFile: 'deploy.yml',
+        ciWorkflowFile: 'ci.yaml',
+      },
     });
   });
 
@@ -42,7 +70,7 @@ describe('parseConfig', () => {
     const exampleFile = new URL('../../../../.env.example', import.meta.url);
     const config = parseConfig(parseEnv(readFileSync(exampleFile, 'utf8')));
     expect(config.appEnv).toBe('development');
-    expect(config.collectorEnabled).toBe(false);
+    expect(config.collector).toEqual({ enabled: false });
   });
 
   it('defaults the collection interval to 60 minutes', () => {
@@ -52,6 +80,36 @@ describe('parseConfig', () => {
       parseConfig({ ...env, COLLECT_INTERVAL_MINUTES: '' })
         .collectIntervalMinutes,
     ).toBe(60);
+  });
+
+  it('accepts a private key written on one line with \\n escapes', () => {
+    const oneLine = PRIVATE_KEY.trimEnd().replaceAll('\n', '\\n');
+    expect(oneLine).not.toContain('\n');
+    const { collector } = parseConfig({
+      ...VALID_ENV,
+      GITHUB_APP_PRIVATE_KEY: oneLine,
+    });
+    expect(collector).toMatchObject({
+      githubAppPrivateKey: PRIVATE_KEY.trimEnd(),
+    });
+  });
+
+  it('ignores the collector variables when the collector is disabled', () => {
+    const missing = Object.fromEntries(
+      Object.keys(COLLECTOR_ENV).map((name) => [name, undefined]),
+    );
+    const invalid = Object.fromEntries(
+      Object.keys(COLLECTOR_ENV).map((name) => [name, 'invalid']),
+    );
+    for (const collectorEnv of [missing, invalid]) {
+      expect(
+        parseConfig({
+          ...VALID_ENV,
+          ...collectorEnv,
+          COLLECTOR_ENABLED: 'false',
+        }).collector,
+      ).toEqual({ enabled: false });
+    }
   });
 
   it('ignores variables it does not know', () => {
@@ -67,6 +125,7 @@ describe('parseConfig', () => {
     'GITHUB_REPOSITORY',
     'PUBLIC_BASE_URL',
     'COLLECTOR_ENABLED',
+    ...Object.keys(COLLECTOR_ENV),
   ])('fails when %s is missing or empty', (name) => {
     expect(parseError({ ...VALID_ENV, [name]: undefined }).message).toContain(
       `${name} is required`,
@@ -91,6 +150,23 @@ describe('parseConfig', () => {
     ['COLLECT_INTERVAL_MINUTES', '1.5'],
     ['COLLECT_INTERVAL_MINUTES', 'hourly'],
     ['COLLECTOR_ENABLED', 'yes'],
+    ['GITHUB_APP_ID', '0'],
+    ['GITHUB_APP_ID', '-1'],
+    ['GITHUB_APP_ID', '1.5'],
+    ['GITHUB_APP_ID', 'app'],
+    ['GITHUB_APP_ID', '99999999999999999999'],
+    ['GITHUB_APP_INSTALLATION_ID', '012'],
+    ['AGENT_ACCOUNT_ID', 'regoczy-agent'],
+    ['AI_REVIEWER_ACCOUNT_ID', ' 1002'],
+    ['GITHUB_APP_PRIVATE_KEY', 'not a key'],
+    [
+      'GITHUB_APP_PRIVATE_KEY',
+      '-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----',
+    ],
+    ['DEPLOY_WORKFLOW_FILE', 'deploy'],
+    ['DEPLOY_WORKFLOW_FILE', '.github/workflows/deploy.yml'],
+    ['CI_WORKFLOW_FILE', 'ci.json'],
+    ['CI_WORKFLOW_FILE', '12345'],
   ])('fails when %s is %j', (name, value) => {
     const error = parseError({ ...VALID_ENV, [name]: value });
     expect(error.message).toMatch(new RegExp(`\\b${name} `));
@@ -106,6 +182,18 @@ describe('parseConfig', () => {
     expect(error.message).toContain('COLLECTOR_ENABLED');
   });
 
+  it('names invalid general and collector variables in one error', () => {
+    const error = parseError({
+      ...VALID_ENV,
+      APP_ENV: 'staging',
+      GITHUB_APP_ID: undefined,
+      CI_WORKFLOW_FILE: 'ci',
+    });
+    expect(error.message).toContain('APP_ENV');
+    expect(error.message).toContain('GITHUB_APP_ID is required');
+    expect(error.message).toContain('CI_WORKFLOW_FILE');
+  });
+
   // FR-023: an error message never contains a value, which may be a credential.
   it.each([
     ['DATABASE_URL', 'mysql://metrics:s3cret-password@db/metrics'],
@@ -114,6 +202,13 @@ describe('parseConfig', () => {
     ['PUBLIC_BASE_URL', 's3cret-password'],
     ['COLLECT_INTERVAL_MINUTES', 's3cret-password'],
     ['COLLECTOR_ENABLED', 's3cret-password'],
+    ['GITHUB_APP_ID', 's3cret-password'],
+    ['AGENT_ACCOUNT_ID', 's3cret-password'],
+    ['DEPLOY_WORKFLOW_FILE', 's3cret-password'],
+    [
+      'GITHUB_APP_PRIVATE_KEY',
+      '-----BEGIN RSA PRIVATE KEY-----\ns3cret\n-----END RSA PRIVATE KEY-----',
+    ],
   ])('does not print the value of an invalid %s', (name, value) => {
     const error = parseError({ ...VALID_ENV, [name]: value });
     expect(error.message).not.toContain('s3cret');
@@ -124,5 +219,7 @@ describe('parseConfig', () => {
     const error = parseError({ ...VALID_ENV, APP_ENV: 'staging' });
     expect(error.message).not.toContain('s3cret');
     expect(error.message).not.toContain('metrics.example.com');
+    expect(error.message).not.toContain('PRIVATE KEY');
+    expect(error.message).not.toContain('123456');
   });
 });
