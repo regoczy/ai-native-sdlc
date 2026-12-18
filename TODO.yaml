@@ -5,37 +5,6 @@
 version: 1
 next_id: 14
 todos:
-  - id: TODO-1
-    title: Nx reports api:test as a flaky task
-    type: improvement
-    status: open
-    severity: low
-    area: tooling
-    files:
-      - apps/api
-    finding: >-
-      A local run of "pnpm nx run-many -t lint typecheck test" ends with the Nx
-      notice "Nx detected a flaky task: api:test": with the same inputs the task
-      has both passed and failed on this machine. The cause is not known. A gate
-      that can fail without a change in the code makes a red check hard to
-      trust.
-    trigger: >-
-      The next red api:test run that a rerun turns green, locally or in CI.
-    notes: >-
-      Seen once on 2026-12-15 (UTC) with the database container running: api:test
-      failed in "nx run-many -t lint typecheck test --skip-nx-cache", then passed
-      in the next two runs of the same command and in three runs on its own. The
-      output of the failed run was not kept, so the failing test is not known.
-      The failure appeared only while other tasks ran in parallel. Seen again
-      on 2026-12-17 (UTC) during T059, in the same command: "ConfigModule >
-      provides the configuration parsed from the environment"
-      (config.module.spec.ts) and "DbModule > provides a Kysely instance
-      without connecting to the database" (db.module.spec.ts) failed with
-      "Test timed out in 5000ms" after about 5.3 s each; api:test on its own
-      passed right after. Both tests compile a Nest testing module and use no
-      database, so the cause looks like a slow first import under parallel
-      load, not the tests themselves.
-    logged: 2026-12-15
   - id: TODO-3
     title: The AI reviewer cannot read an answer to a finding that has no line
     type: improvement
