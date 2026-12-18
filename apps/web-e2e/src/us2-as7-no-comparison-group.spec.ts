@@ -5,10 +5,17 @@ import { EXPECTED_AI_WORKFLOW } from '../../../tools/seed/golden/expected-ai-wor
 import { EXPECTED_DELIVERY } from '../../../tools/seed/golden/expected-delivery';
 
 /**
- * The changes of `base` that are not AI-assisted: #103, #110, and #124
- * (tools/seed/golden/README.md).
+ * The number of changes of `base` that are not AI-assisted, from the
+ * hand-calculated AI-assisted share of the 90-day window.
+ *
+ * @remarks
+ * These are #103, #110, and #124 (tools/seed/golden/README.md). Every change
+ * in the sample of a compared metric in 30 days is merged in the 90-day
+ * window, so no such sample has more changes that are not AI-assisted.
  */
-const NOT_AI_ASSISTED_CHANGES = 3;
+const NOT_AI_ASSISTED_CHANGES =
+  EXPECTED_AI_WORKFLOW[90].aiAssistedShare.sampleSize -
+  EXPECTED_AI_WORKFLOW[90].aiAssistedShare.count;
 
 /**
  * The compared metrics in the order of the page, with the name of the metric
