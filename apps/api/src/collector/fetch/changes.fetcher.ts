@@ -86,7 +86,7 @@ type PullRequest = Awaited<
  * run never works with a part of the data (FR-020).
  *
  * GitHub lists at most 250 commits of a pull request; the commits beyond that
- * are not read.
+ * are not read (contracts/repository-conventions.md, "General rules").
  *
  * Titles, texts, and accounts are not returned: the result holds only the
  * extracted values and the type of the author (docs/adr/0005-author-type-only.md).

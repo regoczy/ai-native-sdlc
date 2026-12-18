@@ -10,6 +10,7 @@ General rules:
 - HTML comments (`<!-- … -->`) are removed from a pull request description before any marker is matched, so examples inside template comments are not counted.
 - Matching is case-insensitive unless stated otherwise.
 - Descriptions and messages longer than 100,000 characters are cut at that length before matching.
+- GitHub lists at most 250 commits of a pull request, and the collector reads only the commits listed. In a larger pull request, a marker or an author date that only an unlisted commit has is not read, so the AI-assistance marker, the workflow version, the reverts, and the first author date can be incomplete. The collection run does not fail: one such pull request would otherwise stop every run while it is in the collection horizon.
 
 ## Accounts
 
