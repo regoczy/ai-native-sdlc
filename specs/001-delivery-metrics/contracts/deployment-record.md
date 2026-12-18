@@ -73,7 +73,7 @@ The collector lists the successful runs of the deploy workflow (`DEPLOY_WORKFLOW
 |---|---|---|---|---|
 | Record valid; `runNumber`, `runId`, and `sha` equal the run's values | `valid` | yes | yes | no |
 | Artifact missing or expired | `missing` | yes | no | `deployment_record_missing` |
-| File fails validation, is too large, or does not match the run | `invalid` | yes | no | `deployment_record_invalid` |
+| File fails validation, is too large, does not match the run, or names an incident number above 2147483647 (the largest the database stores) | `invalid` | yes | no | `deployment_record_invalid` |
 | Record valid, `unplanned`, but `resolvesIncident` is not a stored incident | `valid` | yes | no | `unplanned_deployment_not_incident` |
 
 When the record is not valid, the deployment time is the run's last update time.

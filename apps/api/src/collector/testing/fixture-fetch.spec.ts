@@ -22,6 +22,7 @@ describe('createFixtureFetch', () => {
     });
 
     expect(response.status).toBe(200);
+    expect(response.url).toBe(fixture.requests[0].url.href);
     expect(response.headers.get('content-type')).toContain('application/json');
     expect(await response.json()).toEqual({ id: 1 });
     expect(fixture.requests).toHaveLength(1);

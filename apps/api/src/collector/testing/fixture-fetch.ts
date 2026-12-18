@@ -214,7 +214,11 @@ export function createFixtureFetch(routes: FixtureRoutes): FixtureFetch {
     } else {
       response = handler;
     }
-    return toResponse(response);
+    const answer = toResponse(response);
+    // A constructed response has no URL; one of `fetch` has, and the
+    // pagination of `octokit` reads it.
+    Object.defineProperty(answer, 'url', { value: url.href });
+    return answer;
   };
 
   return { fetch: fixtureFetch as typeof fetch, requests };

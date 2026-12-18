@@ -305,7 +305,7 @@ Tooling notes for the scaffold:
 
 ### R17. Linking changes to deployments
 
-**Decision**: When a new deployment is stored, the collector reads the commits between the previous successful deployment's commit and this one (compare API) and stores their SHAs. A change's first deployment is the earliest deployment whose commit set contains the change's merge commit. For the earliest known deployment the set is the commit history reachable from its commit, limited to the 120-day horizon.
+**Decision**: When a new deployment is stored, the collector reads the commits between the previous successful deployment's commit and this one (compare API) and stores their SHAs. A change's first deployment is the earliest deployment whose commit set contains the change's merge commit. For the earliest known deployment the set is the commit history reachable from its commit, limited to the 120-day horizon. The previous deployment is the one before it by deployment time, not by run number, because a run can wait for its approval while a later run is deployed. A commit that an earlier deployment already brought to production is left out: after a rollback, the range from the previous deployment contains such commits.
 
 **Rationale**: Ancestry is the only correct test. Comparing timestamps fails when an older commit is deployed (rollback) or when a merge lands while a deployment waits for approval. Storing the commit set makes the link repeatable in the write step without further requests, and works for squash, merge, and rebase strategies.
 
