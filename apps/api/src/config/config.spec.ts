@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { ConfigError, parseConfig } from './config';
 
@@ -37,14 +39,8 @@ describe('parseConfig', () => {
   });
 
   it('accepts the values of .env.example', () => {
-    const config = parseConfig({
-      APP_ENV: 'development',
-      COLLECTOR_ENABLED: 'false',
-      DATABASE_URL: 'postgres://metrics:metrics@localhost:5432/metrics',
-      PRODUCT_NAME: 'Delivery Metrics',
-      GITHUB_REPOSITORY: 'owner/name',
-      PUBLIC_BASE_URL: 'http://localhost:4200',
-    });
+    const exampleFile = new URL('../../../../.env.example', import.meta.url);
+    const config = parseConfig(parseEnv(readFileSync(exampleFile, 'utf8')));
     expect(config.appEnv).toBe('development');
     expect(config.collectorEnabled).toBe(false);
   });
