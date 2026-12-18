@@ -61,16 +61,7 @@ todos:
       comments of accounts with write access. A finding whose line is not in the
       diff has no inline comment either: the workflow submits the review again
       without inline comments. PR81-R1-1 named line 295 of a file of about 160
-      lines, and its answer is a conversation comment of #81. Phase 4 had four
-      more findings without an inline comment, all answered in the
-      conversation and none raised again (docs/reviews/001-phase-4-review.md):
-      PR92-R1-1 named line 417 of a file of 156 lines, PR99-R2-1 line 585 of
-      tasks.md with 487 lines, PR112-R1-1 line 43 of a new file of 81 lines
-      (a line that exists; why it has no inline comment is not known), and
-      PR112-R2-1 named no line. A finding of the result block with a path and
-      a line counts as attached to a line (data-model.md, attached_to_line),
-      also when the line does not exist; the collector of phase 5 reads that
-      field.
+      lines, and its answer is a conversation comment of #81.
     logged: 2026-12-16
   - id: TODO-4
     title: No test covers the start of the application in main.ts
@@ -142,22 +133,14 @@ todos:
       bars. Seen on the screenshot of the delivery section (T042, PR #76) with
       the 30 day window.
     trigger: >-
-      The next change to the trend chart or to the trend buckets (research.md
-      R4), or T120 at the latest, when the validation scenarios are run before
-      the first deployment.
+      The next change to the trend chart, or before the checkpoint of phase 3
+      (US1) if the 30-second check of quickstart.md finds the chart hard to
+      read.
     notes: >-
       Spec first: research.md R16 decides that all trends are one kind of chart
       (one SVG series), so drawing counts as bars, or with a weekly bucket for
       the frequency trend, changes R16 (and possibly contracts/dashboard-api.md
-      "Rules" on the buckets) before the code. The reviews of phase 3 and
-      phase 4 (docs/reviews/) widen the finding: with eleven trend charts on
-      the page, the 30-day charts of change fail rate, deployment rework rate,
-      and follow-up fix rate jump in the same way, and almost every point is a
-      low sample, because a daily bucket of the golden dataset holds one or
-      two items. The cause is the daily bucket at this volume, not the line,
-      so the decision is one for all charts (for example weekly buckets for
-      the 30-day window, or bars for counts). The first trigger named the
-      checkpoint of phase 3, which has passed.
+      "Rules" on the buckets) before the code.
     logged: 2026-12-16
   - id: TODO-9
     title: The delivery metrics of the dashboard response schema accept a null trend

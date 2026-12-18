@@ -9,7 +9,7 @@
 - **Rules reviewed against**: [AGENTS.md](../../AGENTS.md), the [constitution](../../.specify/memory/constitution.md), [docs/adr/](../adr/), and the documents under [specs/001-delivery-metrics/](../../specs/001-delivery-metrics/).
 - **Already known, not reported again**: the open entries of `TODO.yaml` (TODO-1, TODO-3 to TODO-5, TODO-8 to TODO-12). Four of them are fixed at this checkpoint; see [Entries of TODO.yaml that are fixed at this checkpoint](#entries-of-todoyaml-that-are-fixed-at-this-checkpoint).
 
-This review changed no file of the code. At the request of the maintainer it went through `TODO.yaml`: it extended the notes of TODO-3 and TODO-8, replaced the trigger of TODO-8, which named a checkpoint that has passed, and logged TODO-13 with `offscope add` (text only, checked with `offscope check`); these edits travel with the pull request of this report. It started the API and the web development server locally and loaded the golden dataset into the local development database three times (`base`, `mixed`, `base`); the database holds `base`, loaded at 2026-12-18 07:48 UTC. Every finding below was checked in the code at the reviewed commit, and the first one against the running application.
+This review changed no file of the code and no existing entry of `TODO.yaml`. It logged one out-of-scope finding of its own, TODO-13, with `offscope add`: AGENTS.md, "Out-of-scope findings", asks every session to log such a finding in the pull request of the task in which it was noticed, and "Phase review" places the entries of a review in the pull request of its report. It started the API and the web development server locally and loaded the golden dataset into the local development database three times (`base`, `mixed`, `base`); the database holds `base`, loaded at 2026-12-18 07:48 UTC. Every finding below was checked in the code at the reviewed commit, and the first one against the running application.
 
 ## Pull requests of the phase
 
@@ -69,7 +69,7 @@ Security findings reported to the maintainer: 0.
   3. Wait until a minute has passed and reload again: the page shows the comparison (44 h for 13 changes and 25 h for 5 changes).
 
   Checked in this review in both directions (`base` to `mixed` through a change of the window, `mixed` to `base` through a reload).
-- **Proposed disposition**: fix. It changes one document; it is the only fix of this review of that kind.
+- **Proposed disposition**: fix. It changes one document.
 - **Decision**: fix.
 - **Fix direction**: In `quickstart.md`, say at both steps how to get the new dataset onto the page. The cache rule itself is right for the public dashboard and stays. Two ways that follow from the header, neither tried in this review: wait 60 seconds before the reload, or open the page in a new private window. The fixing session tries the way it writes down. A sentence in the section "Setup" or at the head of "Validation scenarios" can serve both steps. The pull request implements no spec ID and has no `Fixes-change:` line: #58 built what the contract says, and the two documents disagreed before it.
 
@@ -132,8 +132,8 @@ These entries are known and are not findings. The maintainer asked the review on
 | TODO-10: Nx stored a failed `web:typecheck` run in its cache as a success | improvement | Not seen in this review. The notes of TODO-12 name it as a possible consequence. | with TODO-12 | No pull request of its own. The pull request of TODO-12 checks whether the cause is the same, and resolves the entry or says in its notes why not. |
 | TODO-5: the test "accepts the values of .env.example" does not read `.env.example` | improvement | Unchanged: `apps/api/src/config/config.spec.ts:39` passes a hand-written copy to `parseConfig`. | fix now | Its trigger is T072, the first task of phase 5, which adds seven variables to `.env.example` and to the configuration. An entry is fixed in a pull request of its own, so the fix cannot travel with T072; before T072 it catches a variable that the example file misses or misspells, after T072 it only confirms. |
 | TODO-1: Nx reports `api:test` as a flaky task | improvement | Its trigger, "the next red api:test run that a rerun turns green", was reached on 2026-12-17 during T059; the entry records it and was extended, not fixed. Both tests that timed out compile the whole `AppModule` in the first test of their file (`config.module.spec.ts`, `db.module.spec.ts`). | fix now | Phase 5 adds the collector, the scheduler, and the sign-in to `AppModule` and about a dozen integration tests to `api:test`. The first import gets slower and the load higher, so the timeouts get more frequent, and a gate that fails without a change in the code is the last thing that the phase with the security-relevant code needs. |
-| TODO-8: the trend of deployment frequency reads as a zigzag | improvement | The page now has eleven trend charts. In the 30-day window of the golden dataset the charts of deployment frequency, change fail rate, deployment rework rate, and follow-up fix rate jump between their lowest and highest value, and almost every point of every chart is hollow. | not now | It is a decision on research.md R4 and R16 for all charts, not a fix, and it is better made on real data: the golden dataset has about one change a day, and this repository merged more than twenty on 2026-12-17, so the charts by merge time will look different, while the charts by deployment time will stay sparse. The trigger named the checkpoint of phase 3, which has passed; this review changed it to "the next change to the trend chart or to the trend buckets, or T120 at the latest" and added what the two reviews saw to the notes. |
-| TODO-3: the AI reviewer cannot read an answer to a finding without an inline comment | improvement | The case occurred four times in this phase; no such finding was raised again, so the trigger was not reached. | not now | The fix gives the reviewer more text that the author of a pull request controls, in the workflow that phase 6 works on; it needs its own security reading and is not urgent while no finding is repeated. This review added the four cases to the notes; see [The pull requests of the phase as data](#the-pull-requests-of-the-phase-as-data). |
+| TODO-8: the trend of deployment frequency reads as a zigzag | improvement | The page now has eleven trend charts. In the 30-day window of the golden dataset the charts of deployment frequency, change fail rate, deployment rework rate, and follow-up fix rate jump between their lowest and highest value, and almost every point of every chart is hollow. | not now | It is a decision on research.md R4 and R16 for all charts, not a fix, and it is better made on real data: the golden dataset has about one change a day, and this repository merged more than twenty on 2026-12-17, so the charts by merge time will look different, while the charts by deployment time will stay sparse. The trigger names the checkpoint of phase 3, which has passed, so the entry gets a new trigger and wider notes; see [Texts for TODO-3 and TODO-8](#texts-for-todo-3-and-todo-8). |
+| TODO-3: the AI reviewer cannot read an answer to a finding without an inline comment | improvement | The case occurred four times in this phase; no such finding was raised again, so the trigger was not reached. | not now | The fix gives the reviewer more text that the author of a pull request controls, in the workflow that phase 6 works on; it needs its own security reading and is not urgent while no finding is repeated. The four cases belong in its notes; see [Texts for TODO-3 and TODO-8](#texts-for-todo-3-and-todo-8) and [The pull requests of the phase as data](#the-pull-requests-of-the-phase-as-data). |
 | TODO-4: no test covers the start of the application in `main.ts` | improvement | Unchanged. | not now | T087 or T088 changes the start order; a test written now would be rewritten then. |
 | TODO-11: the first end-to-end run against a freshly started web dev server fails | improvement | Not seen in this review. | not now | Seen once and locally. Every run of CI starts the web server on an empty cache and passes, so the gate is not affected. |
 
@@ -141,9 +141,25 @@ For TODO-1 the fix must not raise a timeout without a reason (AGENTS.md, "Do not
 
 This review also logged one entry: **TODO-13**, every load of the page logs a `404` for `/favicon.ico` in the browser console. It was seen during the walk of V2, belongs to the page shell (T037), and has the trigger T120.
 
+### Texts for TODO-3 and TODO-8
+
+This review did not edit the two entries. Pull request 5 of the hand-over makes these changes by hand and runs `offscope check`; `id` and `logged` stay as they are.
+
+**TODO-3**, added at the end of `notes`:
+
+> Phase 4 had four more findings without an inline comment, all answered in the conversation and none raised again (docs/reviews/001-phase-4-review.md): PR92-R1-1 named line 417 of a file of 156 lines, PR99-R2-1 line 585 of tasks.md with 487 lines, PR112-R1-1 line 43 of a new file of 81 lines (a line that exists; why it has no inline comment is not known), and PR112-R2-1 named no line. A finding of the result block with a path and a line counts as attached to a line (data-model.md, attached_to_line), also when the line does not exist; the collector of phase 5 reads that field.
+
+**TODO-8**, the new `trigger`. The old one names the checkpoint of phase 3, which has passed. The maintainer may choose another task than T120:
+
+> The next change to the trend chart or to the trend buckets (research.md R4), or T120 at the latest, when the validation scenarios are run before the first deployment.
+
+**TODO-8**, added at the end of `notes`:
+
+> The reviews of phase 3 and phase 4 (docs/reviews/) widen the finding: with eleven trend charts on the page, the 30-day charts of change fail rate, deployment rework rate, and follow-up fix rate jump in the same way, and almost every point is a low sample, because a daily bucket of the golden dataset holds one or two items. The cause is the daily bucket at this volume, not the line, so the decision is one for all charts (for example weekly buckets for the 30-day window, or bars for counts). The first trigger named the checkpoint of phase 3, which has passed.
+
 ## Hand-over to the fixing session
 
-Eight pull requests. The pull request of this report is merged first, because it carries the new texts of `TODO.yaml`. Then pull request 1, so that the local checks of the others can be trusted; until it is merged, run every local gate and every local end-to-end run with `--skip-nx-cache`. The others do not depend on each other.
+Eight pull requests. The pull request of this report is merged first, because the others work from it. Then pull request 1, so that the local checks of the others can be trusted; until it is merged, run every local gate and every local end-to-end run with `--skip-nx-cache`. The others do not depend on each other.
 
 | Pull request | Fixes | Content | Markers in the description |
 |---|---|---|---|
@@ -151,7 +167,7 @@ Eight pull requests. The pull request of this report is merged first, because it
 | 2 | TODO-9 | `trend: windowedTrend` on the five delivery metrics of `deliverySchema`, a test for each side, `offscope resolve TODO-9` | `Fixes-change: #55` |
 | 3 | TODO-5 | The test reads and parses `.env.example` and passes the result to `parseConfig`; the comment in `ci.yml`; `offscope resolve TODO-5` | `Fixes-change: #14`, the pull request that 001/PH2-5 names as the one that introduced the test |
 | 4 | TODO-1 | The cause of the timeouts, measured, and its fix, or the measurements and a new trigger (see above) | No `Fixes-change:` line while the cause is not known |
-| 5 | 001/PH4-1 | The sentence in `quickstart.md` for V2 step 5 and V3 step 2, with the way that the fixing session tried | No `Fixes-change:` line: no pull request of a task introduced the problem |
+| 5 | 001/PH4-1, and the texts of TODO-3 and TODO-8 | The sentence in `quickstart.md` for V2 step 5 and V3 step 2, with the way that the fixing session tried; the notes of TODO-3 and the trigger and notes of TODO-8 as the section "Texts for TODO-3 and TODO-8" gives them, with `offscope check` | No `Fixes-change:` line: no pull request of a task introduced the problem |
 | 6 | 001/PH4-2 | The form of the commit IDs in `base.ts`, `README.md` "Numbering", and the comment and the constant in `context-panel.spec.ts` | `Fixes-change: #109` |
 | 7 | 001/PH4-3 | The end-to-end test of the follow-up fix rate card on `base` | `Fixes-change: #101` |
 | 8 | 001/PH4-4 | `us1-as2-window-selection.spec.ts` also reads the five AI workflow metrics and the spec reference share for 7 and 90 days | `Fixes-change: #81` |
@@ -160,8 +176,8 @@ For every pull request:
 
 - The description names the ID of the finding or of the entry. None of the eight restores a behavior that the spec describes, so each says that it implements no spec ID (AGENTS.md, "Phase review").
 - The `Fixes-change:` lines decide which changes the follow-up fix rate counts as fixed. They are the proposal of this review; the maintainer has not confirmed them one by one and may strike a line. The lines of pull requests 6, 7, and 8 are the ones open to judgement, because #109, #101, and #81 each did what their task asked.
-- Pull request 5 is the only fix of this review that changes only a document, so it has no other fix to share a pull request with.
-- Pull requests 1 to 3, and 4 if it resolves its entry, delete an entry of `TODO.yaml`; a pull request that merges after another one of them is rebased.
+- Pull request 5 holds the changes of this review that touch only documents: the fix of 001/PH4-1 and the texts of two entries. It resolves no entry.
+- Pull requests 1 to 3, and 4 if it resolves its entry, delete an entry of `TODO.yaml`, and pull request 5 edits two; a pull request that merges after another one of them is rebased.
 - Pull requests 6, 7, and 8 touch the end-to-end tests in different files. Pull request 8 extends the assertions on trends that the decision on TODO-8 will change later; the maintainer accepted that with the decision on 001/PH4-4.
 
 After the eight pull requests are merged, the checkpoint of phase 4 has no open item of this review, and `TODO.yaml` has no `bug` entry.
