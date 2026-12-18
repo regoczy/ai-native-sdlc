@@ -17,12 +17,18 @@ describe('prepareDescription', () => {
     expect(prepareDescription('')).toBe('');
   });
 
-  it('removes HTML comments, also over several lines', () => {
+  it('replaces each HTML comment by a space, also over several lines', () => {
     expect(
       prepareDescription(
         'Implements 001/US1.\n<!-- Example: 001/FR-003\nFixes-change: #12 -->\nDone.<!--x-->',
       ),
-    ).toBe('Implements 001/US1.\n\nDone.');
+    ).toBe('Implements 001/US1.\n \nDone. ');
+  });
+
+  it('does not join the text around a comment into a new comment or a marker', () => {
+    expect(prepareDescription('<!<!-- x -->-- 001/US<!-- -->1 -->')).toBe(
+      '<! -- 001/US 1 -->',
+    );
   });
 
   it('leaves an unclosed HTML comment in the text', () => {

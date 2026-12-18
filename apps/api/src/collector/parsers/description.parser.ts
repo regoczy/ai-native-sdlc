@@ -14,7 +14,9 @@ export const MAX_MARKER_TEXT_LENGTH = 100_000;
  *
  * @remarks
  * An unclosed `<!--` is not a comment and is left in the text
- * (contracts/repository-conventions.md, "General rules").
+ * (contracts/repository-conventions.md, "General rules"). Each comment is
+ * replaced by a space, so that the text on its two sides cannot join into a
+ * new `<!--` or into a marker.
  */
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 
@@ -48,9 +50,9 @@ export interface ParsedDescription {
  *
  * @remarks
  * Applies the general rules of contracts/repository-conventions.md: the text
- * is cut at {@link MAX_MARKER_TEXT_LENGTH}, then HTML comments are removed, so
- * that the examples inside the comments of the pull request template are not
- * counted.
+ * is cut at {@link MAX_MARKER_TEXT_LENGTH}, then each HTML comment is
+ * replaced by a space, so that the examples inside the comments of the pull
+ * request template are not counted.
  *
  * @param body - The description; `null` or `undefined` if it is empty.
  * @returns The text to match markers in.
@@ -59,7 +61,7 @@ export function prepareDescription(body: string | null | undefined): string {
   if (!body) {
     return '';
   }
-  return body.slice(0, MAX_MARKER_TEXT_LENGTH).replace(HTML_COMMENT, '');
+  return body.slice(0, MAX_MARKER_TEXT_LENGTH).replace(HTML_COMMENT, ' ');
 }
 
 /**
