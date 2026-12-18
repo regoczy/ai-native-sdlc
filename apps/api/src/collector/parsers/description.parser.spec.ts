@@ -17,17 +17,17 @@ describe('prepareDescription', () => {
     expect(prepareDescription('')).toBe('');
   });
 
-  it('replaces each HTML comment by a space, also over several lines', () => {
+  it('removes HTML comments, also over several lines', () => {
     expect(
       prepareDescription(
         'Implements 001/US1.\n<!-- Example: 001/FR-003\nFixes-change: #12 -->\nDone.<!--x-->',
       ),
-    ).toBe('Implements 001/US1.\n \nDone. ');
+    ).toBe('Implements 001/US1.\n\nDone.');
   });
 
-  it('does not join the text around a comment into a new comment or a marker', () => {
+  it('removes comments in one pass, as GitHub renders them', () => {
     expect(prepareDescription('<!<!-- x -->-- 001/US<!-- -->1 -->')).toBe(
-      '<! -- 001/US 1 -->',
+      '<!-- 001/US1 -->',
     );
   });
 
@@ -72,6 +72,12 @@ describe('parseSpecRefs', () => {
 });
 
 describe('parseFixesChange', () => {
+  it('matches a line that started with a comment', () => {
+    expect(
+      parseFixesChange(prepareDescription('<!-- x -->Fixes-change: #12')),
+    ).toEqual([12]);
+  });
+
   it('returns the number of each Fixes-change line, without duplicates', () => {
     expect(
       parseFixesChange(
