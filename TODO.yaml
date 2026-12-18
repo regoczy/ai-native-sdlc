@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 13
+next_id: 14
 todos:
   - id: TODO-1
     title: Nx reports api:test as a flaky task
@@ -246,3 +246,30 @@ todos:
       changes. Until it is fixed, run local gates and the end-to-end tests with
       --skip-nx-cache.
     logged: 2026-12-17
+  - id: TODO-13
+    title: Every load of the page logs a 404 for /favicon.ico in the browser console
+    type: improvement
+    status: open
+    severity: low
+    area: web
+    files:
+      - apps/web/src/index.html
+      - apps/web/project.json
+    finding: >-
+      apps/web/src/index.html links no icon and the application has no public
+      folder, so the browser asks for /favicon.ico on every load and logs
+      "Failed to load resource: the server responded with a status of 404" in
+      the console. It is the only console error of the dashboard page. A reader
+      who opens the developer tools, as step 6 of the production checks of
+      quickstart.md asks, sees an error that is not one, and a real error is
+      easier to miss next to it.
+    trigger: >-
+      T120 (the run of the validation scenarios on a clean checkout), or the
+      production checks of T121 at the latest.
+    notes: >-
+      Seen in the review of phase 4 (docs/reviews/001-phase-4-review.md) with
+      the golden dataset on the development server. It belongs to the page shell
+      (T037); no requirement of spec 001 names an icon. Direction: an icon file
+      as an asset of the build with a link element, or a link element with an
+      empty data URL if the product has no icon yet.
+    logged: 2026-12-18
