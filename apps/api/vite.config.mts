@@ -34,5 +34,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.spec.ts'],
+    // Loads @nestjs/platform-express before the tests, outside the test
+    // timeout (see the file).
+    setupFiles: ['src/test-setup.ts'],
   },
 });
