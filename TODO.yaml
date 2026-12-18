@@ -164,39 +164,6 @@ todos:
       Found through the maintainer's comment on PR #99. Introduced by the first
       part of the response schema (T033, PR #55).
     logged: 2026-12-17
-  - id: TODO-10
-    title: Nx stored a failed web:typecheck run in its cache as a success
-    type: improvement
-    status: open
-    severity: medium
-    area: tooling
-    files:
-      - apps/web/project.json
-      - nx.json
-    finding: >-
-      A local run of "pnpm nx run-many -t typecheck" reported web:typecheck as
-      succeeded although tsc found a type error in a spec file, and Nx cached
-      that result. Every later run with the cache answers "Successfully ran
-      target typecheck for project web" with exit code 0, while the replayed
-      output shows the TS2739 error and the line "Warning: command ... exited
-      with non-zero status code". The same command with --skip-nx-cache fails
-      with exit code 1 in three of three runs. A local green type check can
-      therefore be false; CI restores no Nx cache, so the gate in CI is not
-      affected. The cause is not known.
-    trigger: >-
-      The next local run in which web:typecheck is green from the cache while
-      "--skip-nx-cache" is red, or the next change to the typecheck target of
-      apps/web.
-    notes: >-
-      Seen on 2026-12-17 (UTC) on Windows with Nx 24.1.1, during T059, after
-      dashboardContextSchema got two fields that the test data of
-      context-panel.component.spec.ts did not have yet. The first run after the
-      change ran 2 of 7 typecheck tasks in parallel (5 from the cache) and
-      reported all as succeeded. Nx names web:typecheck a flaky task since then.
-      The target is a run-commands chain "ngc ... && tsc ..."; TODO-1 records a
-      similar notice for api:test. Until the cause is known, run the gates with
-      --skip-nx-cache before a push.
-    logged: 2026-12-17
   - id: TODO-11
     title: The first end-to-end run against a freshly started web dev server fails with module load errors
     type: improvement
@@ -215,36 +182,6 @@ todos:
     trigger: >-
       The next change to the end-to-end setup or to the web dev server
       configuration.
-    logged: 2026-12-17
-  - id: TODO-12
-    title: The Nx project graph has no dependency from the apps to the workspace libraries, so cached builds go stale
-    type: bug
-    status: open
-    severity: medium
-    area: tooling
-    files:
-      - nx.json
-      - tsconfig.base.json
-      - apps/api/project.json
-    finding: >-
-      "pnpm nx graph --file=graph.json" lists no dependencies for api, web,
-      metrics, and contracts, although api and web import
-      @ai-native-sdlc/metrics and @ai-native-sdlc/contracts through the paths of
-      tsconfig.base.json. The "^production" inputs of the cached targets
-      therefore never include the source of the libraries. "pnpm nx build api"
-      answered "existing outputs match the cache" with an apps/api/dist from
-      before the AI workflow section of libs/metrics, so "pnpm nx e2e web-e2e"
-      served a dashboard response without aiWorkflow and 6 of 11 tests failed;
-      with --skip-nx-cache all 11 passed. CI restores no Nx cache, so the gates
-      in CI are not affected; local runs from the cache can be wrong.
-    trigger: >-
-      The next change to nx.json or to the targets of a project.json, or the
-      next local run whose result differs with --skip-nx-cache.
-    notes: >-
-      Seen on 2026-12-17 (UTC) on Windows during T066. It may also be the cause
-      of TODO-10: web:typecheck does not get a new hash when libs/contracts
-      changes. Until it is fixed, run local gates and the end-to-end tests with
-      --skip-nx-cache.
     logged: 2026-12-17
   - id: TODO-13
     title: Every load of the page logs a 404 for /favicon.ico in the browser console
