@@ -80,6 +80,7 @@ The visible text of a review gives every finding an ID, so that an answer, a com
 | More than one block | yes | no | yes |
 | JSON does not parse, fails validation, or is too large | yes | no | yes |
 | Several AI reviews on the same commit | once; the latest review is used | from the latest review | by the latest review |
+| AI review for which GitHub no longer reports a commit | no | no | no |
 | Review by any other account | no | no | no |
 
 The collector stores, per finding, only the severity and whether it is attached to a line.
