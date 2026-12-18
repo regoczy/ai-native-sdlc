@@ -303,6 +303,16 @@ describe('deliverySchema', () => {
       deliverySchema.safeParse({ ...delivery, deploymentFrequency }).success,
     ).toBe(false);
   });
+
+  it.each(Object.keys(delivery))('rejects %s without a trend', (name) => {
+    const metric = {
+      ...delivery[name as keyof typeof delivery],
+      trend: null,
+    };
+    expect(
+      deliverySchema.safeParse({ ...delivery, [name]: metric }).success,
+    ).toBe(false);
+  });
 });
 
 describe('aiWorkflowSchema', () => {
