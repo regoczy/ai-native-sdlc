@@ -39,13 +39,13 @@ Loading at 00:01 or at 23:59 therefore gives the same metric values. The only ro
 
 ## Numbering
 
-| Item                      | Numbers                                                         |
-| ------------------------- | --------------------------------------------------------------- |
-| Changes (pull requests)   | #101 to #133                                                    |
-| Incidents (issues)        | #141 to #150                                                    |
-| Deployments               | `deploy-51` to `deploy-73`                                      |
-| Merge commit of change #N | `a0` followed by N, padded with zeros to 40 characters          |
-| Commit k of change #N     | `b0` followed by 10 × N + k, padded with zeros to 40 characters |
+| Item                      | Numbers                                              |
+| ------------------------- | ---------------------------------------------------- |
+| Changes (pull requests)   | #101 to #133                                         |
+| Incidents (issues)        | #141 to #150                                         |
+| Deployments               | `deploy-51` to `deploy-73`                           |
+| Merge commit of change #N | N, then `a`, then zeros up to 40 characters          |
+| Commit k of change #N     | 10 × N + k, then `b`, then zeros up to 40 characters |
 
 Pull requests and issues share one number range at GitHub, so no change has the number of an incident. Three numbers are named but not stored: change #87 (older than the collection horizon), issue #160 (not an incident), and `deploy-99`.
 

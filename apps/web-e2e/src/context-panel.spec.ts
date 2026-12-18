@@ -86,7 +86,7 @@ const AI_REVIEW_WARNING: ExpectedWarning = {
  *
  * @remarks
  * The snapshot describes the merge commit of #130, whose SHA starts with
- * `a000000` in `base.ts`, and its unknown scenario ID is `001/US2-AS9`
+ * `130a000` in `base.ts`, and its unknown scenario ID is `001/US2-AS9`
  * (README.md, "Scenario snapshot").
  */
 const TRACEABILITY_WARNINGS: readonly ExpectedWarning[] = [
@@ -94,7 +94,7 @@ const TRACEABILITY_WARNINGS: readonly ExpectedWarning[] = [
     code: 'traceability_report_unavailable',
     text: 'No readable traceability report for the latest CI run on main, scenario coverage shows the snapshot of an older commit',
     count: 1,
-    refs: 'a000000',
+    refs: '130a000',
   },
   {
     code: 'unknown_scenario_id_in_tests',

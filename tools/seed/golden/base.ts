@@ -906,20 +906,28 @@ export function startOfUtcDay(time: Date): Date {
 /**
  * Returns the 40-character SHA of the merge commit of a change.
  *
+ * @remarks
+ * The number comes first, so that the first 7 characters, which the page
+ * shows, differ for every change.
+ *
  * @param pr - The pull request number.
  */
 export function mergeCommitSha(pr: number): string {
-  return `a0${String(pr).padStart(38, '0')}`;
+  return `${pr}a`.padEnd(40, '0');
 }
 
 /**
  * Returns the 40-character SHA of commit number `commit` of a change.
  *
+ * @remarks
+ * The number comes first, so that the first 7 characters differ for every
+ * commit.
+ *
  * @param pr - The pull request number.
  * @param commit - The number of the commit within the change, from 1.
  */
 export function changeCommitSha(pr: number, commit: number): string {
-  return `b0${String(pr * 10 + commit).padStart(38, '0')}`;
+  return `${pr * 10 + commit}b`.padEnd(40, '0');
 }
 
 /**
