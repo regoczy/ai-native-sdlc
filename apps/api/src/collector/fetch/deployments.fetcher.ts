@@ -3,20 +3,18 @@ import {
   type DeploymentRecord,
 } from '@ai-native-sdlc/contracts';
 import type { Insertable, Selectable } from 'kysely';
-import { RequestError } from 'octokit';
 import { horizonStart } from '../../dashboard/facts.repository';
 import type { DeploymentTable } from '../../db/tables';
-import { readArtifactEntry } from '../artifact.reader';
 import type { GitHubClient } from '../github/github.client';
+import { fetchJsonArtifact, type JsonArtifact } from './json-artifact';
 
-/** The name of the workflow artifact (contracts/deployment-record.md, "Where it appears"). */
-const ARTIFACT_NAME = 'deployment-record';
-
-/** The name of the only file that is read from the artifact. */
-const RECORD_FILE = 'deployment-record.json';
-
-/** The largest allowed size of the file: 16 KB. */
-const MAX_RECORD_BYTES = 16 * 1024;
+/** The artifact of the record (contracts/deployment-record.md, "Where it appears"). */
+const RECORD_ARTIFACT: JsonArtifact<DeploymentRecord> = {
+  name: 'deployment-record',
+  fileName: 'deployment-record.json',
+  maxBytes: 16 * 1024,
+  schema: deploymentRecordSchema,
+};
 
 /**
  * The largest incident number that the column
@@ -153,59 +151,22 @@ async function listSuccessfulRuns({
 
 /** Downloads and validates the deployment record of a run. */
 async function fetchRecord(
-  { octokit, repo }: GitHubClient,
+  client: GitHubClient,
   run: WorkflowRun,
 ): Promise<RecordResult> {
-  const { data } = await octokit.rest.actions.listWorkflowRunArtifacts({
-    ...repo,
-    run_id: Number(run.id),
-    name: ARTIFACT_NAME,
-  });
-  const artifact = data.artifacts.find(({ expired }) => !expired);
-  if (!artifact) {
-    return { status: 'missing' };
+  const result = await fetchJsonArtifact(
+    client,
+    Number(run.id),
+    RECORD_ARTIFACT,
+  );
+  if (result.status !== 'valid') {
+    return result;
   }
-  let archive: Uint8Array;
-  try {
-    const response = await octokit.rest.actions.downloadArtifact({
-      ...repo,
-      artifact_id: artifact.id,
-      archive_format: 'zip',
-    });
-    // The types of octokit do not describe the binary body.
-    archive = new Uint8Array(response.data as ArrayBuffer);
-  } catch (error) {
-    // The artifact expired or was deleted after it was listed.
-    if (
-      error instanceof RequestError &&
-      (error.status === 404 || error.status === 410)
-    ) {
-      return { status: 'missing' };
-    }
-    throw error;
-  }
-  const record = parseRecord(archive);
-  return record && matchesRun(record, run)
+  const record = result.document;
+  return matchesRun(record, run) &&
+    (record.resolvesIncident ?? 0) <= MAX_INCIDENT_NUMBER
     ? { status: 'valid', record }
     : { status: 'invalid' };
-}
-
-/** Reads the record from the archive, or returns `null` if it is not valid. */
-function parseRecord(archive: Uint8Array): DeploymentRecord | null {
-  const content = readArtifactEntry(archive, RECORD_FILE, MAX_RECORD_BYTES);
-  if (!content) {
-    return null;
-  }
-  let json: unknown;
-  try {
-    json = JSON.parse(new TextDecoder().decode(content));
-  } catch {
-    return null;
-  }
-  const { data } = deploymentRecordSchema.safeParse(json);
-  return data && (data.resolvesIncident ?? 0) <= MAX_INCIDENT_NUMBER
-    ? data
-    : null;
 }
 
 /** Whether a record describes the run that published it. */
