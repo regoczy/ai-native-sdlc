@@ -32,6 +32,7 @@ const metricOf = <
   unit: Unit;
   sampleOf: SampleOf;
   attribution: 'deployment_time';
+  trend: TrendBucket[];
 } => {
   const status =
     sampleSize === 0 ? 'no_data' : sampleSize < 5 ? 'insufficient_data' : 'ok';
@@ -201,19 +202,12 @@ describe('DeliverySectionComponent', () => {
   it('shows no trend chart for a metric without trend buckets', () => {
     const delivery = withDeployments();
     delivery.changeFailRate = { ...delivery.changeFailRate, trend: [] };
-    delivery.deploymentReworkRate = {
-      ...delivery.deploymentReworkRate,
-      trend: null,
-    };
     const section = render(delivery);
 
     expect(
       card(section, 'changeFailRate').querySelector('app-trend-chart'),
     ).toBeNull();
-    expect(
-      card(section, 'deploymentReworkRate').querySelector('app-trend-chart'),
-    ).toBeNull();
-    expect(section.querySelectorAll('app-trend-chart')).toHaveLength(3);
+    expect(section.querySelectorAll('app-trend-chart')).toHaveLength(4);
   });
 
   it('shows "no deployments in this period" on all five cards when the window has no deployments', () => {

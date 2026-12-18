@@ -15,6 +15,16 @@ export const MAX_DATA_QUALITY_REFS = 20;
 const countSchema = z.number().int().min(0);
 
 /**
+ * The trend of a windowed metric: an array, never `null`.
+ *
+ * @remarks
+ * Only scenario coverage, a snapshot of main, has no trend
+ * (contracts/dashboard-api.md). The order rules stay those of
+ * {@link metricSchema}.
+ */
+const windowedTrend = z.array(trendBucketSchema);
+
+/**
  * The attribution of every delivery metric: the deployment time (plan.md
  * "Window attribution").
  */
@@ -32,9 +42,10 @@ const deploymentFrequencySchema = metricSchema
     unit: z.literal('per_week'),
     sampleOf: z.literal('deployments'),
     attribution: deploymentTime,
+    trend: windowedTrend,
   })
   .superRefine((metric, ctx) => {
-    (metric.trend ?? []).forEach((bucket, index) => {
+    metric.trend.forEach((bucket, index) => {
       if (bucket.lowSample) {
         ctx.addIssue({
           code: 'custom',
@@ -51,29 +62,34 @@ const deploymentFrequencySchema = metricSchema
  * @remarks
  * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md and plan.md
  * "Window attribution". Every delivery metric is attributed by deployment
- * time, and the unit and counted items of each metric are fixed.
+ * time and has a trend array, and the unit and counted items of each metric
+ * are fixed.
  */
 export const deliverySchema = z.object({
   changeLeadTime: metricSchema.safeExtend({
     unit: z.literal('hours'),
     sampleOf: z.literal('changes'),
     attribution: deploymentTime,
+    trend: windowedTrend,
   }),
   deploymentFrequency: deploymentFrequencySchema,
   failedDeploymentRecoveryTime: metricSchema.safeExtend({
     unit: z.literal('hours'),
     sampleOf: z.literal('incidents'),
     attribution: deploymentTime,
+    trend: windowedTrend,
   }),
   changeFailRate: metricSchema.safeExtend({
     unit: z.literal('ratio'),
     sampleOf: z.literal('deployments'),
     attribution: deploymentTime,
+    trend: windowedTrend,
   }),
   deploymentReworkRate: metricSchema.safeExtend({
     unit: z.literal('ratio'),
     sampleOf: z.literal('deployments'),
     attribution: deploymentTime,
+    trend: windowedTrend,
   }),
 });
 
@@ -85,16 +101,6 @@ export type Delivery = z.infer<typeof deliverySchema>;
  * the merge time (plan.md "Window attribution").
  */
 const mergeTime = z.literal('merge_time');
-
-/**
- * The trend of a windowed metric: an array, never `null`.
- *
- * @remarks
- * Only scenario coverage, a snapshot of main, has no trend
- * (contracts/dashboard-api.md). The order rules stay those of
- * {@link metricSchema}.
- */
-const windowedTrend = z.array(trendBucketSchema);
 
 /**
  * The follow-up fix rate metric.
