@@ -34,7 +34,7 @@ describe('ConfigModule', () => {
     expect(moduleRef.get<AppConfig>(APP_CONFIG)).toMatchObject({
       appEnv: 'development',
       collectIntervalMinutes: 30,
-      collectorEnabled: false,
+      collector: { enabled: false },
     });
     await moduleRef.close();
   });

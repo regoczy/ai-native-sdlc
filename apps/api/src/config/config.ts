@@ -1,3 +1,4 @@
+import { createPrivateKey } from 'node:crypto';
 import { z } from 'zod';
 import { repositoryNameSchema } from '@ai-native-sdlc/contracts';
 import { SafeMessageError } from '../http/logger';
@@ -12,6 +13,45 @@ function urlWithProtocol(protocols: readonly string[], message: string) {
     return protocols.includes(new URL(value).protocol);
   }, message);
 }
+
+/** A numeric GitHub ID: a positive whole number. */
+const githubIdSchema = z
+  .string()
+  .regex(/^[1-9][0-9]*$/, 'must be a positive whole number')
+  .transform(Number)
+  .refine(Number.isSafeInteger, 'must be a positive whole number');
+
+/** The file name of a workflow in `.github/workflows/`, for example `ci.yml`. */
+const workflowFileSchema = z
+  .string()
+  .regex(
+    /^[A-Za-z0-9._-]+\.ya?ml$/,
+    'must be the file name of a workflow, for example ci.yml',
+  );
+
+/**
+ * Restores the line breaks of a PEM key that was written on one line with
+ * `\n` escapes, as an `.env` file often holds it.
+ */
+function unescapeLineBreaks(value: string): string {
+  return value.replaceAll('\\n', '\n');
+}
+
+function isPrivateKey(pem: string): boolean {
+  try {
+    createPrivateKey(pem);
+    return true;
+  } catch {
+    // The error of `createPrivateKey` is not passed on: it is not needed, and
+    // the message of the schema names only the rule.
+    return false;
+  }
+}
+
+const privateKeySchema = z
+  .string()
+  .transform(unescapeLineBreaks)
+  .refine(isPrivateKey, 'must be a private key in PEM format');
 
 const envSchema = z.object({
   APP_ENV: z.enum(['development', 'production'], {
@@ -38,6 +78,44 @@ const envSchema = z.object({
     .transform((value) => value === 'true'),
 });
 
+/** The variables that are required only when `COLLECTOR_ENABLED=true`. */
+const collectorEnvSchema = z.object({
+  GITHUB_APP_ID: githubIdSchema,
+  GITHUB_APP_INSTALLATION_ID: githubIdSchema,
+  GITHUB_APP_PRIVATE_KEY: privateKeySchema,
+  AGENT_ACCOUNT_ID: githubIdSchema,
+  AI_REVIEWER_ACCOUNT_ID: githubIdSchema,
+  DEPLOY_WORKFLOW_FILE: workflowFileSchema,
+  CI_WORKFLOW_FILE: workflowFileSchema,
+});
+
+/**
+ * The settings of the collector (research.md R13, contracts/repository-conventions.md).
+ *
+ * @remarks
+ * `enabled: false` carries no settings: the collector then needs no GitHub
+ * credentials, and the collector variables are not read.
+ */
+export type CollectorConfig =
+  | { readonly enabled: false }
+  | {
+      readonly enabled: true;
+      /** The ID of the read-only GitHub App that collects the data. */
+      readonly githubAppId: number;
+      /** The ID of the installation of that App on the tracked repository. */
+      readonly githubAppInstallationId: number;
+      /** The private key of the App in PEM format, with real line breaks. */
+      readonly githubAppPrivateKey: string;
+      /** The numeric account ID of the coding agent. */
+      readonly agentAccountId: number;
+      /** The numeric account ID of the AI reviewer. */
+      readonly aiReviewerAccountId: number;
+      /** The file name of the production deploy workflow. */
+      readonly deployWorkflowFile: string;
+      /** The file name of the CI workflow. */
+      readonly ciWorkflowFile: string;
+    };
+
 /** The environment configuration of the API, validated (research.md R6). */
 export interface AppConfig {
   readonly appEnv: 'development' | 'production';
@@ -46,7 +124,7 @@ export interface AppConfig {
   readonly githubRepository: string;
   readonly publicBaseUrl: string;
   readonly collectIntervalMinutes: number;
-  readonly collectorEnabled: boolean;
+  readonly collector: CollectorConfig;
 }
 
 /**
@@ -65,30 +143,39 @@ export class ConfigError extends SafeMessageError {
  *
  * @remarks
  * It runs once at startup; an invalid value stops the application. An empty
- * variable counts as missing.
+ * variable counts as missing. The collector variables are required, and
+ * validated, only when `COLLECTOR_ENABLED=true`; otherwise they are ignored.
  *
  * @param env - The environment, usually `process.env`.
  * @returns The typed configuration.
  * @throws {@link ConfigError} naming every invalid variable and the rule it
- * breaks, never the value, because a value such as `DATABASE_URL` can hold a
- * credential (FR-023).
+ * breaks, never the value, because a value such as `DATABASE_URL` or
+ * `GITHUB_APP_PRIVATE_KEY` can hold a credential (FR-023).
  */
 export function parseConfig(
   env: Readonly<Record<string, string | undefined>>,
 ): AppConfig {
   // A required variable that is missing gets the same message as one that is
-  // empty, so the schema sees an empty variable as a missing one.
+  // empty, so the schemas see an empty variable as a missing one.
   const present = Object.fromEntries(
-    Object.keys(envSchema.shape).map((name) => [
-      name,
-      env[name] === '' ? undefined : env[name],
-    ]),
+    [
+      ...Object.keys(envSchema.shape),
+      ...Object.keys(collectorEnvSchema.shape),
+    ].map((name) => [name, env[name] === '' ? undefined : env[name]]),
   );
   const result = envSchema.safeParse(present);
-  if (!result.success) {
+  const collectorResult =
+    present['COLLECTOR_ENABLED'] === 'true'
+      ? collectorEnvSchema.safeParse(present)
+      : undefined;
+  const issues = [
+    ...(result.error?.issues ?? []),
+    ...(collectorResult?.error?.issues ?? []),
+  ];
+  if (!result.success || collectorResult?.success === false) {
     // Only the variable name and the message of the schema; the issue's input
     // is not reported by Zod and is not read here.
-    const problems = result.error.issues.map((issue) => {
+    const problems = issues.map((issue) => {
       const name = String(issue.path[0]);
       const message =
         present[name] === undefined ? 'is required' : issue.message;
@@ -97,6 +184,7 @@ export function parseConfig(
     throw new ConfigError(`Invalid configuration: ${problems.join('; ')}`);
   }
   const values = result.data;
+  const collectorValues = collectorResult?.data;
   return {
     appEnv: values.APP_ENV,
     databaseUrl: values.DATABASE_URL,
@@ -104,6 +192,17 @@ export function parseConfig(
     githubRepository: values.GITHUB_REPOSITORY,
     publicBaseUrl: values.PUBLIC_BASE_URL,
     collectIntervalMinutes: values.COLLECT_INTERVAL_MINUTES,
-    collectorEnabled: values.COLLECTOR_ENABLED,
+    collector: collectorValues
+      ? {
+          enabled: true,
+          githubAppId: collectorValues.GITHUB_APP_ID,
+          githubAppInstallationId: collectorValues.GITHUB_APP_INSTALLATION_ID,
+          githubAppPrivateKey: collectorValues.GITHUB_APP_PRIVATE_KEY,
+          agentAccountId: collectorValues.AGENT_ACCOUNT_ID,
+          aiReviewerAccountId: collectorValues.AI_REVIEWER_ACCOUNT_ID,
+          deployWorkflowFile: collectorValues.DEPLOY_WORKFLOW_FILE,
+          ciWorkflowFile: collectorValues.CI_WORKFLOW_FILE,
+        }
+      : { enabled: false },
   };
 }

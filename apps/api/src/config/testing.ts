@@ -14,5 +14,5 @@ export const TEST_CONFIG: AppConfig = {
   githubRepository: 'owner/name',
   publicBaseUrl: 'http://localhost:4200',
   collectIntervalMinutes: 60,
-  collectorEnabled: false,
+  collector: { enabled: false },
 };
