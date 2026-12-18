@@ -10,13 +10,13 @@ import type { ChangeFixLinkTable } from '../../db/tables';
 export const MAX_MARKER_TEXT_LENGTH = 100_000;
 
 /**
- * An HTML comment, or an unclosed one up to the end of the text.
+ * An HTML comment: `<!--` up to the first following `-->`.
  *
  * @remarks
- * GitHub hides the rest of a description after an unclosed `<!--`, so the
- * collector does not count markers there either.
+ * An unclosed `<!--` is not a comment and is left in the text
+ * (contracts/repository-conventions.md, "General rules").
  */
-const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
+const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 
 /** A spec reference; case-sensitive (contracts/repository-conventions.md, "Spec references"). */
 const SPEC_REF = /\b\d{3}\/(?:US\d+(?:-AS\d+)?|FR-\d{3}|SC-\d{3})\b/g;

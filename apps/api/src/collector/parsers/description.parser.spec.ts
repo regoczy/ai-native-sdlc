@@ -25,17 +25,18 @@ describe('prepareDescription', () => {
     ).toBe('Implements 001/US1.\n\nDone.');
   });
 
-  it('removes an unclosed HTML comment up to the end', () => {
-    expect(prepareDescription('Before <!-- Fixes-change: #12\n001/US1')).toBe(
-      'Before ',
+  it('leaves an unclosed HTML comment in the text', () => {
+    expect(prepareDescription('Before <!-- Fixes-change: #12')).toBe(
+      'Before <!-- Fixes-change: #12',
     );
   });
 
   it('cuts the description at the length limit before removing comments', () => {
-    const body = `${'a'.repeat(MAX_MARKER_TEXT_LENGTH - 4)}<!--${'b'.repeat(10)}-->c`;
+    // Removing the comment first would move 001/US1 into the limit.
+    const body = `<!--${'b'.repeat(MAX_MARKER_TEXT_LENGTH)}-->001/US1`;
 
     expect(prepareDescription(body)).toBe(
-      'a'.repeat(MAX_MARKER_TEXT_LENGTH - 4),
+      `<!--${'b'.repeat(MAX_MARKER_TEXT_LENGTH - 4)}`,
     );
   });
 });
