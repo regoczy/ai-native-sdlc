@@ -15,7 +15,7 @@ Two accounts have write access: the maintainer and the agent account. Both are u
 
 What a secret is worth outside its workflow:
 
-- The private key of the App writes reviews in the name of the AI reviewer on pull requests of this repository, and nothing else: the App has no permission for the contents. A review without a finding that the reviewer did not make would meet merge condition 2 of ADR-0010.
+- The private key of the App does what the permission "Pull requests: Read and write" allows on the pull requests of this repository, in the name of the AI reviewer. It writes reviews and comments, and it edits a pull request: the title, the description, the state, and the other fields that the permission covers. Two of these matter here. A review without a finding that the reviewer did not make would meet merge condition 2 of ADR-0010. A changed description changes the markers that the collector reads from it, the spec IDs and the `Fixes-change:` lines ([repository-conventions.md](../../specs/001-delivery-metrics/contracts/repository-conventions.md)). The App has no permission for the contents.
 - The Claude token uses the subscription that pays for the reviews. That is a cost, and no access to the repository.
 
 Neither can push a commit or merge a pull request.
@@ -75,5 +75,6 @@ The direction, which is not decided and was not tried here: the secrets of the r
 - Merge condition 5 of ADR-0010 is not enforced on a batch branch. For workflow files the push credential stops the change. For the other files of the list the condition rests on the instructions of the agents.
 - The push rule guards against a mistake and against an agent that was misled. It does not guard against a session that sets out to use the credential of the maintainer, which is on the same machine.
 - A private key that leaks can forge a review of the AI reviewer, on a task pull request and on a batch pull request. The review of the maintainer is then the only guard before `main`, and it is the one that GitHub enforces.
+- The same key can edit the description of a pull request, also of a merged one. It cannot change the code, but it can change what the dashboard says about a change: the collector takes the spec IDs and the `Fixes-change:` lines from the description. No setting guards against it. GitHub keeps the history of the edits of a description and names the account of each edit.
 - Nothing shows that a secret was read. When that is suspected, the maintainer replaces both secrets.
 - A team that adopts the kit has more than one person with write access from the first day. It starts with the design named above and not with this limit.
