@@ -58,7 +58,8 @@ In the pull request description, each line matching:
 
 - One line per fixed change; several lines are allowed.
 - The pull request template contains an empty `Fixes-change:` line. A line with no number is ignored, and so is a number above 2147483647 (the largest the database stores).
-- A CI check (`tools/repo-ci` → `check-fixes-change`) fails the pull request if any such line names an issue, a pull request that is not merged, or the pull request itself. The check reads the description from an environment variable.
+- A line names a change: a pull request that is merged into the main branch. A pull request that is merged into another branch is not a change. For a problem that a task of a batch introduced ([ADR-0010](../../../docs/adr/0010-batch-level-human-review.md)), the line names the pull request that brought the batch to the main branch, not the pull request of the task.
+- A CI check (`tools/repo-ci` → `check-fixes-change`) fails the pull request if any such line names an issue, a pull request that is not merged into the main branch, or the pull request itself. The check reads the description from an environment variable.
 
 ## Follow-up fix: reverts
 
@@ -67,7 +68,7 @@ A change reverts another if either is true:
 - its description contains `Reverts <owner>/<repo>#<N>` where `<owner>/<repo>` is the tracked repository;
 - any of its commit messages contains `This reverts commit <sha>` (7 to 40 hexadecimal characters) and `<sha>` is the beginning of the merge commit of exactly one stored change.
 
-A revert that cannot be resolved to a stored change is ignored.
+A revert that cannot be resolved to a stored change is ignored. The revert of one task of a batch is such a case: its commit message names the merge commit of the task, and the stored merge commit is that of the batch. The pull request of such a revert therefore also has a `Fixes-change:` line that names the pull request of the batch.
 
 ## Incident
 
