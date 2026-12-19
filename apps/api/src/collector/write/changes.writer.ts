@@ -8,15 +8,7 @@ import type {
   FetchedReviews,
   ReviewFindingRow,
 } from '../fetch/reviews.fetcher';
-
-/**
- * The most rows one `INSERT` writes.
- *
- * @remarks
- * PostgreSQL accepts at most 65,535 parameters in a statement, and every value
- * of a row is one.
- */
-const BATCH_SIZE = 1000;
+import { batches } from './batches';
 
 /** A row of the table `change_fix_link`. */
 type ChangeFixLinkRow = Insertable<ChangeFixLinkTable>;
@@ -283,13 +275,4 @@ async function upsertIncidents(
 /** An `any(...)` over the numbers: one parameter, however many there are. */
 function anyOf(numbers: readonly number[]) {
   return sql<number>`any(${[...numbers]}::integer[])`;
-}
-
-/** Splits rows into parts of at most {@link BATCH_SIZE}; none if there are no rows. */
-function batches<T>(rows: readonly T[]): T[][] {
-  const parts: T[][] = [];
-  for (let start = 0; start < rows.length; start += BATCH_SIZE) {
-    parts.push(rows.slice(start, start + BATCH_SIZE));
-  }
-  return parts;
 }
