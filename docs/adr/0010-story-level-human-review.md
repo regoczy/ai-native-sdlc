@@ -38,6 +38,7 @@ A human reviews a story instead of every task. Inside a story, a task merges on 
 | Maintainer | A human | | Answers the questions, reviews the story pull request, approves it, and merges it. |
 
 - **The orchestrator writes no code of a task and fixes no finding.** The session that merges a pull request is not the session that wrote it. Its only commits are merges, for example of `main` into the story branch.
+- **A coding agent never merges a pull request.** Both sessions act through the agent account, so GitHub cannot tell the coding agent from the orchestrator. The rule is an instruction to the coding agent.
 - **The state of a story is in the repository and on GitHub**, not in the context of the orchestrator: the checkboxes of `tasks.md` on the story branch, the task pull requests, and their reviews. A new orchestrator session can continue a story from them.
 
 ### Merge conditions of a task pull request
@@ -48,6 +49,7 @@ The orchestrator merges only the pull request of a coding agent that it started,
 2. The latest AI review of the head commit has no finding, and it was submitted after the last answer to a finding. An answered finding is therefore closed by the reviewer, in a later round, and not by the agent that answered it.
 3. A finding about security is fixed. Only the maintainer can accept a written reason for it, with a comment of their own on the pull request.
 4. The limit is three review rounds. If the third round still has a finding, the orchestrator stops and asks the maintainer.
+5. The pull request changes no file under `.github/`. A pull request runs the workflows of its own head commit, so a change there can alter the gates that conditions 1 and 2 rely on. The orchestrator merges such a pull request only after the maintainer has reviewed and approved it on GitHub.
 
 If a condition cannot be met, the orchestrator asks the maintainer. It never merges by exception. A task pull request merges with a merge commit.
 
@@ -110,7 +112,7 @@ The rules above take effect with the following changes. Each is a pull request i
 
 1. `tasks.md` of spec 001: the stories of T091 to T105, and the slice rules.
 2. AGENTS.md, the project brief, and the AI review workflow: the roles, the merge conditions, the escalation, the reviewer by kind of pull request, a new review round after an answer without a commit, the added duties of the story reviewer, and the version `v3`. `TODO-3` is due with it: the reviewer does not read an answer to a finding that has no line, so merge condition 2 could not be met for such a finding.
-3. The repository settings, by the maintainer: what protects a story branch.
+3. The repository settings, by the maintainer: the protection of story branches. GitHub must refuse a merge into a story branch before the CI gates have passed and the AI review is submitted, as it does for `main`, so that condition 1 does not rest on an instruction. The same step finds out whether GitHub can also require the approval of the maintainer for a change under `.github/` (condition 5).
 
 After the first story pull request, a change of spec 001 decides how the review data of the task pull requests reaches the dashboard.
 
@@ -132,6 +134,8 @@ After the first story pull request, a change of spec 001 decides how the review 
 - A wrong decision in an early task is built on by the later tasks of the story before a human sees it. The escalation rules are the guard, and they depend on an agent noticing that it should ask.
 - Inside a story, the orchestrator, the coding agent, and the task reviewer are the same model. Three things stand against that: the orchestrator checks the merge conditions and does not judge the change, the story reviewer is another model, and a human reviews the story.
 - Merge condition 2 rests on the judgment of the task reviewer. Text in a change that steers the reviewer to report no finding (prompt injection) would bring that change into the story branch without a human. The guards are those of the review workflow: the content under review is data, the reviewer has only read tools, and a pull request from a fork gets no review and so never meets the condition. They lower the risk and do not remove it. The story branch is not `main`: the story reviewer and a human still stand before it.
+- GitHub will enforce condition 1 on a story branch. Conditions 2 to 4, the rule that a coding agent never merges, and, unless the settings can enforce it, condition 5 rest on the instructions of the agents. An agent that ignores them can bring a change into a story branch once the CI gates have passed. It cannot bring it to `main`: the ruleset of [ADR-0006](0006-maintainer-pull-request-bypass.md) requires the approval of a human there, and the agent account cannot bypass it.
+- Condition 5 covers the workflow files only. A gate can also be weakened elsewhere, for example in the lint configuration or in a test. That is a finding for the task reviewer and the story reviewer (AGENTS.md, "Do not weaken a gate"), and no path rule checks it.
 - The choice of Fable 5.2 for the story review is not calibrated. The first story pull requests show whether it finds what the task reviews missed, and what a review of that size costs.
 - Nothing checks the model of the orchestrator and of the coding agents, or that the orchestrator wrote no code. The trailer of a commit names the tool and not the model.
 - The metrics of `v2` and `v3` changes are not comparable as better or worse, and the comparison of workflow versions (spec 001, User Story 4) must say so:
