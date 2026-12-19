@@ -21,9 +21,10 @@
 #   and Grep; the shell is denied by name, and every other tool call is denied too.
 # - CLAUDE_CODE_SUBPROCESS_ENV_SCRUB removes credentials from the environment of the
 #   processes that Claude starts. It is a second layer, not the boundary.
-# - The review job runs no code of the pull request. The submit job builds the body with
-#   the repo-ci command of the base commit, and creates the reviewer token only after that,
-#   so no code of the pull request runs while a token can write to it.
+# - The review job runs no code of the pull request. The submit job checks out the default
+#   branch, never the pull request or its base, and builds the body with the repo-ci
+#   command of that checkout. Only code that a human has approved runs in the job that
+#   creates the reviewer token.
 # - GITHUB_TOKEN has read permissions only. The review is written with a short-lived token
 #   of the AI reviewer GitHub App, limited to pull requests of this repository.
 #
@@ -258,12 +259,13 @@ jobs:
       contents: read
 
     steps:
-      # The base commit: the review body is built by the repo-ci command of main, not by
-      # code of the pull request.
-      - name: Check out the base commit
+      # The default branch, whatever the base of the pull request is: the review body is
+      # built by the repo-ci command of main, which a human has approved, not by code of
+      # the pull request or of its base branch.
+      - name: Check out the default branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
       - name: Write the findings
