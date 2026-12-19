@@ -49,6 +49,16 @@ The limit is designed away before any of the following happens. `TODO-17` holds 
 
 The direction, which is not decided and was not tried here: the secrets of the reviewer move into an environment that only the default branch may use, and the review runs in a workflow that the `workflow_run` event starts. GitHub takes the file of such a workflow from the default branch, and the pull request reaches it as data.
 
+### The limit is stated in public
+
+[AGENTS.md](../../AGENTS.md), "Out-of-scope findings", says that a weakness that someone could exploit is reported to the maintainer, is not logged in `TODO.yaml`, and is fixed before other work. This ADR and `TODO-17` name the limit in public, by the decision of the maintainer, and the rule was followed first:
+
+- The agent that noticed the limit stopped and reported it to the maintainer in a session, not in a pull request or in the log.
+- What could be fixed at once was fixed before other work: #143, and the code owner rule of this ADR.
+- What remains gives a reader no ability that they lack. Only an account that already has write access can use it, and these are the accounts that the limit trusts. It is documented behavior of GitHub, which a reader of the workflows can work out.
+
+`TODO-17` is therefore not a finding that waits for its fix. It holds the later change of the design, with the conditions above. A weakness that an account without write access could use stays under the rule of AGENTS.md and is not written into the log.
+
 ## Alternatives considered
 
 - **Test whether the approval of the App counts.** The test needs the reviewer to approve once, which the workflow never does on purpose. The answer would also hold only as long as GitHub does not change the behavior. The code owner rule does not depend on it.
