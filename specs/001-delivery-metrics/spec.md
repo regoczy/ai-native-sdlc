@@ -21,7 +21,7 @@
 
 ### Session 2026-12-19
 
-- Q: Since ADR-0010, the pull request of a task can merge into the branch of a story instead of the main branch. May a `Fixes-change:` line name such a pull request? → A: No. A change is a pull request merged into the main branch, and only a change can be followed by a fix. The line names the pull request that brought the story to the main branch, and the CI check fails if a line points to a pull request that is not merged into the main branch.
+- Q: Since ADR-0010, the pull request of a task can merge into the branch of a batch instead of the main branch. May a `Fixes-change:` line name such a pull request? → A: No. A change is a pull request merged into the main branch, and only a change can be followed by a fix. The line names the pull request that brought the batch to the main branch, and the CI check fails if a line points to a pull request that is not merged into the main branch.
 
 ## User Scenarios & Testing *(mandatory)*
 

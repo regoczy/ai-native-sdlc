@@ -24,27 +24,27 @@ description: "Task list for spec 001: Delivery and AI-Workflow Metrics Dashboard
 These rules apply to every task:
 
 - **One task is one small pull request** (Principle II). The pull request description references the spec IDs the task names, in the form `001/US1` or `001/FR-003`, and carries the AI-assistance marker.
-- **From T091 on, a task belongs to a story** ([ADR-0010](../../docs/adr/0010-story-level-human-review.md)). The pull request of the task goes into the branch of its story and merges there on the CI gates and the AI review alone. The story reaches `main` in one pull request, which a human reviews, approves, and merges. The section [Stories](#stories) names the stories. A task that is in no story goes to `main` in a pull request of its own, which a human reviews, as T001 to T090 did.
+- **From T091 on, a task belongs to a batch** ([ADR-0010](../../docs/adr/0010-batch-level-human-review.md)). The pull request of the task goes into the branch of its batch and merges there on the CI gates and the AI review alone. The batch reaches `main` in one pull request, which a human reviews, approves, and merges. The section [Batches](#batches) names the batches. A task that is in no batch goes to `main` in a pull request of its own, which a human reviews, as T001 to T090 did.
 - **Unit tests travel with the code.** A task that adds code also adds the unit or integration tests for that code in the same pull request.
-- **Scenario tests come right after the code they prove.** Every pull request must pass the CI gates (Principle V), so a failing test cannot be merged ahead of its implementation. The scenario test tasks therefore sit at the end of each story phase. This replaces the "write tests first" order of the task template. A story holds the scenario tests of the code it adds, so the human who reviews the story sees the code together with its proof.
-- **Every pull request gets an AI review in CI before it is merged.** The AI review workflow (T025) submits one GitHub review with a result block on every revision. Its findings are fixed or answered with a written reason before a human approves a pull request into `main`, and before the pull request of a task merges into the branch of its story (constitution, "Development Workflow and Quality Gates"). A review run locally in an agent session does not replace it: only the GitHub review counts as a review round for the metrics. The dashboard counts the rounds of pull requests into `main` only, so the rounds on the pull request of a task in a story are not counted (ADR-0010, "Consequences"). Pull requests merged before T025 exists are counted by the dashboard as "changes without an AI review".
+- **Scenario tests come right after the code they prove.** Every pull request must pass the CI gates (Principle V), so a failing test cannot be merged ahead of its implementation. The scenario test tasks therefore sit at the end of each story phase. This replaces the "write tests first" order of the task template. A batch holds the scenario tests of the code it adds, so the human who reviews the batch sees the code together with its proof.
+- **Every pull request gets an AI review in CI before it is merged.** The AI review workflow (T025) submits one GitHub review with a result block on every revision. Its findings are fixed or answered with a written reason before a human approves a pull request into `main`, and before the pull request of a task merges into the branch of its batch (constitution, "Development Workflow and Quality Gates"). A review run locally in an agent session does not replace it: only the GitHub review counts as a review round for the metrics. The dashboard counts the rounds of pull requests into `main` only, so the rounds on the pull request of a task in a batch are not counted (ADR-0010, "Consequences"). Pull requests merged before T025 exists are counted by the dashboard as "changes without an AI review".
 - **Every pull request passes the security scans before it is merged.** The security scan workflow (T008) checks new dependencies, secrets, and the code on every pull request. It is a CI gate like lint and tests (Principles IV and V). The pull requests of T001 to T008 are merged before this gate exists; T008 scans the whole repository and its history for secrets and code problems, and Dependabot alerts cover the dependencies added before it.
 - **A skipped test covers nothing.** Do not merge a scenario test as skipped or `fixme`.
 - **Design documents are the source.** Tasks point to the design documents instead of repeating them. Field rules come from [data-model.md](./data-model.md); formats come from [contracts/](./contracts/).
 
-## Stories
+## Batches
 
-From T091 on, the tasks reach `main` in stories ([ADR-0010](../../docs/adr/0010-story-level-human-review.md)). A story is a set of tasks that one pull request brings to `main`. It is not a user story: User Story 3 reaches `main` in the pull requests of T072 to T090 and in the two stories below.
+From T091 on, the tasks reach `main` in batches ([ADR-0010](../../docs/adr/0010-batch-level-human-review.md)). A batch is a set of tasks that one pull request brings to `main`. It is not a user story: User Story 3 reaches `main` in the pull requests of T072 to T090 and in the two batches below.
 
-| Story | Branch | Tasks, in this order | Content |
+| Batch | Branch | Tasks, in this order | Content |
 |---|---|---|---|
-| Freshness | `story/001-us3-freshness` | T091, T100, T101, T102 | The freshness display and the staleness warning, with the tests of `001/US3-AS1` and `001/US3-AS2` |
-| Maintainer | `story/001-us3-maintainer` | T092, T093, T094, T095, T096, T097, T098, T099, T103, T104, T105 | The sign-in, the session, the guard, the manual refresh, the audit records, and the maintainer page, with the tests of `001/US3-AS3` and `001/US3-AS4` and the test of the page |
+| Freshness | `batch/001-us3-freshness` | T091, T100, T101, T102 | The freshness display and the staleness warning, with the tests of `001/US3-AS1` and `001/US3-AS2` |
+| Maintainer | `batch/001-us3-maintainer` | T092, T093, T094, T095, T096, T097, T098, T099, T103, T104, T105 | The sign-in, the session, the guard, the manual refresh, the audit records, and the maintainer page, with the tests of `001/US3-AS3` and `001/US3-AS4` and the test of the page |
 
-- **The tasks of a story run one after the other**, in the order of the table, also those marked [P]. The order of the table keeps the dependencies of [Order within the phases](#order-within-the-phases).
-- **The freshness story runs first.** It is the smaller one, and it is the first story of workflow `v3`.
-- **Phase 5 keeps its phase review.** More than one pull request into `main` closes its checkpoint: the pull requests of T072 to T090 and the two stories (ADR-0010, "Phase review").
-- **The tasks of phases 6 to 8 are in no story yet.** A story is added to the table before its first task starts. A task that stays outside a story goes to `main` in a pull request of its own.
+- **The tasks of a batch run one after the other**, in the order of the table, also those marked [P]. The order of the table keeps the dependencies of [Order within the phases](#order-within-the-phases).
+- **The freshness batch runs first.** It is the smaller one, and it is the first batch of workflow `v3`.
+- **Phase 5 keeps its phase review.** More than one pull request into `main` closes its checkpoint: the pull requests of T072 to T090 and the two batches (ADR-0010, "Phase review").
+- **The tasks of phases 6 to 8 are in no batch yet.** A batch is added to the table before its first task starts. A task that stays outside a batch goes to `main` in a pull request of its own.
 
 ## Preconditions
 
@@ -258,7 +258,7 @@ No test in this phase uses the network. GitHub is replaced by the fixture-backed
 
 ### Implementation for User Story 3: freshness, sign-in, refresh, audit
 
-T091 belongs to the freshness story, and T092 to T099 belong to the maintainer story ([Stories](#stories)).
+T091 belongs to the freshness batch, and T092 to T099 belong to the maintainer batch ([Batches](#batches)).
 
 - [ ] T091 [P] [US3] Implement the freshness display in `apps/web/src/app/dashboard/freshness.component.ts` and place it in `apps/web/src/app/dashboard/dashboard.page.ts`: "last updated" from `meta.asOf` in UTC, a visible staleness warning when `meta.stale` is true, and a text for the time before the first successful run (FR-019, FR-020)
 - [ ] T092 [P] [US3] Implement the maintainer API schemas in `libs/contracts/src/lib/admin.ts` per contracts/dashboard-api.md: the session response, `CollectionRun`, `AuditRecord`, the list wrapper, and the `limit` parameter; value sets follow data-model.md `collection_run.trigger`, `collection_run.outcome`, `audit_record.action`, and `audit_record.outcome`
@@ -272,7 +272,7 @@ T091 belongs to the freshness story, and T092 to T099 belong to the maintainer s
 
 ### Tests for User Story 3
 
-T100 to T102 belong to the freshness story, and T103 to T105 belong to the maintainer story ([Stories](#stories)).
+T100 to T102 belong to the freshness batch, and T103 to T105 belong to the maintainer batch ([Batches](#batches)).
 
 - [ ] T100 [P] [US3] Add the end-to-end test `001/US3-AS1 shows when the data was last updated` in `apps/web-e2e/src/us3-as1-last-updated.spec.ts`: the dashboard shows the completion time of the seeded successful run, that time is no older than the refresh interval plus 10 minutes, and no staleness warning is visible
 - [ ] T101 [P] [US3] Add the integration test `001/US3-AS2 keeps the last collected data and reports it as stale when the source is unavailable` in `apps/api/src/collector/us3-as2-source-unavailable.integration.spec.ts`: after one successful run, a run in which every GitHub request fails is recorded as failed, and `GET /api/v1/dashboard` still answers `200` with the same values, the same `asOf`, and `stale: true` once twice the interval has passed (SC-004)
