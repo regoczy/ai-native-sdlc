@@ -95,6 +95,7 @@ The maintainer reviews the story against the spec, the acceptance tests, and the
 - AGENTS.md names the current workflow version. It changes to `v3` in the pull request that brings the rules of this ADR into AGENTS.md, as it changed to `v2` with ADR-0009.
 - A story pull request is one change of the dashboard. The collector does not read task pull requests, and this ADR does not change that.
 - The story pull request merges with a merge commit and not a squash, so the commits of every task and their trailers stay in the history of `main`, and one task can be reverted alone.
+- A later fix of a problem that a task of a story introduced names the story pull request in its `Fixes-change:` line, never the task pull request: the collector stores only the story pull request. The same holds for a revert of one task. Its commit message names the merge commit of the task, which the collector cannot match to a stored change, so the reverting pull request has a `Fixes-change:` line with the story pull request too.
 
 ### Changes of the constitution
 
@@ -111,7 +112,7 @@ Principle III is not changed.
 The rules above take effect with the following changes. Each is a pull request into `main` that a human reviews, and all are merged before T091 starts:
 
 1. `tasks.md` of spec 001: the stories of T091 to T105, and the slice rules.
-2. AGENTS.md, the project brief, and the AI review workflow: the roles, the merge conditions, the escalation, the reviewer by kind of pull request, a new review round after an answer without a commit, the added duties of the story reviewer, and the version `v3`. `TODO-3` is due with it: the reviewer does not read an answer to a finding that has no line, so merge condition 2 could not be met for such a finding.
+2. AGENTS.md, the project brief, and the AI review workflow: the roles, the merge conditions, the escalation, the reviewer by kind of pull request, a new review round after an answer without a commit, the added duties of the story reviewer, the `check-fixes-change` check, which must refuse a line that names a pull request not merged into `main`, and the version `v3`. `TODO-3` is due with it: the reviewer does not read an answer to a finding that has no line, so merge condition 2 could not be met for such a finding.
 3. The repository settings, by the maintainer: the protection of story branches. GitHub must refuse a merge into a story branch before the CI gates have passed and the AI review is submitted, as it does for `main`, so that condition 1 does not rest on an instruction. The same step finds out whether GitHub can also require the approval of the maintainer for a change of the files of condition 5.
 
 After the first story pull request, a change of spec 001 decides how the review data of the task pull requests reaches the dashboard.
