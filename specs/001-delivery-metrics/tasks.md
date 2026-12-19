@@ -24,12 +24,27 @@ description: "Task list for spec 001: Delivery and AI-Workflow Metrics Dashboard
 These rules apply to every task:
 
 - **One task is one small pull request** (Principle II). The pull request description references the spec IDs the task names, in the form `001/US1` or `001/FR-003`, and carries the AI-assistance marker.
+- **From T091 on, a task belongs to a story** ([ADR-0010](../../docs/adr/0010-story-level-human-review.md)). The pull request of the task goes into the branch of its story and merges there on the CI gates and the AI review alone. The story reaches `main` in one pull request, which a human reviews, approves, and merges. The section [Stories](#stories) names the stories. A task that is in no story goes to `main` in a pull request of its own, which a human reviews, as T001 to T090 did.
 - **Unit tests travel with the code.** A task that adds code also adds the unit or integration tests for that code in the same pull request.
-- **Scenario tests come right after the code they prove.** Every pull request must pass the CI gates (Principle V), so a failing test cannot be merged ahead of its implementation. The scenario test tasks therefore sit at the end of each story phase. This replaces the "write tests first" order of the task template.
-- **Every pull request gets an AI review in CI before the human review.** The AI review workflow (T025) submits one GitHub review with a result block on every revision. Its findings are fixed or answered with a written reason before a human approves (constitution, "Development Workflow"). A review run locally in an agent session does not replace it: only the GitHub review counts as a review round for the metrics. Pull requests merged before T025 exists are counted by the dashboard as "changes without an AI review".
-- **Every pull request passes the security scans before the human review.** The security scan workflow (T008) checks new dependencies, secrets, and the code on every pull request. It is a CI gate like lint and tests (Principles IV and V). The pull requests of T001 to T008 are merged before this gate exists; T008 scans the whole repository and its history for secrets and code problems, and Dependabot alerts cover the dependencies added before it.
+- **Scenario tests come right after the code they prove.** Every pull request must pass the CI gates (Principle V), so a failing test cannot be merged ahead of its implementation. The scenario test tasks therefore sit at the end of each story phase. This replaces the "write tests first" order of the task template. A story holds the scenario tests of the code it adds, so the human who reviews the story sees the code together with its proof.
+- **Every pull request gets an AI review in CI before it is merged.** The AI review workflow (T025) submits one GitHub review with a result block on every revision. Its findings are fixed or answered with a written reason before a human approves a pull request into `main`, and before the pull request of a task merges into the branch of its story (constitution, "Development Workflow and Quality Gates"). A review run locally in an agent session does not replace it: only the GitHub review counts as a review round for the metrics. The dashboard counts the rounds of pull requests into `main` only, so the rounds on the pull request of a task in a story are not counted (ADR-0010, "Consequences"). Pull requests merged before T025 exists are counted by the dashboard as "changes without an AI review".
+- **Every pull request passes the security scans before it is merged.** The security scan workflow (T008) checks new dependencies, secrets, and the code on every pull request. It is a CI gate like lint and tests (Principles IV and V). The pull requests of T001 to T008 are merged before this gate exists; T008 scans the whole repository and its history for secrets and code problems, and Dependabot alerts cover the dependencies added before it.
 - **A skipped test covers nothing.** Do not merge a scenario test as skipped or `fixme`.
 - **Design documents are the source.** Tasks point to the design documents instead of repeating them. Field rules come from [data-model.md](./data-model.md); formats come from [contracts/](./contracts/).
+
+## Stories
+
+From T091 on, the tasks reach `main` in stories ([ADR-0010](../../docs/adr/0010-story-level-human-review.md)). A story is a set of tasks that one pull request brings to `main`. It is not a user story: User Story 3 reaches `main` in the pull requests of T072 to T090 and in the two stories below.
+
+| Story | Branch | Tasks, in this order | Content |
+|---|---|---|---|
+| Freshness | `story/001-us3-freshness` | T091, T100, T101, T102 | The freshness display and the staleness warning, with the tests of `001/US3-AS1` and `001/US3-AS2` |
+| Maintainer | `story/001-us3-maintainer` | T092, T093, T094, T095, T096, T097, T098, T099, T103, T104, T105 | The sign-in, the session, the guard, the manual refresh, the audit records, and the maintainer page, with the tests of `001/US3-AS3` and `001/US3-AS4` and the test of the page |
+
+- **The tasks of a story run one after the other**, in the order of the table, also those marked [P]. The order of the table keeps the dependencies of [Order within the phases](#order-within-the-phases).
+- **The freshness story runs first.** It is the smaller one, and it is the first story of workflow `v3`.
+- **Phase 5 keeps its phase review.** More than one pull request into `main` closes its checkpoint: the pull requests of T072 to T090 and the two stories (ADR-0010, "Phase review").
+- **The tasks of phases 6 to 8 are in no story yet.** A story is added to the table before its first task starts. A task that stays outside a story goes to `main` in a pull request of its own.
 
 ## Preconditions
 
@@ -243,6 +258,8 @@ No test in this phase uses the network. GitHub is replaced by the fixture-backed
 
 ### Implementation for User Story 3: freshness, sign-in, refresh, audit
 
+T091 belongs to the freshness story, and T092 to T099 belong to the maintainer story ([Stories](#stories)).
+
 - [ ] T091 [P] [US3] Implement the freshness display in `apps/web/src/app/dashboard/freshness.component.ts` and place it in `apps/web/src/app/dashboard/dashboard.page.ts`: "last updated" from `meta.asOf` in UTC, a visible staleness warning when `meta.stale` is true, and a text for the time before the first successful run (FR-019, FR-020)
 - [ ] T092 [P] [US3] Implement the maintainer API schemas in `libs/contracts/src/lib/admin.ts` per contracts/dashboard-api.md: the session response, `CollectionRun`, `AuditRecord`, the list wrapper, and the `limit` parameter; value sets follow data-model.md `collection_run.trigger`, `collection_run.outcome`, `audit_record.action`, and `audit_record.outcome`
 - [ ] T093 [US3] Extend the configuration in `apps/api/src/config/config.ts` and `.env.example` with `SESSION_SECRET`, `MAINTAINER_GITHUB_USER_IDS`, and the client ID and client secret of the OAuth App (research.md R1)
@@ -254,6 +271,8 @@ No test in this phase uses the network. GitHub is replaced by the fixture-backed
 - [ ] T099 [US3] Implement the maintainer page in `apps/web/src/app/admin/admin.page.ts` and the route `/admin` in `apps/web/src/app/app.routes.ts`: the sign-in link, the "access denied" message, the refresh button, and the recent collection runs with trigger, times, outcome, and item counts (FR-024)
 
 ### Tests for User Story 3
+
+T100 to T102 belong to the freshness story, and T103 to T105 belong to the maintainer story ([Stories](#stories)).
 
 - [ ] T100 [P] [US3] Add the end-to-end test `001/US3-AS1 shows when the data was last updated` in `apps/web-e2e/src/us3-as1-last-updated.spec.ts`: the dashboard shows the completion time of the seeded successful run, that time is no older than the refresh interval plus 10 minutes, and no staleness warning is visible
 - [ ] T101 [P] [US3] Add the integration test `001/US3-AS2 keeps the last collected data and reports it as stale when the source is unavailable` in `apps/api/src/collector/us3-as2-source-unavailable.integration.spec.ts`: after one successful run, a run in which every GitHub request fails is recorded as failed, and `GET /api/v1/dashboard` still answers `200` with the same values, the same `asOf`, and `stale: true` once twice the interval has passed (SC-004)
@@ -279,7 +298,7 @@ No test in this phase uses the network. GitHub is replaced by the fixture-backed
   - Security (Principle IV): `permissions` are set per job to the minimum the job needs, and read-only by default; every third-party action is pinned to a full commit SHA
 - [ ] T112 [P] Add the incident issue form `.github/ISSUE_TEMPLATE/incident.yml` with the label `incident` and the required text field "Caused by deployment" (contracts/repository-conventions.md "Incident")
 - [ ] T113 [P] Add `.github/pull_request_template.md` with a section for spec references and an empty `Fixes-change:` line; examples stand inside HTML comments so that the collector does not count them (contracts/repository-conventions.md)
-- [ ] T114 Implement the `Fixes-change` check in `tools/repo-ci/src/check-fixes-change/main.ts` and add it as a pull request job to `.github/workflows/ci.yml` per contracts/repository-conventions.md "Follow-up fix": it fails if a line names an issue, a pull request that is not merged, or the pull request itself; the description is read from an environment variable and matched with the same pattern as the collector
+- [ ] T114 Implement the `Fixes-change` check in `tools/repo-ci/src/check-fixes-change/main.ts` and add it as a pull request job to `.github/workflows/ci.yml` per contracts/repository-conventions.md "Follow-up fix": it fails if a line names an issue, a pull request that is not merged into the main branch, or the pull request itself; the description is read from an environment variable and matched with the same pattern as the collector
 
 **Checkpoint**: quickstart.md V5 passes: `pnpm nx test contracts` and `pnpm nx test repo-ci`.
 
@@ -482,6 +501,6 @@ The workflow producers decide when real data starts to exist: every pull request
 
 - 129 tasks: 8 setup, 17 foundational, 23 for US1, 23 for US2, 34 for US3, 9 for the workflow producers, 7 for the release, 8 for US4 (optional).
 - T120 and T121 are validation tasks. They are the only tasks that may end without a pull request.
-- A human approves every merge and every production deployment (Principle III). T121 cannot be completed by an agent alone.
+- A human approves every merge to `main` and every production deployment (Principle III). T121 cannot be completed by an agent alone.
 - If a task turns out to need a behavior that the spec does not describe, change the spec first (Principle I).
 - When a metric calculation changes, its definition changes in the same pull request.
