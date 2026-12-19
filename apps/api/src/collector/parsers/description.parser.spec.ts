@@ -108,7 +108,12 @@ describe('parseFixesChange', () => {
   });
 
   it('ignores a number larger than a pull request number can be', () => {
-    expect(parseFixesChange('Fixes-change: #99999999999999999999')).toEqual([]);
+    expect(
+      parseFixesChange('Fixes-change: #2147483647\nFixes-change: #2147483648'),
+    ).toEqual([2_147_483_647]);
+    expect(
+      parseDescriptionReverts('Reverts acme/demo#2147483648', 'acme/demo'),
+    ).toEqual([]);
   });
 });
 

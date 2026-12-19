@@ -166,10 +166,11 @@ todos:
       in the number of open incidents, which has no time window. No document
       says what should happen in this case.
     trigger: >-
-      T085 (the write step that deletes incidents), or the first incident issue
-      that is deleted or transferred.
+      The first incident issue that is deleted or transferred, or the review of
+      phase 5 at the latest.
     notes: >-
-      Noticed in T082. Spec first: decide whether such an incident is removed,
+      Noticed in T082. The first trigger named T085, which writes only what the
+      spec describes and leaves such an incident stored. Spec first: decide whether such an incident is removed,
       and state it in repository-conventions.md "Incident" and in data-model.md.
       Direction: compare the stored incidents with the issues GitHub still
       returns. Workaround without a change: remove the label and let one

@@ -57,7 +57,7 @@ In the pull request description, each line matching:
 ```
 
 - One line per fixed change; several lines are allowed.
-- The pull request template contains an empty `Fixes-change:` line. A line with no number is ignored.
+- The pull request template contains an empty `Fixes-change:` line. A line with no number is ignored, and so is a number above 2147483647 (the largest the database stores).
 - A CI check (`tools/repo-ci` → `check-fixes-change`) fails the pull request if any such line names an issue, a pull request that is not merged, or the pull request itself. The check reads the description from an environment variable.
 
 ## Follow-up fix: reverts
@@ -65,7 +65,7 @@ In the pull request description, each line matching:
 A change reverts another if either is true:
 
 - its description contains `Reverts <owner>/<repo>#<N>` where `<owner>/<repo>` is the tracked repository;
-- any of its commit messages contains `This reverts commit <sha>` (7 to 40 hexadecimal characters) and `<sha>` is the beginning of the merge commit of a stored change.
+- any of its commit messages contains `This reverts commit <sha>` (7 to 40 hexadecimal characters) and `<sha>` is the beginning of the merge commit of exactly one stored change.
 
 A revert that cannot be resolved to a stored change is ignored.
 
