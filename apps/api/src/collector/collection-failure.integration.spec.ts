@@ -1,4 +1,5 @@
 import { generateKeyPairSync } from 'node:crypto';
+import { formatWithOptions } from 'node:util';
 import { Logger } from '@nestjs/common';
 import { sql } from 'kysely';
 import {
@@ -181,13 +182,20 @@ describe('failing collection', { timeout: 30_000 }, () => {
     Logger.overrideLogger(createLogger());
     for (const stream of [process.stdout, process.stderr]) {
       vi.spyOn(stream, 'write').mockImplementation((chunk) => {
-        output.push(String(chunk));
+        output.push(Buffer.from(chunk as string | Uint8Array).toString());
         return true;
       });
     }
     for (const method of ['debug', 'info', 'log', 'warn', 'error'] as const) {
       vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
-        output.push(...args.map(String));
+        // In full, as `octokit` may log an object: by default, the console cuts
+        // nested objects and long values.
+        output.push(
+          formatWithOptions(
+            { depth: null, maxArrayLength: null, maxStringLength: null },
+            ...args,
+          ),
+        );
       });
     }
     await sql`truncate change, deployment, incident, acceptance_scenario,
