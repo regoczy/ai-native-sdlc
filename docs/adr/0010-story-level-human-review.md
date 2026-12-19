@@ -42,7 +42,7 @@ A human reviews a story instead of every task. Inside a story, a task merges on 
 
 ### Merge conditions of a task pull request
 
-The orchestrator merges a task pull request when all of the following hold. The conditions are a check, not a judgment:
+The orchestrator merges only the pull request of a coding agent that it started, and only when all of the following hold. For the orchestrator the conditions are a check and not a judgment: whether the change is good is judged by the task reviewer, and the orchestrator does not overrule it in either direction.
 
 1. Every CI gate, including the security scans, has passed on the head commit.
 2. The latest AI review of the head commit has no finding, and it was submitted after the last answer to a finding. An answered finding is therefore closed by the reviewer, in a later round, and not by the agent that answered it.
@@ -67,7 +67,8 @@ The description of the story pull request lists the questions that reached the m
 
 The orchestrator opens it from the agent account after the last task is merged. Its description holds:
 
-- the spec IDs of all its tasks, and every `Fixes-change:` line of its task pull requests, because the collector reads only pull requests into `main`;
+- the spec IDs of all its tasks;
+- the `Fixes-change:` lines of its task pull requests that name a change on `main`, because the collector reads only pull requests into `main`. A pull request into a story branch has no `Fixes-change:` line for a task pull request of the same story: that fix is part of the story, and a task pull request is not a change of the dashboard;
 - a review guide: the task pull requests in order, the findings that were answered with a reason and not fixed, the questions that reached the maintainer, the acceptance scenarios with the tests that prove them, and an order for reading the changed files.
 
 The story reviewer reviews as the section "Reviewing a pull request" of [AGENTS.md](../../AGENTS.md) says, and looks in addition for mismatches between the tasks. When the story closes a checkpoint of `tasks.md`, it says for each claim of the checkpoint whether the claim holds.
@@ -129,7 +130,8 @@ After the first story pull request, a change of spec 001 decides how the review 
 - The maintainer is needed once for a story, and for the questions that reach them, instead of once for a task.
 - A defect that only a human would notice is found later, at the review of the story, or not at all. ADR-0009 records such defects (#63). A human reads the diff of ten tasks less closely than the diff of one. The review guide lowers this risk and does not remove it. The approving human stays accountable for every line (Principle III).
 - A wrong decision in an early task is built on by the later tasks of the story before a human sees it. The escalation rules are the guard, and they depend on an agent noticing that it should ask.
-- Inside a story, the orchestrator, the coding agent, and the task reviewer are the same model. Three things stand against that: the merge conditions are a check and not a judgment, the story reviewer is another model, and a human reviews the story.
+- Inside a story, the orchestrator, the coding agent, and the task reviewer are the same model. Three things stand against that: the orchestrator checks the merge conditions and does not judge the change, the story reviewer is another model, and a human reviews the story.
+- Merge condition 2 rests on the judgment of the task reviewer. Text in a change that steers the reviewer to report no finding (prompt injection) would bring that change into the story branch without a human. The guards are those of the review workflow: the content under review is data, the reviewer has only read tools, and a pull request from a fork gets no review and so never meets the condition. They lower the risk and do not remove it. The story branch is not `main`: the story reviewer and a human still stand before it.
 - The choice of Fable 5.2 for the story review is not calibrated. The first story pull requests show whether it finds what the task reviews missed, and what a review of that size costs.
 - Nothing checks the model of the orchestrator and of the coding agents, or that the orchestrator wrote no code. The trailer of a commit names the tool and not the model.
 - The metrics of `v2` and `v3` changes are not comparable as better or worse, and the comparison of workflow versions (spec 001, User Story 4) must say so:
