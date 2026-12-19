@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 16
+next_id: 17
 todos:
   - id: TODO-3
     title: The AI reviewer cannot read an answer to a finding that has no line
@@ -206,4 +206,29 @@ todos:
       has no query running has the same problem, because the pool removes its
       listener while the connection is in use; "connect" of the pool gives
       access to every new client.
+    logged: 2026-12-19
+  - id: TODO-16
+    title: The AI reviewer in CI has no private channel for a weakness in code on main
+    type: improvement
+    status: open
+    severity: medium
+    area: tooling
+    files:
+      - .github/workflows/ai-review.yml
+      - AGENTS.md
+    finding: >-
+      The review, the job log, and the artifacts of the AI review workflow are
+      public. When the reviewer notices a security weakness in code that is
+      already on main, outside the diff of the pull request, it can only publish
+      it or stay silent. AGENTS.md says that such a weakness is reported to the
+      maintainer and not written into a public place, but gives the reviewer in
+      CI no way to do so. Workflow v2 has the same gap.
+    trigger: >-
+      Before the first task of phase 7 (Release) of spec 001: from the release
+      on, a weakness on main is a weakness of a deployed system.
+    notes: >-
+      Named in ADR-0010, "Security findings", case 3. Direction: a private
+      channel such as a draft security advisory, which needs a token with a
+      write permission for the reviewer and therefore an ADR of its own. Until
+      then the reviewer reports only that such a finding exists.
     logged: 2026-12-19

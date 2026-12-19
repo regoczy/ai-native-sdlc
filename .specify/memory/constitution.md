@@ -15,7 +15,9 @@ This constitution governs how this repository is specified, built, reviewed, and
 
 ### II. Small, Traceable Slices
 
-- Every task is delivered as one small pull request (a "slice") that a human can review in one sitting.
+- Every task is delivered as one small pull request (a "slice").
+- A slice reaches the main branch on its own, or as part of a story: a story branch collects the slices of a user story, a phase, or a named part of one, and one pull request brings them to the main branch.
+- Every pull request into the main branch is sized so that a human can review it.
 - Every pull request references the spec IDs it implements (user stories `US1`, requirements `FR-001`).
 - Every acceptance scenario has at least one automated test whose name contains the scenario ID (for example `001/US1-AS3` for spec 001, User Story 1, scenario 3).
 - It must always be possible to answer: which spec led to this code, and which test proves it?
@@ -44,8 +46,8 @@ This constitution governs how this repository is specified, built, reviewed, and
 ### V. Test-Backed Quality
 
 - Acceptance scenarios from the spec are automated before a slice is considered done.
-- CI gates (lint, type check, unit tests, end-to-end tests, security scans) must pass before human review is requested.
-- AI code review complements human review; it never replaces it.
+- CI gates (lint, type check, unit tests, end-to-end tests, security scans) must pass before a slice merges into a story branch and before human review is requested.
+- AI code review complements human review; it never replaces it: every line that reaches the main branch has passed a human review. A slice of a story may merge into the story branch on the CI gates and the AI review alone.
 
 **Rationale**: Generated code must be held to the same, verifiable bar as written code.
 
@@ -86,9 +88,10 @@ This constitution governs how this repository is specified, built, reviewed, and
 ## Development Workflow and Quality Gates
 
 1. **Specify**: write or update the spec; resolve open questions with `/speckit.clarify`.
-2. **Plan and tasks**: produce `plan.md` and `tasks.md`; each task is sized to one slice.
-3. **Per slice**: agent implements → automated checks → AI review → agent fixes findings → human review → merge.
-4. **Release**: deployment to production waits for human approval in the protected `production` environment.
+2. **Plan and tasks**: produce `plan.md` and `tasks.md`; each task is sized to one slice, and `tasks.md` says which slices form a story.
+3. **Per slice**: agent implements → automated checks → AI review → agent fixes findings → merge. A slice that goes to the main branch on its own is reviewed and merged by a human. A slice of a story is merged into the story branch by the orchestrating agent, once the automated checks pass and the AI review has no open finding.
+4. **Per story**: pull request from the story branch into the main branch → automated checks → AI review of the whole story → agents fix findings → human review → merge by a human.
+5. **Release**: deployment to production waits for human approval in the protected `production` environment.
 
 A slice is **done** when:
 
@@ -96,8 +99,15 @@ A slice is **done** when:
 - [ ] Its acceptance scenarios have passing automated tests.
 - [ ] All CI gates pass, including security scans.
 - [ ] AI review findings are fixed or answered with a written reason.
-- [ ] A human has approved it.
+- [ ] A human has approved it, if it goes to the main branch on its own.
 - [ ] Documentation and metric definitions are updated where behavior changed.
+
+A story is **done** when:
+
+- [ ] Every slice of it is done.
+- [ ] All CI gates pass on its pull request into the main branch, including security scans.
+- [ ] The findings of the AI review of the whole story are fixed or answered with a written reason.
+- [ ] A human has approved it.
 
 ## Governance
 
@@ -106,4 +116,4 @@ A slice is **done** when:
 - Versioning follows semantic versioning: MAJOR for removing or redefining a principle, MINOR for adding a principle or section, PATCH for clarifications.
 - Every review checks the change against this constitution. Any complexity that violates Principle VIII must be justified in the plan.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-13
+**Version**: 2.0.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-19
