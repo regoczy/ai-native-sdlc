@@ -170,8 +170,9 @@ todos:
       phase 5 at the latest.
     notes: >-
       Noticed in T082. The first trigger named T085, which writes only what the
-      spec describes and leaves such an incident stored. Spec first: decide whether such an incident is removed,
-      and state it in repository-conventions.md "Incident" and in data-model.md.
+      spec describes and leaves such an incident stored. Spec first: decide
+      whether such an incident is removed, and state it in
+      repository-conventions.md "Incident" and in data-model.md.
       Direction: compare the stored incidents with the issues GitHub still
       returns. Workaround without a change: remove the label and let one
       collection run pass before the issue is deleted or transferred.

@@ -461,6 +461,32 @@ describe('writeChangesAndIncidents', () => {
       },
     );
 
+    it.each([
+      ['a round', [round(11, 'c1')], []],
+      ['an AI finding', [round(10, 'c1')], [aiFinding(11, 'c1')]],
+      [
+        'a human finding',
+        [],
+        [aiFinding(11, 'c1', { source: 'human', severity: null })],
+      ],
+    ])(
+      'refuses %s of another pull request and writes nothing',
+      async (_case, rounds, findings) => {
+        const result = write({
+          // Both changes are written, so no foreign key would refuse the row.
+          changes: [change(10), change(11)],
+          reviews: [{ prNumber: 10, rounds, findings }],
+        });
+
+        await expect(result).rejects.toThrow(
+          new ReviewDataError(
+            'The reviews of pull request 10 hold a round or a finding of another one',
+          ),
+        );
+        expect((await storedRows()).changes).toEqual([]);
+      },
+    );
+
     it('refuses a change whose reviews were not read, and keeps its stored rounds', async () => {
       await write({
         changes: [change(10)],

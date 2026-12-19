@@ -53,8 +53,9 @@ export class ReviewDataError extends SafeMessageError {
  * it back.
  * @param data - The fetched changes, reviews, and incidents.
  * @throws {@link ReviewDataError} if the reviews and the changes are not of the
- * same pull requests, or if an AI finding has no round with a valid result, and
- * the error of the database if a statement fails.
+ * same pull requests, if a round or a finding is of another pull request than
+ * its entry, or if an AI finding has no round with a valid result, and the error
+ * of the database if a statement fails.
  */
 export async function writeChangesAndIncidents(
   trx: Transaction<Database>,
@@ -72,9 +73,10 @@ export async function writeChangesAndIncidents(
  *
  * @remarks
  * data-model.md `review_finding.commit_sha`: an AI finding needs a round of
- * the same change and commit with a valid result. The rounds of a change are
- * replaced together with its findings, so the fetched rounds are the stored
- * ones. Reviews that are missing for a change would delete its stored rounds
+ * the same change and commit with a valid result. Every round and finding must
+ * name the pull request of its entry, so a match on the commit within the entry
+ * is a match on the change too. The rounds of a change are replaced together
+ * with its findings, so the fetched rounds are the stored ones. Reviews that are missing for a change would delete its stored rounds
  * without a trace, so that is an error too.
  */
 function checkReviews(
@@ -94,6 +96,11 @@ function checkReviews(
     if (!changeNumbers.has(prNumber)) {
       throw new ReviewDataError(
         `Reviews were read for pull request ${prNumber}, which is not among the changes`,
+      );
+    }
+    if ([...rounds, ...findings].some((row) => row.pr_number !== prNumber)) {
+      throw new ReviewDataError(
+        `The reviews of pull request ${prNumber} hold a round or a finding of another one`,
       );
     }
     const validCommits = new Set<string | null>(
