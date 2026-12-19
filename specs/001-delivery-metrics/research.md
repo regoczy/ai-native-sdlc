@@ -38,7 +38,7 @@ Details:
 
 ### R2. Collector placement, overlap protection, atomic runs
 
-**Decision**: The collector is a NestJS module in the API application, started by `@nestjs/schedule` at the interval in `COLLECT_INTERVAL_MINUTES` (default 60). A run:
+**Decision**: The collector is a NestJS module in the API application, started by `@nestjs/schedule` at the interval in `COLLECT_INTERVAL_MINUTES` (default 60, at most 35791: a Node.js timer cannot wait longer). A run:
 
 1. reserves one database connection and calls `pg_try_advisory_lock` with a fixed key; if the lock is held, the run does not start;
 2. inserts a `collection_run` row with outcome `running`;

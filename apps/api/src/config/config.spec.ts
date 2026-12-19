@@ -82,6 +82,15 @@ describe('parseConfig', () => {
     ).toBe(60);
   });
 
+  it('accepts the longest interval that a timer can wait', () => {
+    const { collectIntervalMinutes } = parseConfig({
+      ...VALID_ENV,
+      COLLECT_INTERVAL_MINUTES: '35791',
+    });
+    expect(collectIntervalMinutes).toBe(35_791);
+    expect(collectIntervalMinutes * 60_000).toBeLessThan(2 ** 31);
+  });
+
   it('accepts a private key written on one line with \\n escapes', () => {
     const oneLine = PRIVATE_KEY.trimEnd().replaceAll('\n', '\\n');
     expect(oneLine).not.toContain('\n');
@@ -149,6 +158,7 @@ describe('parseConfig', () => {
     ['COLLECT_INTERVAL_MINUTES', '-5'],
     ['COLLECT_INTERVAL_MINUTES', '1.5'],
     ['COLLECT_INTERVAL_MINUTES', 'hourly'],
+    ['COLLECT_INTERVAL_MINUTES', '35792'],
     ['COLLECTOR_ENABLED', 'yes'],
     ['GITHUB_APP_ID', '0'],
     ['GITHUB_APP_ID', '-1'],

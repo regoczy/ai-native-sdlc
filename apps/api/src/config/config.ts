@@ -5,6 +5,15 @@ import { SafeMessageError } from '../http/logger';
 
 const DEFAULT_COLLECT_INTERVAL_MINUTES = 60;
 
+/**
+ * The longest interval that a timer of Node.js can wait, about 24 days.
+ *
+ * @remarks
+ * A timer with a delay above 2^31 - 1 milliseconds fires after 1 millisecond
+ * instead, so a longer interval would start runs without a pause.
+ */
+const MAX_COLLECT_INTERVAL_MINUTES = Math.floor((2 ** 31 - 1) / 60_000);
+
 function urlWithProtocol(protocols: readonly string[], message: string) {
   return z.string().refine((value) => {
     if (!URL.canParse(value)) {
@@ -71,6 +80,10 @@ const envSchema = z.object({
     .string()
     .regex(/^[1-9][0-9]*$/, 'must be a positive whole number of minutes')
     .transform(Number)
+    .refine(
+      (value) => value <= MAX_COLLECT_INTERVAL_MINUTES,
+      `must be at most ${MAX_COLLECT_INTERVAL_MINUTES} minutes`,
+    )
     .optional()
     .transform((value) => value ?? DEFAULT_COLLECT_INTERVAL_MINUTES),
   COLLECTOR_ENABLED: z
