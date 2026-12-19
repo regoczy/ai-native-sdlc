@@ -22,7 +22,10 @@ todos:
       per change.
     trigger: >-
       The first pull request on which a finding without a line is repeated after
-      it was answered.
+      it was answered, or the change of the AI review workflow for workflow v3
+      (ADR-0010, "What follows", step 2), whichever comes first: merge condition
+      2 of ADR-0010 cannot be met for a finding whose answer the reviewer does
+      not read.
     notes: >-
       The findings have IDs now (PR<number>-R<round>-<n>), so an answer in the conversation
       can name the finding. The workflow would have to pass the visible lists of
