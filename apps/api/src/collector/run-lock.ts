@@ -1,3 +1,4 @@
+import type { CompiledQuery } from 'kysely';
 import { Client } from 'pg';
 import { SafeMessageError } from '../http/logger';
 
@@ -22,6 +23,18 @@ export interface RunLock {
    * lost.
    */
   readonly lost: AbortSignal;
+  /**
+   * Executes a query on the connection that holds the lock.
+   *
+   * @remarks
+   * The query can only run while the lock is held: if the connection is lost,
+   * the query fails with it.
+   *
+   * @param query - The compiled query.
+   * @returns The rows of the result.
+   * @throws The error of the database if the query fails.
+   */
+  execute<T>(query: CompiledQuery<T>): Promise<T[]>;
   /** Releases the lock and closes its connection; never rejects. */
   release(): Promise<void>;
 }
@@ -68,6 +81,10 @@ export async function acquireRunLock(
   }
   return {
     lost: lost.signal,
+    execute: async <T>({ sql, parameters }: CompiledQuery<T>) => {
+      const { rows } = await client.query(sql, [...parameters]);
+      return rows as T[];
+    },
     release: async () => {
       try {
         // The server ends a closed session a moment later; the explicit unlock

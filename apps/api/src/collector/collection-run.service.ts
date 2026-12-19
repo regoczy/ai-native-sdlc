@@ -147,8 +147,8 @@ export class CollectionRunService {
     }
     let run: ActiveRun;
     try {
-      await this.failOrphanedRuns();
-      run = await this.recordStart(trigger);
+      await this.failOrphanedRuns(lock);
+      run = await this.recordStart(lock, trigger);
     } catch (error) {
       await lock.release();
       throw error;
@@ -164,10 +164,12 @@ export class CollectionRunService {
    * Marks the runs that a crashed process left `running` as failed.
    *
    * @remarks
-   * Only the holder of the lock may call it: no other run is in progress then.
+   * No other run is in progress while the lock is held. The update runs on the
+   * connection of the lock: if the lock is lost, it fails, and does not mark the
+   * run that took the lock over.
    */
-  private async failOrphanedRuns(): Promise<void> {
-    const orphans = await this.db
+  private async failOrphanedRuns(lock: RunLock): Promise<void> {
+    const query = this.db
       .updateTable('collection_run')
       .set({
         outcome: 'failed',
@@ -176,24 +178,26 @@ export class CollectionRunService {
       })
       .where('outcome', '=', 'running')
       .returning('id')
-      .execute();
-    for (const { id } of orphans) {
+      .compile();
+    for (const { id } of await lock.execute(query)) {
       this.logger.warn(
         `Collection run ${id} was interrupted; marked as failed`,
       );
     }
   }
 
-  /** Inserts the row of a new run. */
+  /** Inserts the row of a new run, on the connection of the lock. */
   private async recordStart(
+    lock: RunLock,
     trigger: CollectionRunTable['trigger'],
   ): Promise<ActiveRun> {
     const startedAt = new Date();
-    const { id } = await this.db
+    const query = this.db
       .insertInto('collection_run')
       .values({ trigger, started_at: startedAt, outcome: 'running' })
       .returning('id')
-      .executeTakeFirstOrThrow();
+      .compile();
+    const [{ id }] = await lock.execute(query);
     const timeLimitMs = this.options.timeLimitMs ?? TIME_LIMIT_MS;
     return {
       id,
@@ -312,23 +316,23 @@ export class CollectionRunService {
       await this.cancelOnAbort(trx, signal, async () => {
         await writeChangesAndIncidents(trx, data);
         await writeDeploymentsAndTraceability(trx, data);
+        const { numUpdatedRows } = await trx
+          .updateTable('collection_run')
+          .set({
+            outcome: 'succeeded',
+            finished_at: new Date(),
+            item_counts: counts,
+          })
+          .where('id', '=', id)
+          .where('outcome', '=', 'running')
+          .executeTakeFirstOrThrow();
+        if (numUpdatedRows !== 1n) {
+          // The lock was lost, and the next run marked this one as failed.
+          throw new CollectionRunSupersededError(
+            'The run was marked as ended before it had written its data',
+          );
+        }
       });
-      const { numUpdatedRows } = await trx
-        .updateTable('collection_run')
-        .set({
-          outcome: 'succeeded',
-          finished_at: new Date(),
-          item_counts: counts,
-        })
-        .where('id', '=', id)
-        .where('outcome', '=', 'running')
-        .executeTakeFirstOrThrow();
-      if (numUpdatedRows !== 1n) {
-        // The lock was lost, and the next run marked this one as failed.
-        throw new CollectionRunSupersededError(
-          'The run was marked as ended before it had written its data',
-        );
-      }
     });
     return counts;
   }

@@ -21,7 +21,7 @@ The decision was made in [research.md R2](../../specs/001-delivery-metrics/resea
 The collector is a module of the API application, started by `@nestjs/schedule`. `CollectionRunService` (`apps/api/src/collector/collection-run.service.ts`) does one run; the scheduler and the maintainer endpoint both call it.
 
 1. **Lock.** The run takes a session-level advisory lock (`pg_try_advisory_lock`) on a database connection of its own, outside the connection pool. If the lock is held, the run does not start and leaves no row in `collection_run`.
-2. **Record.** The run marks every row that is still `running` as `failed`: it holds the lock, so these rows belong to processes that stopped. It then inserts its own row as `running`, outside the data transaction.
+2. **Record.** The run marks every row that is still `running` as `failed`: it holds the lock, so these rows belong to processes that stopped. It then inserts its own row as `running`, outside the data transaction. Both statements use the connection of the lock, so a run that has lost its lock cannot mark the run that took it over.
 3. **Fetch.** It reads and validates everything from GitHub in memory. Nothing is written in this step.
 4. **Write.** One transaction writes all facts and marks the run `succeeded` with its item counts. It commits only if the row of the run is still `running`.
 5. **Failure.** On any error the transaction is rolled back and the run is marked `failed`. The error summary and the log hold only the classes and codes of the errors and the messages that the API writes itself, for example the status of a GitHub response. They never hold the message of a foreign error.

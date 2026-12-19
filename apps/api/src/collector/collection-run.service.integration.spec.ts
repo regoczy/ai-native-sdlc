@@ -257,6 +257,29 @@ describe('CollectionRunService', { timeout: 20_000 }, () => {
     };
   }
 
+  /** Waits until a query that contains the text waits for a lock. */
+  async function waitForBlockedQuery(text: string) {
+    await vi.waitFor(
+      async () => {
+        const { rows } = await sql`select 1 from pg_stat_activity
+          where datname = current_database() and wait_event_type = 'Lock'
+          and strpos(query, ${text}) > 0`.execute(database.db);
+        expect(rows).toHaveLength(1);
+      },
+      { timeout: 8000 },
+    );
+  }
+
+  /** Ends the connection that holds the lock of the collector. */
+  async function terminateLockConnection() {
+    await sql`select pg_terminate_backend(pid) from pg_locks
+      where locktype = 'advisory' and objid = ${RUN_LOCK_KEY}
+      and database =
+        (select oid from pg_database where datname = current_database())`.execute(
+      database.db,
+    );
+  }
+
   /** The lock is free again if it can be taken. */
   async function expectLockIsFree() {
     const lock = await acquireRunLock(database.url);
@@ -410,6 +433,35 @@ describe('CollectionRunService', { timeout: 20_000 }, () => {
     });
   });
 
+  it('does not mark another run as failed if it loses the lock while it starts', async () => {
+    const { db } = database;
+    const tableLock = await db.startTransaction().execute();
+    await sql`lock table collection_run in exclusive mode`.execute(tableLock);
+    const start = serviceWith(repositoryRoutes()).start('scheduled');
+    const refused = expect(start).rejects.toThrow();
+    try {
+      // The start has the lock and waits for the table.
+      await waitForBlockedQuery('update "collection_run"');
+      await terminateLockConnection();
+      // Another process takes the lock over and records its run.
+      await tableLock
+        .insertInto('collection_run')
+        .values({
+          trigger: 'manual',
+          started_at: new Date(),
+          outcome: 'running',
+        })
+        .execute();
+    } finally {
+      await tableLock.commit().execute();
+    }
+
+    await refused;
+    expect(await runs()).toMatchObject([
+      { trigger: 'manual', outcome: 'running' },
+    ]);
+  });
+
   describe('a run that fails', () => {
     /** Collects once, so that there is data to keep. */
     async function collectOnce() {
@@ -559,14 +611,34 @@ describe('CollectionRunService', { timeout: 20_000 }, () => {
       await expectLockIsFree();
     });
 
+    it('ends at the time limit while the update to succeeded is blocked', async () => {
+      const { fetch, open } = gatedFetch(repositoryRoutes());
+      const { finished } = await started(service({ fetch, timeLimitMs: 5000 }));
+      const rowLock = await database.db.startTransaction().execute();
+      try {
+        await rowLock
+          .selectFrom('collection_run')
+          .select('id')
+          .forUpdate()
+          .execute();
+        open();
+        await waitForBlockedQuery('"item_counts" =');
+        // At the limit it is cancelled, and the run records its failure.
+        await waitForBlockedQuery('"error_summary" =');
+      } finally {
+        await rowLock.rollback().execute();
+      }
+
+      await expect(finished).resolves.toBe('failed');
+      expect((await facts()).changes).toEqual([]);
+      expect((await runs())[0].error_summary).toBe(
+        'CollectionTimeoutError: The run did not end within its time limit',
+      );
+    });
+
     it('ends if the connection of the lock is lost', async () => {
       const { finished } = await started(service({ fetch: hangingFetch }));
-      await sql`select pg_terminate_backend(pid) from pg_locks
-        where locktype = 'advisory' and objid = ${RUN_LOCK_KEY}
-        and database =
-          (select oid from pg_database where datname = current_database())`.execute(
-        database.db,
-      );
+      await terminateLockConnection();
 
       await expect(finished).resolves.toBe('failed');
       expect((await runs())[0].error_summary).toBe(
