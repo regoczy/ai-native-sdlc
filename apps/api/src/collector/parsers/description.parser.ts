@@ -27,6 +27,15 @@ const SPEC_REF = /\b\d{3}\/(?:US\d+(?:-AS\d+)?|FR-\d{3}|SC-\d{3})\b/g;
 /** A `Fixes-change` line; matched against one line at a time. */
 const FIXES_CHANGE_LINE = /^Fixes-change:\s*#(\d+)\s*$/i;
 
+/**
+ * Largest pull request number the database can store.
+ *
+ * @remarks
+ * `change_fix_link.fixed_pr_number` is a PostgreSQL `integer` column. One
+ * larger number would fail the write of every collection run.
+ */
+const MAX_PR_NUMBER = 2_147_483_647;
+
 /** A line break of any platform. */
 const LINE_BREAK = /\r\n|\r|\n/;
 
@@ -168,7 +177,7 @@ export function parseDescription(
 /** Converts matched digits to a pull request number, or `null` if no pull request can have it. */
 function toPrNumber(digits: string): number | null {
   const number = Number(digits);
-  return Number.isSafeInteger(number) && number >= 1 ? number : null;
+  return number >= 1 && number <= MAX_PR_NUMBER ? number : null;
 }
 
 /** Removes duplicates and keeps the order of first appearance. */
