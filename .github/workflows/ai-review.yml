@@ -22,9 +22,9 @@
 # - CLAUDE_CODE_SUBPROCESS_ENV_SCRUB removes credentials from the environment of the
 #   processes that Claude starts. It is a second layer, not the boundary.
 # - The review job runs no code of the pull request. The submit job checks out the default
-#   branch, never the pull request or its base, and builds the body with the repo-ci
-#   command of that checkout, so the job that creates the reviewer token runs no code
-#   from the branches of the pull request.
+#   branch in every case, also when the pull request targets another branch, and builds
+#   the body with the repo-ci command of that checkout. The job that creates the reviewer
+#   token therefore runs code of main only, and none of the head of the pull request.
 #   The steps themselves are a different matter: with the pull_request trigger GitHub
 #   takes this file from the pull request. A change of this file is therefore reviewed by
 #   a human before it is merged into any branch (docs/adr/0010-batch-level-human-review.md,
@@ -263,9 +263,8 @@ jobs:
       contents: read
 
     steps:
-      # The default branch, whatever the base of the pull request is: the review body is
-      # built by the repo-ci command of main, not by code of the pull request or of its
-      # base branch.
+      # The default branch in every case, also when the pull request targets another
+      # branch: the review body is built by the repo-ci command of main.
       - name: Check out the default branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
