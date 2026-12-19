@@ -1,11 +1,15 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { sql } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { RequestError } from 'octokit';
 import type { AppConfig, CollectorConfig } from '../config/config';
 import { APP_CONFIG } from '../config/config.module';
 import type { Db } from '../db/db';
 import { DB } from '../db/db.module';
-import type { CollectionRunItemCounts, CollectionRunTable } from '../db/tables';
+import type {
+  CollectionRunItemCounts,
+  CollectionRunTable,
+  Database,
+} from '../db/tables';
 import { SafeMessageError, toLoggableError } from '../http/logger';
 import { fetchChanges } from './fetch/changes.fetcher';
 import { fetchDeployments } from './fetch/deployments.fetcher';
@@ -25,6 +29,9 @@ import {
 
 /** The overall time limit of a run in milliseconds (research.md R2). */
 const TIME_LIMIT_MS = 10 * 60 * 1000;
+
+/** The time between two attempts to cancel the write of an aborted run. */
+const CANCEL_INTERVAL_MS = 500;
 
 /** Injection token of the optional {@link CollectionRunOptions}. */
 export const COLLECTION_RUN_OPTIONS = Symbol('COLLECTION_RUN_OPTIONS');
@@ -201,12 +208,14 @@ export class CollectionRunService {
     collector: EnabledCollectorConfig,
     lock: RunLock,
   ): Promise<CollectionRunOutcome> {
-    const timeoutError = new CollectionTimeoutError(
-      'The run did not end within its time limit',
-    );
     const timeout = new AbortController();
     const timer = setTimeout(
-      () => timeout.abort(timeoutError),
+      () =>
+        timeout.abort(
+          new CollectionTimeoutError(
+            'The run did not end within its time limit',
+          ),
+        ),
       run.deadline.getTime() - Date.now(),
     );
     const signal = AbortSignal.any([timeout.signal, lock.lost]);
@@ -221,14 +230,8 @@ export class CollectionRunService {
       );
       return 'succeeded';
     } catch (error) {
-      let cause: unknown = error;
-      if (signal.aborted) {
-        cause = signal.reason;
-      } else if (Date.now() >= run.deadline.getTime()) {
-        // The database can cancel a statement just before the timer fires.
-        cause = timeoutError;
-      }
-      await this.recordFailure(run, cause);
+      // After an abort, the error is only that of the interrupted step.
+      await this.recordFailure(run, signal.aborted ? signal.reason : error);
       return 'failed';
     } finally {
       clearTimeout(timer);
@@ -300,22 +303,16 @@ export class CollectionRunService {
    * @returns The item counts of the run.
    */
   private async write(
-    { id, deadline }: ActiveRun,
+    { id }: ActiveRun,
     data: FetchedData,
     signal: AbortSignal,
   ): Promise<CollectionRunItemCounts> {
     const counts = countItems(data);
     await this.db.transaction().execute(async (trx) => {
-      // The transaction is not left running in the background: the database
-      // cancels a statement that hangs. The value 0 would mean no limit.
-      const remainingMs = Math.max(deadline.getTime() - Date.now(), 1);
-      await sql`select set_config('statement_timeout', ${String(remainingMs)}, true)`.execute(
-        trx,
-      );
-      await writeChangesAndIncidents(trx, data);
-      signal.throwIfAborted();
-      await writeDeploymentsAndTraceability(trx, data);
-      signal.throwIfAborted();
+      await this.cancelOnAbort(trx, signal, async () => {
+        await writeChangesAndIncidents(trx, data);
+        await writeDeploymentsAndTraceability(trx, data);
+      });
       const { numUpdatedRows } = await trx
         .updateTable('collection_run')
         .set({
@@ -334,6 +331,54 @@ export class CollectionRunService {
       }
     });
     return counts;
+  }
+
+  /**
+   * Does the work of a transaction, and cancels it in the database once the
+   * signal aborts.
+   *
+   * @remarks
+   * The work is not just left behind, because it could still commit later. A
+   * timeout of the database would not do: it applies to each statement and
+   * not to all of them together.
+   *
+   * @throws The error of the cancelled statement or the reason of the signal if
+   * the signal aborts, and any error of the work.
+   */
+  private async cancelOnAbort(
+    trx: Transaction<Database>,
+    signal: AbortSignal,
+    work: () => Promise<void>,
+  ): Promise<void> {
+    const { rows } = await sql<{
+      pid: number;
+    }>`select pg_backend_pid() as pid`.execute(trx);
+    signal.throwIfAborted();
+    const [{ pid }] = rows;
+
+    let cancelling: Promise<unknown> = Promise.resolve();
+    let timer: NodeJS.Timeout | undefined;
+    const cancel = (): void => {
+      cancelling = cancelling
+        .then(() => sql`select pg_cancel_backend(${pid})`.execute(this.db))
+        // A failed attempt is repeated.
+        .catch(() => undefined);
+    };
+    const startCancelling = (): void => {
+      cancel();
+      // An attempt between two statements has no effect, so it is repeated.
+      timer = setInterval(cancel, CANCEL_INTERVAL_MS);
+    };
+    signal.addEventListener('abort', startCancelling, { once: true });
+    try {
+      await work();
+      signal.throwIfAborted();
+    } finally {
+      signal.removeEventListener('abort', startCancelling);
+      clearInterval(timer);
+      // No attempt may reach the next user of the connection.
+      await cancelling;
+    }
   }
 
   /** Logs the failure and marks the run as failed; never rejects. */

@@ -1,4 +1,5 @@
 import { generateKeyPairSync } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Logger } from '@nestjs/common';
 import { sql } from 'kysely';
 import {
@@ -509,31 +510,52 @@ describe('CollectionRunService', { timeout: 20_000 }, () => {
       await expectLockIsFree();
     });
 
-    it('ends at the time limit while the database does not answer', async () => {
+    it('ends at the time limit while several statements of the write are slow', async () => {
       const { db } = database;
-      await db.transaction().execute(async (trx) => {
-        // The run waits for this lock when it writes the incidents.
-        await sql`lock table incident in access exclusive mode`.execute(trx);
-        const { finished } = await started(
-          serviceWith(repositoryRoutes(), { timeLimitMs: 6000 }),
-        );
-        await vi.waitFor(
+      const timeLimitMs = 6000;
+      /** Waits until a statement of the run waits for a lock of the table. */
+      const runWaitsFor = (table: string) =>
+        vi.waitFor(
           async () => {
             const { rows } = await sql`select 1 from pg_locks
-              where not granted and relation = 'incident'::regclass`.execute(
-              db,
-            );
+              where not granted and relation = ${table}::regclass`.execute(db);
             expect(rows).toHaveLength(1);
           },
-          { timeout: 6000 },
+          { timeout: timeLimitMs },
         );
+      const changeLock = await db.startTransaction().execute();
+      const incidentLock = await db.startTransaction().execute();
+      try {
+        await sql`lock table change in exclusive mode`.execute(changeLock);
+        await sql`lock table incident in exclusive mode`.execute(incidentLock);
+        const { finished } = await started(
+          serviceWith(repositoryRoutes(), { timeLimitMs }),
+        );
+        // The first statement ends one second before the limit, the next one
+        // never: the limit holds for both together.
+        await runWaitsFor('change');
+        const [{ started_at }] = await runs();
+        await delay(started_at.getTime() + timeLimitMs - 1000 - Date.now());
+        await changeLock.rollback().execute();
+        await runWaitsFor('incident');
+
         await expect(finished).resolves.toBe('failed');
-      });
+        const [run] = await runs();
+        const durationMs =
+          Number(run.finished_at?.getTime()) - run.started_at.getTime();
+        expect(durationMs).toBeGreaterThanOrEqual(timeLimitMs - 100);
+        expect(durationMs).toBeLessThan(timeLimitMs + 1000);
+        expect(run.error_summary).toBe(
+          'CollectionTimeoutError: The run did not end within its time limit',
+        );
+      } finally {
+        if (!changeLock.isRolledBack) {
+          await changeLock.rollback().execute();
+        }
+        await incidentLock.rollback().execute();
+      }
 
       expect((await facts()).changes).toEqual([]);
-      expect((await runs())[0].error_summary).toBe(
-        'CollectionTimeoutError: The run did not end within its time limit',
-      );
       await expectLockIsFree();
     });
 

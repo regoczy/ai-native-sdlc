@@ -26,7 +26,7 @@ The collector is a module of the API application, started by `@nestjs/schedule`.
 4. **Write.** One transaction writes all facts and marks the run `succeeded` with its item counts. It commits only if the row of the run is still `running`.
 5. **Failure.** On any error the transaction is rolled back and the run is marked `failed`. The error summary and the log hold only the classes and codes of the errors and the messages that the API writes itself, for example the status of a GitHub response. They never hold the message of a foreign error.
 
-A run has a time limit of 10 minutes. At the limit, the requests to GitHub are aborted and the database cancels a statement that still runs. The run fails in the same way if the connection of the lock is lost, because another run can start from that moment.
+A run has a time limit of 10 minutes. At the limit, the requests to GitHub are aborted, or the write transaction is cancelled in the database and rolled back. The run fails in the same way if the connection of the lock is lost, because another run can start from that moment.
 
 ## Alternatives considered
 
