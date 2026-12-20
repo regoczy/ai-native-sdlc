@@ -233,7 +233,11 @@ todos:
       Named in ADR-0010, "Security findings", case 3. Direction: a private
       channel such as a draft security advisory, which needs a token with a
       write permission for the reviewer and therefore an ADR of its own. Until
-      then the reviewer reports only that such a finding exists.
+      then the reviewer reports only that such a finding exists. The transcript
+      artifact of the review still records what the reviewer read and searched
+      for and its reasoning up to the point where it noticed the weakness, so
+      the rule of AGENTS.md limits what is published and does not make it
+      private (PR145-R2-1). The channel has to cover the transcript too.
     logged: 2026-12-19
   - id: TODO-17
     title: An account with write access can read the secrets of the AI review
