@@ -1,0 +1,4 @@
+# The maintainer owns every file. The ruleset "main review" requires the review of a code
+# owner, so only an approval of the maintainer lets a pull request into main
+# (docs/adr/0011-write-access-trust-boundary.md).
+* @regoczy

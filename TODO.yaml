@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 17
+next_id: 18
 todos:
   - id: TODO-3
     title: The AI reviewer cannot read an answer to a finding that has no line
@@ -234,4 +234,34 @@ todos:
       channel such as a draft security advisory, which needs a token with a
       write permission for the reviewer and therefore an ADR of its own. Until
       then the reviewer reports only that such a finding exists.
+    logged: 2026-12-19
+  - id: TODO-17
+    title: An account with write access can read the secrets of the AI review
+    type: improvement
+    status: open
+    severity: medium
+    area: ci
+    files:
+      - .github/workflows/ai-review.yml
+      - docs/adr/0011-write-access-trust-boundary.md
+    finding: >-
+      The two secrets of the AI review are stored at the level of the
+      repository. GitHub Actions takes a workflow file from the branch that is
+      pushed and gives its jobs these secrets, so an account that can push a
+      branch can read them. ADR-0011 accepts this as a known limit while write
+      access is held only by accounts that the maintainer controls on one
+      machine. The limit does not fit a team, and the kit is meant as a
+      reference for teams.
+    trigger: >-
+      Before the first of these: a second person gets write access; coding
+      sessions run outside the machine of the maintainer; the workflows need a
+      repository-level secret that gives more than the two secrets of the AI
+      review give; the kit is presented as ready for a team to adopt as it is.
+    notes: >-
+      Named in ADR-0011, "Write access is the trust boundary". Direction, not
+      decided and not tried: the secrets of the reviewer move into an
+      environment that only the default branch may use, and the review runs in a
+      workflow that the workflow_run event starts, so that GitHub takes the
+      workflow file from the default branch and the pull request reaches it as
+      data. The change needs an ADR of its own.
     logged: 2026-12-19
