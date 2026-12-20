@@ -61,8 +61,9 @@ name: AI review
 on:
   pull_request:
     # The default types and edited. A review of an edited pull request reviews the same
-    # commit again: it keeps the round number, and the latest review of a commit is the one
-    # that counts (contracts/ai-review-result.md).
+    # commit again. For the dashboard the commit is still one round, and its latest review is
+    # the one that counts; the findings of the new review get IDs of their own
+    # (contracts/ai-review-result.md).
     types: [opened, synchronize, reopened, edited]
 
 permissions:
@@ -168,23 +169,22 @@ jobs:
                         comment: .body } ]' \
             > "$RUNNER_TEMP/ai-review/conversation.json"
 
-      # The number of this review round, for the finding IDs (PR<number>-R<round>-<n>): one more than
-      # the number of other commits of this pull request that have an AI review. A second
-      # review of the same commit keeps its number.
-      - name: Count the review rounds
+      # The number of this review, for the finding IDs (PR<number>-R<round>-<n>): one more than
+      # the number of AI reviews that the pull request already has. A second review of the
+      # same commit gets the next number too, so that its findings do not take the IDs of
+      # the first (contracts/ai-review-result.md, "Finding IDs"). The dashboard does not read
+      # this number: the collector counts a round for each reviewed commit.
+      - name: Number the review
         id: round
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           round=$(gh api --paginate --slurp "repos/$REPOSITORY/pulls/$PR_NUMBER/reviews?per_page=100" \
-            | jq --arg head "$HEAD_SHA" \
-                '[ .[][]
-                   | select(.user.type == "Bot" and (.body | contains("ai-review-result:")))
-                   | .commit_id
-                   | select(. != $head) ] | unique | length + 1')
+            | jq '[ .[][]
+                    | select(.user.type == "Bot" and (.body | contains("ai-review-result:"))) ]
+                  | length + 1')
           echo "round=$round" >> "$GITHUB_OUTPUT"
 
       # The change and its commits as files outside the checkout, so that Claude needs no
