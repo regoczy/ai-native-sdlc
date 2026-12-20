@@ -1,9 +1,9 @@
 # AI review of every pull request revision (docs/project-brief.md deliverable 5), and again
 # when the title, description, or base of the pull request is edited: the review reads the
 # description, so an answer that refers to it is checked against the current text.
-# After an answer to a finding without a new commit, the author starts the latest run of
-# this workflow again (AGENTS.md, "Working on a task"): the steps read the answers when
-# they run, so the repeated review sees them. No event of a comment starts a review.
+# No event of a comment starts a review. The steps read the earlier reviews and the answers
+# when they run, so a review that runs again for the same commit sees the answers that were
+# written since.
 # Claude reviews the change against AGENTS.md and the constitution and returns its
 # findings as JSON. The kind of the pull request selects the reviewer: Claude Fable 5.2
 # for a batch pull request, Claude Opus 5.5 for every other one
@@ -262,8 +262,7 @@ jobs:
               and the visible text of each review, which lists every finding of the
               review. A finding starts with its ID, for example PR12-R1-2: pull request
               12, round 1, finding 2. The list is empty in the first round. It can hold a
-              review of the head commit itself: a review is repeated after an answer
-              without a new commit.
+              review of the head commit itself, when that commit is reviewed again.
             - The answers to the findings are in two files.
               ${{ runner.temp }}/ai-review/earlier-findings.json holds the findings that
               have a comment on a line, each with the replies in its thread.
@@ -421,9 +420,7 @@ jobs:
           gh api --method POST "$endpoint" --input "$AI_REVIEW_DIR/submitted-review.json" > /dev/null
 
       # Audit trail (constitution, Principle VI): the findings and the submitted review.
-      # The run attempt keeps the name unique when the run is started again for the same
-      # commit, which is how a review is repeated after an answer without a new commit
-      # (AGENTS.md, "Working on a task").
+      # The run attempt keeps the name unique when the run is started again.
       - name: Upload the review record
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
