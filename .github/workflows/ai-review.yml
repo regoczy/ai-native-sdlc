@@ -2,8 +2,10 @@
 # when the title, description, or base of the pull request is edited: the review reads the
 # description, so an answer that refers to it is checked against the current text.
 # Claude reviews the change against AGENTS.md and the constitution and returns its
-# findings as JSON. The repo-ci:ai-review-body command (T024) validates them and builds
-# the review body with exactly one result block
+# findings as JSON. The kind of the pull request selects the reviewer: Claude Fable 5.2
+# for a batch pull request, Claude Opus 5.5 for every other one
+# (docs/adr/0010-batch-level-human-review.md, "Roles"). The repo-ci:ai-review-body command
+# (T024) validates the findings and builds the review body with exactly one result block
 # (specs/001-delivery-metrics/contracts/ai-review-result.md). One review is submitted on
 # the reviewed commit by the AI reviewer GitHub App, with the event COMMENT, never APPROVE.
 # Third-party actions are pinned to a full commit SHA; the comment names the release.
@@ -171,6 +173,35 @@ jobs:
           git diff --no-ext-diff --no-textconv "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/ai-review/change.diff"
           git log "$BASE_SHA..$HEAD_SHA" > "$RUNNER_TEMP/ai-review/commits.txt"
 
+      # The reviewer by the kind of the pull request (docs/adr/0010-batch-level-human-review.md,
+      # "Roles"). A batch pull request goes from a batch branch (batch/...) into the default
+      # branch: its reviewer is Claude Fable 5.2. Every other pull request, a task pull
+      # request into a batch branch included, gets Claude Opus 5.5
+      # (docs/adr/0009-ai-review-model.md). Both run at high effort.
+      # A branch name is untrusted text: it reaches the script through an environment
+      # variable. Each output is one of two fixed values, so the later steps may use the
+      # outputs in an expression.
+      - name: Select the reviewer
+        id: reviewer
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          kind=other
+          model=claude-opus-5-5
+          if [ "$BASE_REF" = "$DEFAULT_BRANCH" ]; then
+            case "$HEAD_REF" in
+              batch/*)
+                kind=batch
+                model=claude-fable-5-2
+                ;;
+            esac
+          fi
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "model=$model" >> "$GITHUB_OUTPUT"
+          echo "Reviewer: $model (kind of pull request: $kind)" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Review the change
         id: claude
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
@@ -195,6 +226,11 @@ jobs:
               and Grep tools. A long file is read in parts.
             - The pull request description is in
               ${{ runner.temp }}/ai-review/pull-request.md.
+            - The kind of this pull request is `${{ steps.reviewer.outputs.kind }}`:
+              `batch` is a batch pull request, from a batch branch into the default
+              branch, and `other` is every other pull request. AGENTS.md, "Reviewing a
+              pull request", says what the reviewer of a batch pull request does in
+              addition.
             - The findings that earlier rounds raised on a line of this pull request, and
               the answers to them, are in
               ${{ runner.temp }}/ai-review/earlier-findings.json. Apply the rule for
@@ -215,9 +251,10 @@ jobs:
             the file; and a `line` of the new version of the file only where the finding
             applies to a line inside the diff. Set `schemaVersion` to 1. A review with no
             findings returns an empty list.
-          # The model and the effort are fixed, not the defaults of the action: Opus 5.5 at
+          # The model and the effort are set, not the defaults of the action: Opus 5.5 at
           # high effort reads the code and the specs around the diff, where the default model
-          # read only the diff (docs/adr/0009-ai-review-model.md).
+          # read only the diff (docs/adr/0009-ai-review-model.md). The step "Select the
+          # reviewer" sets the model: Fable 5.2 for a batch pull request.
           # Read, Glob, and Grep only. Bash is denied by name: without the rule, a headless
           # run still executes the shell commands that Claude Code takes for read-only.
           # The permission mode denies every other call that no rule allows.
@@ -232,7 +269,7 @@ jobs:
           # the answer is shaped to pass; the repo-ci command still validates it with the
           # schema of libs/contracts, which stays the source of the format.
           claude_args: >-
-            --model claude-opus-5-5
+            --model ${{ steps.reviewer.outputs.model }}
             --effort high
             --permission-mode default
             --add-dir ${{ runner.temp }}/ai-review
