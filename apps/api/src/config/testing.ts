@@ -15,4 +15,10 @@ export const TEST_CONFIG: AppConfig = {
   publicBaseUrl: 'http://localhost:4200',
   collectIntervalMinutes: 60,
   collector: { enabled: false },
+  signIn: {
+    sessionSecret: 'test-only-session-secret-with-enough-bytes',
+    maintainerGithubUserIds: [2001],
+    githubOauthClientId: 'test-client-id',
+    githubOauthClientSecret: 'test-client-secret',
+  },
 };

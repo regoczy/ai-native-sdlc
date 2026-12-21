@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { test } from '@playwright/test';
+import { SIGN_IN_ENV } from './environment';
 
 /** The repository root, from which the Nx commands run. */
 const WORKSPACE_ROOT = resolve(__dirname, '../../../..');
@@ -25,14 +26,18 @@ export type Dataset = 'base' | 'mixed' | 'stale';
  * Runs an Nx target from the repository root and stops the run if it fails.
  *
  * @remarks
- * The target gets the environment of the Playwright process; Nx adds the
- * values of `.env` that are not set there.
+ * The target gets the environment of the Playwright process and
+ * {@link SIGN_IN_ENV}; Nx adds the values of `.env` that are not set there.
  *
  * @param command - The arguments of `pnpm nx`.
  * @throws An `Error` if the command exits with a non-zero code.
  */
 export function runNx(command: string): void {
-  execSync(`pnpm nx ${command}`, { cwd: WORKSPACE_ROOT, stdio: 'inherit' });
+  execSync(`pnpm nx ${command}`, {
+    cwd: WORKSPACE_ROOT,
+    env: { ...process.env, ...SIGN_IN_ENV },
+    stdio: 'inherit',
+  });
 }
 
 /**
