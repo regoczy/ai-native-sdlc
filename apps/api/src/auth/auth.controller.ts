@@ -1,5 +1,18 @@
 import type { SessionResponse } from '@ai-native-sdlc/contracts';
-import { Controller, Get, Header, Query, Req, Res } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import { AuditService } from '../audit/audit.service';
+import { MaintainerGuard, type MaintainerRequest } from './maintainer.guard';
 import {
   OAuthService,
   STATE_COOKIE_NAME,
@@ -43,10 +56,12 @@ export class AuthController {
   /**
    * @param sessions - Verifies the session cookie.
    * @param oauth - Signs a maintainer in through GitHub.
+   * @param audit - Records the sign-out.
    */
   constructor(
     private readonly sessions: SessionService,
     private readonly oauth: OAuthService,
+    private readonly audit: AuditService,
   ) {}
 
   /**
@@ -120,5 +135,32 @@ export class AuthController {
     return session === null
       ? { authenticated: false, expiresAt: null }
       : { authenticated: true, expiresAt: session.expiresAt.toISOString() };
+  }
+
+  /**
+   * Signs the maintainer out: clears the session cookie and records it.
+   *
+   * @remarks
+   * The cookie is cleared before the record is written, so the sign-out also
+   * takes effect when the record cannot be stored; the answer is then `500`
+   * (contracts/dashboard-api.md, "Audit records that cannot be stored"). The
+   * token itself stays valid until it expires (ADR-0002, "Consequences").
+   *
+   * @param request - The request that the guard has let through.
+   * @param response - The response, for the cookie.
+   */
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(MaintainerGuard)
+  async logout(
+    @Req() request: MaintainerRequest,
+    @Res({ passthrough: true }) response: Pick<RedirectResponse, 'clearCookie'>,
+  ): Promise<void> {
+    response.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
+    await this.audit.record({
+      action: 'auth.logout',
+      actor: `maintainer:${request.maintainer.githubUserId}`,
+      outcome: 'allowed',
+    });
   }
 }
