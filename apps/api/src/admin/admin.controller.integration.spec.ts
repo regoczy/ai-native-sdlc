@@ -57,6 +57,22 @@ const DISABLED = {
   detail: 'collector_disabled',
 };
 
+const NOT_STARTED = {
+  ...TRIGGER,
+  outcome: 'allowed',
+  detail: 'run_not_started',
+};
+
+/**
+ * An error such as the one of a lock connection that cannot be opened, with a
+ * credential in its message.
+ */
+function startError(): Error {
+  return Object.assign(new Error(`connect failed for ${SECRET}`), {
+    code: 'ECONNREFUSED',
+  });
+}
+
 const SERVER_ERROR = {
   error: { code: 'internal_server_error', message: 'Internal Server Error' },
 };
@@ -268,15 +284,18 @@ describe('maintainer endpoints', { timeout: 20_000 }, () => {
       ]);
     });
 
-    it('answers with an error and records nothing if the run cannot be started', async () => {
-      vi.mocked(runs.start).mockRejectedValueOnce(
-        new Error(`connect failed for ${SECRET}`),
-      );
+    it('answers with an error and records the refresh if the run cannot be started', async () => {
+      vi.mocked(runs.start).mockRejectedValueOnce(startError());
 
       const response = await send('post', RUNS).expect(500);
 
       expect(response.body).toEqual(SERVER_ERROR);
-      expect(await storedRecords()).toEqual([]);
+      expect(await storedRuns()).toEqual([]);
+      expect(await storedRecords()).toEqual([NOT_STARTED]);
+      // The error of the start is the answer, and it is logged once.
+      expect(logged.error).toEqual([
+        [`POST ${RUNS} failed: Error (code ECONNREFUSED)`, expect.any(String)],
+      ]);
       expect(JSON.stringify(logged)).not.toContain(SECRET);
       // The rejected start is no run that the cleanup could wait for.
       vi.mocked(runs.start).mockClear();
@@ -329,6 +348,28 @@ describe('maintainer endpoints', { timeout: 20_000 }, () => {
       await send('post', RUNS, disabledApp).expect(500).expect(SERVER_ERROR);
 
       expect(await storedRuns()).toEqual([]);
+    });
+
+    it('answers with an error and logs both errors if the run cannot be started', async () => {
+      vi.mocked(runs.start).mockRejectedValueOnce(startError());
+
+      await send('post', RUNS).expect(500).expect(SERVER_ERROR);
+
+      expect(await storedRuns()).toEqual([]);
+      // The answer reports the error of the record (42P01: the table is
+      // missing); the error of the start is not hidden by it.
+      expect(logged.error).toEqual([
+        [
+          'The manual collection run could not be started: Error (code ECONNREFUSED)',
+          expect.any(String),
+        ],
+        [
+          expect.stringMatching(new RegExp(`^POST ${RUNS} failed: .*42P01`)),
+          expect.any(String),
+        ],
+      ]);
+      expect(JSON.stringify(logged)).not.toContain(SECRET);
+      vi.mocked(runs.start).mockClear();
     });
   });
 

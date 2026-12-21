@@ -226,6 +226,9 @@ The checks run in this order: the session, then the `Origin` header where it is 
 | `POST /api/admin/collection-runs`, collector switched on, no run in progress | `202 { "runId": number }` | `collection.trigger`, `allowed` |
 | `POST /api/admin/collection-runs`, collector switched on, a run is in progress | `409` | `collection.trigger`, `refused`, `run_already_in_progress` |
 | `POST /api/admin/collection-runs`, collector switched off (`COLLECTOR_ENABLED=false`) | `503` | `collection.trigger`, `refused`, `collector_disabled` |
+| `POST /api/admin/collection-runs`, collector switched on, the run cannot be started for another reason (for example a database error) | `500` | `collection.trigger`, `allowed`, `run_not_started` |
+
+The outcome of the last row is `allowed` because the request passed every check; the detail says that no run was started.
 
 In production the proxy in front of the application rate-limits `/api/auth/*` and `/api/admin/*` ([research.md R20](../research.md#r20-deployment-of-the-application)). A request it rejects gets `429` from the proxy, does not reach the application, and writes no audit record; it appears in the access log of the proxy.
 
@@ -264,4 +267,5 @@ Nobody gets access without an audit record: a sign-in whose record cannot be sto
 | `GET /api/auth/callback` | Redirect to `/admin?error=access_denied`, as for every other failure | No session is set. The error is logged, because the redirect does not show it. |
 | A request that would get `401` or `403` | `500` instead | The request stays refused. |
 | `POST /api/auth/logout` | `500` | The cookie is cleared all the same. |
-| `POST /api/admin/collection-runs` | `500` | A run that was started goes on: the audit record holds the ID of the run, so the run starts before the record is written. The run is still visible in `collection_run` with the trigger `manual`. |
+| `POST /api/admin/collection-runs`, a run was started | `500` | The run goes on: the audit record holds the ID of the run, so the run starts before the record is written. The run is still visible in `collection_run` with the trigger `manual`. |
+| `POST /api/admin/collection-runs` whose record would be `run_not_started` | `500` | Nothing is started. The error that kept the run from starting is logged, so that the error of the audit record does not hide it. |
