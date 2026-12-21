@@ -255,7 +255,7 @@ type AuditRecord = {
 
 ## Audit records that cannot be stored
 
-Nobody gets access without an audit record. When the record of a request cannot be stored, the request is answered as follows:
+Nobody gets access without an audit record: a sign-in whose record cannot be stored sets no session, and a refused request stays refused. A sign-out and a manual refresh come from a maintainer who already has access; they keep their effect, and the answer reports the error:
 
 | Request | Response | Effect |
 |---|---|---|
