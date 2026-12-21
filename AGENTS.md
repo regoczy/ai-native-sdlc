@@ -103,6 +103,7 @@ The base branch tells the two pull requests apart. A task that is in no batch, a
 ### Roles
 
 - **The orchestrator** is a session that the maintainer starts for one batch, with Claude Opus 5.5. It creates the batch branch, starts one coding agent for each task in the order of `tasks.md`, one after the other, merges a task pull request when its merge conditions hold, opens the batch pull request, and brings questions to the maintainer.
+- **No batch starts on an unprotected branch.** Before the orchestrator creates the batch branch, it checks that the rules of the repository require status checks on it: `gh api repos/<owner>/<repo>/rules/branches/<batch branch>` lists the rules for a branch name, also before the branch exists, and the list must hold a rule of the type `required_status_checks`. If it does not, the orchestrator asks the maintainer and starts no coding agent. The ruleset makes GitHub refuse a merge into a batch branch before the CI gates have passed and the AI review is submitted, so that merge condition 1 does not rest on an instruction. Only the maintainer creates it.
 - **The orchestrator writes no code of a task and fixes no finding.** The session that merges a pull request is not the session that wrote it. Its only commits are merges of `main` into the batch branch that have no conflict. When `main` conflicts with the batch branch, a coding agent resolves the conflict on a task branch, and the result goes through a task pull request.
 - **A coding agent** is a session with a fresh context that the orchestrator starts for one task, with Claude Opus 5.5. It follows "Working on a task", and its pull request marks the task as done in `tasks.md`. It ends with a report to the orchestrator: the pull request, every finding and how it was fixed or answered, the open questions, and the new entries of `TODO.yaml`. When the round limit is reached (merge condition 4), it stops and reports.
 - **A coding agent never merges a pull request.** Both sessions act through the agent account, so GitHub cannot tell them apart. The rule is an instruction.
@@ -117,7 +118,7 @@ The base branch tells the two pull requests apart. A task that is in no batch, a
 
 ### Merge conditions of a task pull request
 
-The orchestrator merges only the pull request of a coding agent that it started, and only when all of the following hold. The conditions are a check and not a judgment: the AI review judges whether the change is good, and the orchestrator does not overrule it in either direction.
+The orchestrator merges only a task pull request of its own batch that a coding agent of the batch opened, and only when all of the following hold. A new session of the orchestrator takes over the open task pull requests of the session before it. The conditions are a check and not a judgment: the AI review judges whether the change is good, and the orchestrator does not overrule it in either direction.
 
 1. Every CI gate, including the security scans, has passed on the head commit.
 2. The latest AI review of the head commit has no finding, and it was submitted after the last answer to a finding.
