@@ -10,6 +10,7 @@ import { ComparisonSectionComponent } from './comparison-section.component';
 import { ContextPanelComponent } from './context-panel.component';
 import { DashboardService } from './dashboard.service';
 import { DeliverySectionComponent } from './delivery-section.component';
+import { FreshnessComponent } from './freshness.component';
 import { TraceabilitySectionComponent } from './traceability-section.component';
 import { WindowSelectorComponent } from './window-selector.component';
 
@@ -17,9 +18,10 @@ import { WindowSelectorComponent } from './window-selector.component';
  * The public dashboard page: the header and the state of the dashboard data.
  *
  * @remarks
- * The header names the product and the repository from the response and
- * states that all times are UTC. The window selector above the content keeps
- * the selected window in the query parameter `?window=`. Once the data of the
+ * The header names the product and the repository from the response, states
+ * that all times are UTC, and shows when the data was last updated, with a
+ * warning when it is stale. The window selector above the content keeps the
+ * selected window in the query parameter `?window=`. Once the data of the
  * selected window has arrived, the delivery section shows the five delivery
  * metrics, the AI workflow section shows the five AI workflow metrics, the
  * traceability section shows the spec reference share and scenario coverage,
@@ -32,6 +34,7 @@ import { WindowSelectorComponent } from './window-selector.component';
   selector: 'app-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FreshnessComponent,
     WindowSelectorComponent,
     DeliverySectionComponent,
     AiWorkflowSectionComponent,

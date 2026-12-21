@@ -46,6 +46,47 @@ export function loadDataset(dataset: Dataset): void {
   runNx(`run seed:load -- --variant=${dataset}`);
 }
 
+/** The environment variable that holds the period of the load of `base`. */
+const BASE_LOAD_PERIOD_VARIABLE = 'E2E_BASE_LOAD_PERIOD';
+
+/**
+ * Loads the golden dataset `base` and keeps the period of the load for
+ * {@link baseLoadPeriod}.
+ *
+ * @remarks
+ * Only for the global setup: Playwright starts the test processes after it,
+ * and they get the environment variables that it sets.
+ *
+ * @throws An `Error` if the load fails.
+ */
+export function loadBaseForRun(): void {
+  const from = new Date();
+  loadDataset('base');
+  const to = new Date();
+  process.env[BASE_LOAD_PERIOD_VARIABLE] =
+    `${from.toISOString()}/${to.toISOString()}`;
+}
+
+/**
+ * Returns the period in which the global setup loaded the dataset `base`.
+ *
+ * @remarks
+ * The last successful collection run of `base` finishes at the load time
+ * (tools/seed/golden/README.md "Anchoring"), so its completion time lies in
+ * this period.
+ *
+ * @returns The times directly before and after the load.
+ * @throws An `Error` if the global setup did not run.
+ */
+export function baseLoadPeriod(): { readonly from: Date; readonly to: Date } {
+  const period = process.env[BASE_LOAD_PERIOD_VARIABLE];
+  if (!period) {
+    throw new Error('The global setup has not loaded the dataset base.');
+  }
+  const [from, to] = period.split('/').map((time) => new Date(time));
+  return { from, to };
+}
+
 /**
  * Declares a group of tests that run on a golden dataset variant.
  *
