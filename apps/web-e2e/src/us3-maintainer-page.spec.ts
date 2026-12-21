@@ -102,9 +102,11 @@ function seededRuns(loadTime: Date): readonly RunOnPage[] {
  * @param context - The browser context of the test.
  */
 async function signIn(context: BrowserContext): Promise<void> {
+  // The variable is a list of IDs, separated by commas; one of them signs in.
+  const [maintainerId] = SIGN_IN_ENV.MAINTAINER_GITHUB_USER_IDS.split(',');
   const token = await new SignJWT()
     .setProtectedHeader({ alg: 'HS256' })
-    .setSubject(SIGN_IN_ENV.MAINTAINER_GITHUB_USER_IDS)
+    .setSubject(maintainerId.trim())
     .setIssuedAt()
     .setExpirationTime('30m')
     .sign(new TextEncoder().encode(SIGN_IN_ENV.SESSION_SECRET));
