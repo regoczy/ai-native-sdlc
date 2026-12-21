@@ -26,6 +26,10 @@ import { toLoggableError } from './logger';
  * message that the API did not write itself. It
  * names the method and the path without the query string, which can hold an
  * OAuth code, and never the request headers (research.md R20).
+ *
+ * A `503` is logged as a warning without the stack frames: the API answers it
+ * on purpose, for a state such as a switched-off collector, and not because its
+ * code failed.
  */
 @Catch()
 export class ErrorFilter implements ExceptionFilter {
@@ -49,7 +53,11 @@ export class ErrorFilter implements ExceptionFilter {
       const method = String(httpAdapter.getRequestMethod(request));
       const path = String(httpAdapter.getRequestUrl(request)).split('?')[0];
       const { summary, stack } = toLoggableError(exception);
-      this.logger.error(`${method} ${path} failed: ${summary}`, stack);
+      if (status === HttpStatus.SERVICE_UNAVAILABLE) {
+        this.logger.warn(`${method} ${path} is unavailable: ${summary}`);
+      } else {
+        this.logger.error(`${method} ${path} failed: ${summary}`, stack);
+      }
     }
 
     const body: ErrorResponse = {

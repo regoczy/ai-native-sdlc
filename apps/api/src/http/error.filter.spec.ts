@@ -135,6 +135,22 @@ describe('ErrorFilter', () => {
     );
   });
 
+  it('logs a 503 as a warning with the class only', async () => {
+    const error = vi.spyOn(Logger.prototype, 'error');
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    await request(app.getHttpServer())
+      .get('/api/test-errors/upstream?code=oauth-code')
+      .expect(503);
+    expect(error).not.toHaveBeenCalled();
+    expect(warn.mock.calls).toEqual([
+      [
+        'GET /api/test-errors/upstream is unavailable: ServiceUnavailableException',
+      ],
+    ]);
+  });
+
   it('does not log a client error', async () => {
     const logged = vi.spyOn(Logger.prototype, 'error');
     await request(app.getHttpServer())

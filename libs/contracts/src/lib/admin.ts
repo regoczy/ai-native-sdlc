@@ -82,6 +82,18 @@ export const collectionRunSchema = z
 export type CollectionRun = z.infer<typeof collectionRunSchema>;
 
 /**
+ * The response of `POST /api/admin/collection-runs` when it started a run.
+ *
+ * @remarks
+ * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md, "Maintainer
+ * endpoints". `runId` is the `id` of the run in the {@link CollectionRunList}.
+ */
+export const collectionRunStartedSchema = z.object({ runId: rowIdSchema });
+
+/** The response of `POST /api/admin/collection-runs` when it started a run. */
+export type CollectionRunStarted = z.infer<typeof collectionRunStartedSchema>;
+
+/**
  * One audit record, as the maintainer endpoints return it (FR-025).
  *
  * @remarks

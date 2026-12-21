@@ -5,9 +5,13 @@ import { CollectorScheduler } from './collector.scheduler';
 
 /**
  * The collector and its schedule (docs/adr/0001-collector-in-api.md).
+ *
+ * @remarks
+ * The export is for the manual refresh of the maintainer endpoints.
  */
 @Module({
   imports: [ScheduleModule.forRoot()],
   providers: [CollectionRunService, CollectorScheduler],
+  exports: [CollectionRunService],
 })
 export class CollectorModule {}
