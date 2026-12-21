@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
 import { CollectorModule } from './collector/collector.module';
 import { ConfigModule } from './config/config.module';
@@ -13,6 +14,7 @@ import { HealthController } from './health/health.controller';
     DashboardModule,
     CollectorModule,
     AuthModule,
+    AdminModule,
   ],
   controllers: [HealthController],
 })

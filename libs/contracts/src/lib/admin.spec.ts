@@ -4,6 +4,7 @@ import {
   auditRecordSchema,
   collectionRunListSchema,
   collectionRunSchema,
+  collectionRunStartedSchema,
   listQuerySchema,
   sessionResponseSchema,
 } from './admin';
@@ -187,6 +188,24 @@ describe('collectionRunSchema', () => {
   ])('rejects a run where %s', (_case, run, field) => {
     const result = collectionRunSchema.safeParse(run);
     expect(result.error?.issues.map((issue) => issue.path)).toEqual([[field]]);
+  });
+});
+
+describe('collectionRunStartedSchema', () => {
+  it('accepts the ID of the run and strips other fields', () => {
+    expect(
+      collectionRunStartedSchema.parse({ runId: 7, status: 'started' }),
+    ).toEqual({ runId: 7 });
+  });
+
+  it.each([
+    ['the ID is missing', {}],
+    ['the ID is text', { runId: '7' }],
+    ['the ID is 0', { runId: 0 }],
+    ['the ID is a fraction', { runId: 1.5 }],
+    ['the ID is null', { runId: null }],
+  ])('rejects a response where %s', (_case, body) => {
+    expect(collectionRunStartedSchema.safeParse(body).success).toBe(false);
   });
 });
 
