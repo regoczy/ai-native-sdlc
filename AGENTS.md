@@ -155,7 +155,7 @@ Work that `tasks.md` does not plan can come up while a batch runs: the fix of a 
 
 - **A running coding agent is not interrupted.** The request goes to the orchestrator, which places the work after the running task.
 - **Work that changes the code of the batch, or that the batch builds on, becomes a task of the batch.** It is written into `tasks.md` first: the first commit of its task pull request adds it to the row of the batch in the section "Batches", with its task ID or the ID of its `TODO.yaml` entry. A task that only the orchestrator knows is lost with its session.
-- **No unplanned work is added to a batch whose batch pull request is open.** Only the fixes of the findings of its review still go into it. The work goes to `main` in a pull request of its own, or into a later batch.
+- **No unplanned work is added to a batch whose batch pull request is open.** Only two things still go into it: the fixes of the findings of its review, and a task pull request that takes `main` in. The work goes to `main` in a pull request of its own, or into a later batch.
 - **Work that is independent of the batch, or urgent, goes to `main` in a pull request of its own**, which a human reviews and merges. The fix of a security weakness always goes this way, before other work. When the batch needs the change, it takes `main` in through a task pull request ("Roles").
 - **A change of a spec goes to `main` in a pull request of its own too.** A human approves the spec before code builds on it. The code that implements it is then a task.
 
