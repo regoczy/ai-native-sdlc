@@ -1,4 +1,4 @@
-import { loadDataset, runNx } from './support/seed';
+import { loadBaseForRun, runNx } from './support/seed';
 
 /**
  * Prepares the database before the end-to-end tests: applies the migrations
@@ -12,5 +12,5 @@ import { loadDataset, runNx } from './support/seed';
  */
 export default function globalSetup(): void {
   runNx('run api:migrate');
-  loadDataset('base');
+  loadBaseForRun();
 }
