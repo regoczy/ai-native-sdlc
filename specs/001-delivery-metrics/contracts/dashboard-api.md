@@ -217,6 +217,8 @@ What happens when the audit record of a step cannot be stored is defined in [Aud
 
 Every request to `/api/admin/*`, and `POST /api/auth/logout`, needs a valid session cookie. `POST` requests also need an `Origin` header equal to the public base URL.
 
+The checks run in this order: the session, then the `Origin` header of a `POST`, then the parameters. The first check that fails decides the answer, so a request without a valid session gets `401` and its audit record also when a parameter is invalid.
+
 | Situation | Response | Audit record |
 |---|---|---|
 | No session, or an expired or invalid one | `401` | `admin.access`, `anonymous`, `refused` |
@@ -251,7 +253,7 @@ type AuditRecord = {
 };
 ```
 
-`GET /api/admin/collection-runs` and `GET /api/admin/audit-records` return `{ "items": [...] }`, newest first. `limit` is a whole number from 1 to 200 in plain decimal text; a missing `limit` means 50. Any other value gives `400`, without an audit record.
+`GET /api/admin/collection-runs` and `GET /api/admin/audit-records` return `{ "items": [...] }`, newest first. `limit` is a whole number from 1 to 200 in plain decimal text; a missing `limit` means 50. In a request with a valid session, any other value gives `400`, without an audit record.
 
 ## Audit records that cannot be stored
 
