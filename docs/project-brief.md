@@ -9,7 +9,7 @@ A public reference repository that demonstrates an AI-native software developmen
 ## Deliverables
 
 1. **Metrics dashboard** (spec `001-delivery-metrics`): the five DORA delivery metrics plus AI workflow and traceability metrics for this repository, deployed publicly.
-2. **Visible SDD trail**: `specs/` → `plan.md` → `tasks.md` → one pull request per slice, each referencing spec IDs.
+2. **Visible SDD trail**: `specs/` → `plan.md` → `tasks.md` → one pull request per slice, each referencing spec IDs. From workflow `v3` on, the slices of a batch reach the main branch together, in one pull request that a human reviews.
 3. **Agent context**: `AGENTS.md` as the single source of agent instructions; `CLAUDE.md` and `.github/copilot-instructions.md` point to it. Project skills for recurring steps (write spec, implement slice, review slice).
 4. **Project MCP server**: TypeScript, local stdio only. Read-only tools for specs, ADRs, slice status, and metrics; state-changing tools require explicit human confirmation.
 5. **CI/CD with controls** (GitHub Actions):
@@ -26,7 +26,9 @@ A public reference repository that demonstrates an AI-native software developmen
 
 - **Metrics**: the five DORA metrics follow DORA's published definitions. AI workflow metrics (findings per change, review–fix rounds, AI review escape rate, follow-up fix rate) and traceability metrics are project-specific and labelled as such.
 - **Nearly 100% AI-assisted repository**: the AI-vs-other comparison is kept as a capability but is expected to show "no comparison group available" here. The AI workflow metrics carry the story.
-- **AI-assistance marker**: `ai-assisted` PR label or an `Assisted-by:` commit trailer, optionally with a workflow version, for example `Assisted-by: claude-code; workflow=v2`.
+- **AI-assistance marker**: `ai-assisted` PR label or an `Assisted-by:` commit trailer, optionally with a workflow version, for example `Assisted-by: claude-code; workflow=v3`.
+- **A human reviews a batch, not every task (workflow `v3`)**: decided on 2026-12-19, in force from task T091 of spec 001 ([ADR-0010](adr/0010-batch-level-human-review.md)). With `v1` and `v2`, a human approved and merged the pull request of every task, and the work moved only while the maintainer was present. Now `tasks.md` groups tasks into batches. An orchestrator session starts one coding agent for each task, and the pull request of a task merges into the branch of its batch on the CI gates and the AI review alone. One pull request brings the batch to the main branch; a second AI reviewer with another model reviews it, and then a human reviews, approves, and merges it. Every line that reaches the main branch has still passed a human review. `AGENTS.md`, "Working in a batch", holds the rules.
+- **Write access is the trust boundary**: an account that can push a branch can read the secrets that GitHub Actions stores for the repository. The kit states this limit and the conditions under which it is designed away ([ADR-0011](adr/0011-write-access-trust-boundary.md)).
 - **Traceability IDs**: PRs reference `001/US2`, `001/FR-003`; tests are named with scenario IDs such as `001/US1-AS3`.
 - **Source data access**: a dedicated GitHub App with read-only permissions limited to this repository (not a personal access token).
 - **Hosting**: Docker Compose behind Traefik on the existing netcup VPS; images in GHCR.
