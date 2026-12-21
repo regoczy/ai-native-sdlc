@@ -8,7 +8,14 @@ import {
 } from './oauth.service';
 import { SessionService } from './session.service';
 
-/** The maintainer sign-in and its session (research.md R1). */
+/**
+ * The maintainer sign-in, its session, and the guard of the maintainer
+ * endpoints (research.md R1).
+ *
+ * @remarks
+ * NestJS creates a guard in the module that uses it. The exports are what the
+ * `MaintainerGuard` needs there.
+ */
 @Module({
   imports: [AuditModule],
   controllers: [AuthController],
@@ -18,5 +25,6 @@ import { SessionService } from './session.service';
     // The defaults. Tests override the provider, so that none uses the network.
     { provide: OAUTH_OPTIONS, useValue: {} satisfies OAuthOptions },
   ],
+  exports: [SessionService, AuditModule],
 })
 export class AuthModule {}

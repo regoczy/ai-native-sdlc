@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { configureApp } from './app';
+import { APP_OPTIONS, configureApp } from './app';
 import { AppModule } from './app.module';
 import { DB } from './db/db.module';
 import { migrateToLatest } from './db/migrate';
@@ -9,7 +9,10 @@ import { createLogger, toLoggableError } from './http/logger';
 const PORT = 3000;
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { logger: createLogger() });
+  const app = await NestFactory.create(AppModule, {
+    ...APP_OPTIONS,
+    logger: createLogger(),
+  });
   // The schema is brought up to date before the application initializes its
   // modules and listens, so no request and no scheduled run sees an old schema
   // (research.md R20). A failed migration stops the application.
