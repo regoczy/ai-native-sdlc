@@ -3,46 +3,8 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 18
+next_id: 19
 todos:
-  - id: TODO-3
-    title: The AI reviewer cannot read an answer to a finding that has no line
-    type: improvement
-    status: open
-    severity: low
-    area: ci
-    files:
-      - .github/workflows/ai-review.yml
-    finding: >-
-      The review workflow gives the reviewer the inline review threads of
-      earlier rounds. A finding without a path and a line has no inline comment,
-      so an answer to it can only be a comment in the conversation of the pull
-      request, which the workflow does not read. Such a finding can be raised
-      again after it was answered, and it is then counted again in the findings
-      per change.
-    trigger: >-
-      The first pull request on which a finding without a line is repeated after
-      it was answered, or the change of the AI review workflow for workflow v3
-      (ADR-0010, "What follows", step 2), whichever comes first: merge condition
-      2 of ADR-0010 cannot be met for a finding whose answer the reviewer does
-      not read.
-    notes: >-
-      The findings have IDs now (PR<number>-R<round>-<n>), so an answer in the conversation
-      can name the finding. The workflow would have to pass the visible lists of
-      the earlier review bodies, without the result block, and the conversation
-      comments of accounts with write access. A finding whose line is not in the
-      diff has no inline comment either: the workflow submits the review again
-      without inline comments. PR81-R1-1 named line 295 of a file of about 160
-      lines, and its answer is a conversation comment of #81. Phase 4 had four
-      more findings without an inline comment, all answered in the conversation
-      and none raised again (docs/reviews/001-phase-4-review.md): PR92-R1-1
-      named line 417 of a file of 156 lines, PR99-R2-1 line 585 of tasks.md with
-      487 lines, PR112-R1-1 line 43 of a new file of 81 lines (a line that
-      exists; why it has no inline comment is not known), and PR112-R2-1 named
-      no line. A finding of the result block with a path and a line counts as
-      attached to a line (data-model.md, attached_to_line), also when the line
-      does not exist; the collector of phase 5 reads that field.
-    logged: 2026-12-16
   - id: TODO-4
     title: No test covers the start of the application in main.ts
     type: improvement
@@ -269,3 +231,25 @@ todos:
       workflow file from the default branch and the pull request reaches it as
       data. The change needs an ADR of its own.
     logged: 2026-12-19
+  - id: TODO-18
+    title: The notes of T025 still say that the review body is built with the command of the base commit
+    type: improvement
+    status: open
+    severity: low
+    area: ci
+    files:
+      - specs/001-delivery-metrics/tasks.md
+    finding: >-
+      The notes of task T025 in tasks.md ("Accounts and permissions as built")
+      say that the review body is built with the repo-ci command of the base
+      commit. Since #143 the submit job checks out the default branch in every
+      case and builds the body with the command of that checkout. The note
+      describes the workflow as built and no longer matches it.
+    trigger: >-
+      The next change of the notes of T025, or the change of AGENTS.md to
+      workflow v3 (ADR-0010, "What follows", step 2), whichever comes first.
+    notes: >-
+      Noticed in #146 while the other notes of T025 were brought up to date
+      (PR146-R3-2). #143 introduced the mismatch, so the fixing pull request has
+      the line "Fixes-change: #143".
+    logged: 2026-12-20

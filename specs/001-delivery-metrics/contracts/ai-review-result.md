@@ -65,11 +65,13 @@ No findings:
 
 The visible text of a review gives every finding an ID, so that an answer, a commit message, or a log entry can name the finding without quoting it.
 
-- The form is `PR<number>-R<round>-<n>`: `number` is the number of the pull request, `round` is the number of the review round of the pull request, starting at 1, and `n` is the position of the finding in `findings`, starting at 1. `PR12-R2-1` is the first finding of the second round of pull request 12. The ID is unique in the repository.
-- A round is a reviewed commit, as in "Consumer behavior". A second review of the same commit keeps the round number.
+- The form is `PR<number>-R<round>-<n>`: `number` is the number of the pull request, `round` is the number of the review round of the pull request, starting at 1, and `n` is the position of the finding in `findings`, starting at 1. `PR12-R2-1` is the first finding of the second round of pull request 12. The ID is unique in the repository; the last item of this list names the exception.
+- For an ID, a round is one AI review of the pull request. Every review that is submitted gets the next number. This holds for a second review of the same commit too, for example after an edit of the description, so its findings never take the IDs of an earlier review. One case is not a second review: when the producer cannot tell whether a review reached GitHub, it submits the same review again without inline comments. Both copies then hold the same findings with the same IDs.
+- This number is not the round of "Consumer behavior", where several reviews of one commit count once. The consumer does not read IDs, and the two numbers differ when a commit is reviewed more than once.
 - The ID stands at the start of the finding in the review body and in its inline comment, for example `**PR12-R2-1 · high**: Session cookie is missing the Secure attribute`.
 - The ID is **not** part of the block. The block, its schema, and `schemaVersion` are unchanged, and the consumer does not read IDs.
 - The producer assigns the ID from the pull request number, the round number, and the position. The AI reviewer does not choose it.
+- The exception: until pull request #146, a second review of the same commit kept the round number. In a pull request before it, two reviews of one commit can have given the same ID to different findings.
 
 ## Consumer behavior
 
