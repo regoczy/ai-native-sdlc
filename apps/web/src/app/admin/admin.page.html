@@ -1,0 +1,70 @@
+<header class="page-header">
+  <h1 class="page-header__product">Maintainer</h1>
+  <p class="page-header__timezone">All times are in UTC.</p>
+</header>
+
+<main class="page-content">
+  @switch (admin.session()) { @case ('loading') {
+  <p class="page-status" role="status">Checking the sign-in…</p>
+  } @case ('failed') {
+  <p class="page-status page-status--error" role="alert">
+    The sign-in could not be checked. Try again later.
+  </p>
+  } @case ('signed_in') {
+  <section class="admin-section" aria-labelledby="refresh-title">
+    <h2 class="admin-section__title" id="refresh-title">Manual refresh</h2>
+    <button
+      type="button"
+      class="admin-action"
+      [attr.aria-disabled]="admin.refreshing()"
+      (click)="admin.refresh()"
+    >
+      Refresh the data
+    </button>
+    <p class="admin-section__message" role="status">
+      @if (admin.refreshOutcome() === 'started') { The refresh has started. }
+    </p>
+    @switch (admin.refreshOutcome()) { @case ('already_running') {
+    <p class="admin-section__message" role="alert">
+      A collection run is already in progress.
+    </p>
+    } @case ('collector_off') {
+    <p class="admin-section__message" role="alert">
+      The collector is switched off.
+    </p>
+    } @case ('failed') {
+    <p class="admin-section__message page-status--error" role="alert">
+      The refresh request failed. Check the list of runs to see whether a run
+      has started.
+    </p>
+    } }
+  </section>
+
+  <section class="admin-section" aria-labelledby="runs-title">
+    <h2 class="admin-section__title" id="runs-title">Recent collection runs</h2>
+    @if (admin.runsFailed()) {
+    <p class="page-status page-status--error" role="alert">
+      The collection runs could not be loaded. Try again later.
+    </p>
+    } @else if (admin.runs(); as runs) {
+    <app-collection-runs [runs]="runs" />
+    } @else {
+    <p class="page-status" role="status">Loading the collection runs…</p>
+    }
+  </section>
+  } @default { @if (admin.session() === 'expired') {
+  <p class="admin-section__message" role="alert">
+    Your session has expired. Sign in again.
+  </p>
+  } @else { @if (accessDenied()) {
+  <p class="admin-section__message page-status--error" role="alert">
+    Access denied. The sign-in did not succeed. Only the maintainer can sign in.
+  </p>
+  }
+  <p class="admin-section__message">
+    Sign in to refresh the data and to see the recent collection runs.
+  </p>
+  }
+  <a class="admin-action" [href]="loginUrl">Sign in with GitHub</a>
+  } }
+</main>
