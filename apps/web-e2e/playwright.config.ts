@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { SIGN_IN_ENV } from './src/support/environment';
 import { VARIANT_TAG } from './src/support/seed';
 
 const baseURL = 'http://localhost:4200';
@@ -44,8 +45,8 @@ export default defineConfig({
       cwd: '../..',
       url: apiHealthURL,
       // No scheduled collection runs and no GitHub access: the tests see only
-      // the golden dataset.
-      env: { COLLECTOR_ENABLED: 'false' },
+      // the golden dataset. The sign-in gets the placeholders of .env.example.
+      env: { COLLECTOR_ENABLED: 'false', ...SIGN_IN_ENV },
       reuseExistingServer,
       timeout: 120_000,
     },

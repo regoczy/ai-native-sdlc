@@ -12,6 +12,10 @@ const VALID_ENV = {
   PUBLIC_BASE_URL: 'http://localhost:4200',
   COLLECT_INTERVAL_MINUTES: '30',
   COLLECTOR_ENABLED: 'false',
+  SESSION_SECRET: 's3cret-session-key-of-at-least-32-bytes',
+  MAINTAINER_GITHUB_USER_IDS: '2001',
+  GITHUB_OAUTH_CLIENT_ID: 'client-id',
+  GITHUB_OAUTH_CLIENT_SECRET: 's3cret-client-secret',
 };
 
 function stubEnv(env: Record<string, string | undefined>): void {
