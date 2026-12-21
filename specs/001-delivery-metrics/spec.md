@@ -23,6 +23,10 @@
 
 - Q: Since ADR-0010, the pull request of a task can merge into the branch of a batch instead of the main branch. May a `Fixes-change:` line name such a pull request? → A: No. A change is a pull request merged into the main branch, and only a change can be followed by a fix. The line names the pull request that brought the batch to the main branch, and the CI check fails if a line points to a pull request that is not merged into the main branch.
 
+### Session 2026-12-21
+
+- Q: What happens to an administrative action or a refused attempt when its audit record cannot be stored? → A: Nobody gets access without a record (see Assumptions, "Audit records that cannot be stored").
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - See delivery performance at a glance (Priority: P1)
@@ -157,7 +161,7 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **FR-022**: System MUST access the source platform with read-only permissions limited to the tracked repository.
 - **FR-023**: System MUST NOT expose credentials to the browser, logs, or error messages.
 - **FR-024**: Only an authenticated maintainer MUST be able to trigger a manual refresh or any other administrative action.
-- **FR-025**: System MUST record every collection run (trigger, start, end, outcome, item counts) and every administrative action or refused attempt, and keep these records for at least 90 days.
+- **FR-025**: System MUST record every collection run (trigger, start, end, outcome, item counts) and every administrative action or refused attempt, and keep these records for at least 90 days. Assumptions names the one exception: an audit record that cannot be stored.
 - **FR-026**: System MUST NOT display metrics or rankings for individual people; all metrics are aggregated at the repository level.
 - **FR-027**: The public dashboard MUST be read-only and MUST NOT require visitors to sign in.
 
@@ -183,7 +187,7 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **SC-004**: When the source platform is unavailable, the dashboard still loads with the last known data in 100% of attempts, and it shows a staleness warning in 100% of attempts once the last successful collection is older than twice the refresh interval.
 - **SC-005**: Repeating a collection run over the same period three times leaves all metric values unchanged.
 - **SC-006**: A security review finds no credentials in the repository, logs, or browser traffic, and confirms that the source-platform access is read-only.
-- **SC-007**: 100% of the administrative attempts that the application refuses appear in the audit records. Requests rejected by the rate limit are not part of this (see Assumptions).
+- **SC-007**: 100% of the administrative attempts that the application refuses appear in the audit records. Requests rejected by the rate limit and attempts whose audit record cannot be stored are not part of this (see Assumptions).
 - **SC-008**: Whenever a comparison group is below the minimum sample size for a comparison metric, the dashboard shows "no comparison group available" and no comparison chart for that metric, in 100% of cases.
 
 ## Assumptions
@@ -210,4 +214,5 @@ The maintainer changes the AI workflow over time: agent instructions, models, or
 - **Audience**: the dashboard is public and contains only data that is already public in the repository.
 - **Maintainer authentication**: a single maintainer account is enough for version 1.
 - **Administrative actions**: an administrative action in the sense of FR-025 is a sign-in, a sign-out, or a manual refresh. Reading the lists of collection runs and audit records also needs an authenticated maintainer (FR-024), but an allowed read changes nothing and is not recorded. A refused read is recorded like every other refused attempt.
-- **Rate limit on sign-in and administrative requests**: requests to the sign-in and administrative functions are rate-limited before they reach the application, so that an anonymous client cannot fill the audit records with refused attempts. A request rejected by the rate limit never reaches the application. It is not an administrative attempt in the sense of FR-025 and SC-007, and it is recorded in the access log of the proxy in front of the application, not in the audit records. Every attempt that reaches the application and is refused there is recorded in the audit records.
+- **Rate limit on sign-in and administrative requests**: requests to the sign-in and administrative functions are rate-limited before they reach the application, so that an anonymous client cannot fill the audit records with refused attempts. A request rejected by the rate limit never reaches the application. It is not an administrative attempt in the sense of FR-025 and SC-007, and it is recorded in the access log of the proxy in front of the application, not in the audit records. Every attempt that reaches the application and is refused there is recorded in the audit records, unless the record cannot be stored.
+- **Audit records that cannot be stored**: nobody gets access without a record. A sign-in whose record cannot be stored gives no session, and a refused attempt stays refused. A sign-out and a manual refresh come from a maintainer who already has access: they report an error, but the sign-out still takes effect, and a collection run that has already started goes on. These cases are the exception to FR-025 and SC-007. The API contract (contracts/dashboard-api.md) defines the responses.

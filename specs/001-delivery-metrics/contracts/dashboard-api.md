@@ -211,16 +211,21 @@ Design: [research.md R1](../research.md#r1-maintainer-authentication).
 | `GET /api/auth/session` | `200 { "authenticated": boolean, "expiresAt": string \| null }`. Never returns an identity. |
 | `POST /api/auth/logout` | Clears the cookie; `204`; audit record. |
 
+What happens when the audit record of a step cannot be stored is defined in [Audit records that cannot be stored](#audit-records-that-cannot-be-stored).
+
 ## Maintainer endpoints
 
 Every request to `/api/admin/*`, and `POST /api/auth/logout`, needs a valid session cookie. `POST` requests also need an `Origin` header equal to the public base URL.
+
+The checks run in this order: the session, then the `Origin` header of a `POST`, then the parameters. The first check that fails decides the answer, so a request without a valid session gets `401` and its audit record also when a parameter is invalid.
 
 | Situation | Response | Audit record |
 |---|---|---|
 | No session, or an expired or invalid one | `401` | `admin.access`, `anonymous`, `refused` |
 | `Origin` missing or different on a `POST` | `403` | `admin.access`, `refused` |
-| `POST /api/admin/collection-runs`, no run in progress | `202 { "runId": number }` | `collection.trigger`, `allowed` |
-| `POST /api/admin/collection-runs`, a run is in progress | `409` | `collection.trigger`, `refused`, `run_already_in_progress` |
+| `POST /api/admin/collection-runs`, collector switched on, no run in progress | `202 { "runId": number }` | `collection.trigger`, `allowed` |
+| `POST /api/admin/collection-runs`, collector switched on, a run is in progress | `409` | `collection.trigger`, `refused`, `run_already_in_progress` |
+| `POST /api/admin/collection-runs`, collector switched off (`COLLECTOR_ENABLED=false`) | `503` | `collection.trigger`, `refused`, `collector_disabled` |
 
 In production the proxy in front of the application rate-limits `/api/auth/*` and `/api/admin/*` ([research.md R20](../research.md#r20-deployment-of-the-application)). A request it rejects gets `429` from the proxy, does not reach the application, and writes no audit record; it appears in the access log of the proxy.
 
@@ -248,4 +253,15 @@ type AuditRecord = {
 };
 ```
 
-`GET /api/admin/collection-runs` and `GET /api/admin/audit-records` return `{ "items": [...] }`, newest first, `limit` 1 to 200 (default 50).
+`GET /api/admin/collection-runs` and `GET /api/admin/audit-records` return `{ "items": [...] }`, newest first. `limit` is a whole number from 1 to 200 in plain decimal text; a missing `limit` means 50. In a request with a valid session, any other value gives `400`, without an audit record.
+
+## Audit records that cannot be stored
+
+Nobody gets access without an audit record: a sign-in whose record cannot be stored sets no session, and a refused request stays refused. A sign-out and a manual refresh come from a maintainer who already has access; they keep their effect, and the answer reports the error:
+
+| Request | Response | Effect |
+|---|---|---|
+| `GET /api/auth/callback` | Redirect to `/admin?error=access_denied`, as for every other failure | No session is set. The error is logged, because the redirect does not show it. |
+| A request that would get `401` or `403` | `500` instead | The request stays refused. |
+| `POST /api/auth/logout` | `500` | The cookie is cleared all the same. |
+| `POST /api/admin/collection-runs` | `500` | A run that was started goes on: the audit record holds the ID of the run, so the run starts before the record is written. The run is still visible in `collection_run` with the trigger `manual`. |
