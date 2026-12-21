@@ -34,6 +34,9 @@ const response = {
     productName: 'Delivery Metrics',
     repository: 'regoczy/ai-native-sdlc',
     timezone: 'UTC',
+    asOf: '2026-12-16T09:05:00.000Z',
+    stale: false,
+    refreshIntervalMinutes: 60,
   },
   delivery: {
     changeLeadTime: noData,
@@ -142,6 +145,45 @@ describe('DashboardPage', () => {
     expect(text('header .page-header__timezone')).toBe('All times are in UTC.');
   });
 
+  it('shows in the header when the data was last updated once the data arrives (FR-019)', async () => {
+    expect(page().querySelector('app-freshness')).toBeNull();
+
+    dashboardRequest().flush(response);
+    await fixture.whenStable();
+
+    expect(text('header app-freshness')).toBe(
+      'Last updated: Dec 16, 2026, 09:05 UTC',
+    );
+    expect(page().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('shows the staleness warning together with the last collected data (FR-019, FR-020)', async () => {
+    dashboardRequest().flush({
+      ...response,
+      meta: { ...response.meta, stale: true },
+    });
+    await fixture.whenStable();
+
+    expect(text('header app-freshness [role="alert"]')).toContain(
+      'the data is out of date',
+    );
+    expect(
+      page().querySelectorAll('app-delivery-section app-metric-card'),
+    ).toHaveLength(5);
+  });
+
+  it('says in the header that there is no data before the first successful collection', async () => {
+    dashboardRequest().flush({
+      ...response,
+      meta: { ...response.meta, asOf: null },
+    });
+    await fixture.whenStable();
+
+    expect(text('header app-freshness')).toBe(
+      'No data yet: no collection run has succeeded so far.',
+    );
+  });
+
   it('shows the delivery section once the data arrives', async () => {
     expect(page().querySelector('app-delivery-section')).toBeNull();
 
@@ -233,6 +275,9 @@ describe('DashboardPage', () => {
 
     expect(text('[role="status"]')).toBe('Loading the dashboard data…');
     expect(text('header h1')).toBe('Delivery Metrics');
+    expect(text('header app-freshness')).toBe(
+      'Last updated: Dec 16, 2026, 09:05 UTC',
+    );
 
     dashboardRequest().flush(response);
     await fixture.whenStable();

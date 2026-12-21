@@ -7,6 +7,9 @@
   </p>
   }
   <p class="page-header__timezone">All times are in UTC.</p>
+  @if (meta(); as meta) {
+  <app-freshness [meta]="meta" />
+  }
 </header>
 
 <main class="page-content">
