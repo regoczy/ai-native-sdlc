@@ -19,7 +19,7 @@ Details:
 - Session: a JWT signed with HS256 (`jose`), valid for 30 minutes, not renewable; the maintainer signs in again after it expires. No session table.
 - Cookie: `__Host-session`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`.
 - Login CSRF: a random `state` value is stored in a 10-minute `HttpOnly` cookie and compared in the callback.
-- Request CSRF: state-changing endpoints accept only `POST`, and the `Origin` header must equal the configured public base URL.
+- Request CSRF: state-changing endpoints accept only `POST`, and the `Origin` header must equal the origin of the configured public base URL.
 - A signed-in GitHub user who is not on the allowlist gets no session; the attempt is written to the audit records as refused.
 
 **Rationale**:
