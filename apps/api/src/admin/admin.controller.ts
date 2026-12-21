@@ -12,6 +12,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Logger,
   Post,
   Query,
   Req,
@@ -24,6 +25,7 @@ import {
   type CollectionRunStart,
   CollectorDisabledError,
 } from '../collector/collection-run.service';
+import { toLoggableError } from '../http/logger';
 import { AdminRepository } from './admin.repository';
 
 /**
@@ -38,6 +40,8 @@ import { AdminRepository } from './admin.repository';
  */
 @Controller('admin')
 export class AdminController {
+  private readonly logger = new Logger(AdminController.name);
+
   /**
    * @param runs - Starts a collection run.
    * @param audit - Records the manual refresh.
@@ -58,13 +62,21 @@ export class AdminController {
    * the run goes on (contracts/dashboard-api.md, "Audit records that cannot be
    * stored").
    *
+   * A run that cannot be started for another reason than a switched-off
+   * collector, for example because the connection of the run lock cannot be
+   * opened, is recorded as `allowed` with the detail `run_not_started`, and the
+   * answer is `500`. If that record cannot be stored either, the answer reports
+   * the error of the record, so the error of the start is logged here and is
+   * not lost.
+   *
    * @param request - The request that the guard has let through.
    * @returns The ID of the run, with `202`.
    * @throws ConflictException (`409`) while another run is in progress.
    * @throws ServiceUnavailableException (`503`) if the collector is switched
    * off.
-   * @throws The error of the database (`500`) if the run cannot be started or
-   * the audit record cannot be stored.
+   * @throws The error of the start (`500`) if the run cannot be started for
+   * another reason, and the error of the database (`500`) if the audit record
+   * cannot be stored.
    */
   @Post('collection-runs')
   @HttpCode(HttpStatus.ACCEPTED)
@@ -84,6 +96,18 @@ export class AdminController {
       start = await this.runs.start('manual');
     } catch (error) {
       if (!(error instanceof CollectorDisabledError)) {
+        try {
+          await record('allowed', 'run_not_started');
+        } catch (recordError) {
+          // Only the class and code of the error and its stack frames: the
+          // message of a foreign error can hold a credential (FR-023).
+          const { summary, stack } = toLoggableError(error);
+          this.logger.error(
+            `The manual collection run could not be started: ${summary}`,
+            stack,
+          );
+          throw recordError;
+        }
         throw error;
       }
       await record('refused', 'collector_disabled');
