@@ -215,14 +215,14 @@ What happens when the audit record of a step cannot be stored is defined in [Aud
 
 ## Maintainer endpoints
 
-Every request to `/api/admin/*`, and `POST /api/auth/logout`, needs a valid session cookie. `POST` requests also need an `Origin` header equal to the public base URL.
+Every request to `/api/admin/*`, and `POST /api/auth/logout`, needs a valid session cookie. Every one of these requests except `GET` and `HEAD` also needs an `Origin` header equal to the origin (scheme, host, and port) of the public base URL. The rule names the methods that need no `Origin`, so that an endpoint with another changing method is protected from the start.
 
-The checks run in this order: the session, then the `Origin` header of a `POST`, then the parameters. The first check that fails decides the answer, so a request without a valid session gets `401` and its audit record also when a parameter is invalid.
+The checks run in this order: the session, then the `Origin` header where it is needed, then the parameters. The first check that fails decides the answer, so a request without a valid session gets `401` and its audit record also when a parameter is invalid.
 
 | Situation | Response | Audit record |
 |---|---|---|
 | No session, or an expired or invalid one | `401` | `admin.access`, `anonymous`, `refused` |
-| `Origin` missing or different on a `POST` | `403` | `admin.access`, `refused` |
+| `Origin` missing or different on a request that needs it | `403` | `admin.access`, `refused` |
 | `POST /api/admin/collection-runs`, collector switched on, no run in progress | `202 { "runId": number }` | `collection.trigger`, `allowed` |
 | `POST /api/admin/collection-runs`, collector switched on, a run is in progress | `409` | `collection.trigger`, `refused`, `run_already_in_progress` |
 | `POST /api/admin/collection-runs`, collector switched off (`COLLECTOR_ENABLED=false`) | `503` | `collection.trigger`, `refused`, `collector_disabled` |
