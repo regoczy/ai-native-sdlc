@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  type NestMiddleware,
   UnauthorizedException,
 } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
@@ -42,8 +43,8 @@ export interface MaintainerRequest {
    * The session of the maintainer, for the actor of the audit records.
    *
    * @remarks
-   * Missing on a handler without the guard, so such a handler fails instead of
-   * acting for nobody.
+   * Missing on a handler that the guard does not protect, so such a handler
+   * fails instead of acting for nobody.
    */
   readonly maintainer: Session;
 }
@@ -55,19 +56,23 @@ export interface MaintainerRequest {
  * @remarks
  * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md, "Maintainer
  * endpoints". The session is checked first, then the `Origin` header of a
- * request that can change something. A guard runs before the parameters are
- * validated, so both checks come before them. The allowlist is checked at the
- * sign-in only (docs/adr/0002-maintainer-authentication.md).
+ * request that can change something. Both checks come before the parameters are
+ * validated. The allowlist is checked at the sign-in only
+ * (docs/adr/0002-maintainer-authentication.md).
  *
  * The guard also sets `Cache-Control: no-store`, on the refused and on the
  * allowed requests, because the answer depends on the session.
  *
- * To use it in another module, import `AuthModule` there, put
- * `@UseGuards(MaintainerGuard)` on the controller, and read the maintainer from
- * the {@link MaintainerRequest}.
+ * To use it in another module, import `AuthModule` there and read the
+ * maintainer from the {@link MaintainerRequest}. There are two ways to apply it:
+ *
+ * - `@UseGuards(MaintainerGuard)` protects a handler or a controller. NestJS
+ *   runs a guard only for a request that has a handler.
+ * - As a middleware, it protects every request under a path, also one that no
+ *   handler answers. `AdminModule` applies it so to `/api/admin`.
  */
 @Injectable()
-export class MaintainerGuard implements CanActivate {
+export class MaintainerGuard implements CanActivate, NestMiddleware {
   private readonly publicOrigin: string;
 
   /**
@@ -85,19 +90,49 @@ export class MaintainerGuard implements CanActivate {
   }
 
   /**
-   * Checks the session and the `Origin` of a request.
+   * Checks a request as a guard.
    *
-   * @returns `true`. A refused request throws.
+   * @returns `true`. A refused request throws; see {@link check}.
+   */
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const http = context.switchToHttp();
+    await this.check(
+      http.getRequest<GuardedRequest>(),
+      http.getResponse<HeaderWriter>(),
+    );
+    return true;
+  }
+
+  /**
+   * Checks a request as a middleware.
+   *
+   * @param next - Called only for a request that is let through. A refused
+   * request throws; see {@link check}.
+   */
+  async use(
+    request: GuardedRequest,
+    response: HeaderWriter,
+    next: () => void,
+  ): Promise<void> {
+    await this.check(request, response);
+    next();
+  }
+
+  /**
+   * Checks the session and the `Origin` of a request, and gives the request
+   * the session of the maintainer.
+   *
    * @throws UnauthorizedException (`401`) without a valid session.
    * @throws ForbiddenException (`403`) with a valid session, if the `Origin`
    * is missing or is not the public one.
    * @throws The error of the database (`500`) if the record of the refused
    * request cannot be stored.
    */
-  async canActivate(context: ExecutionContext): Promise<boolean> {
-    const http = context.switchToHttp();
-    const request = http.getRequest<GuardedRequest>();
-    http.getResponse<HeaderWriter>().setHeader('Cache-Control', 'no-store');
+  private async check(
+    request: GuardedRequest,
+    response: HeaderWriter,
+  ): Promise<void> {
+    response.setHeader('Cache-Control', 'no-store');
 
     const session = await this.sessions.verify(
       request.cookies[SESSION_COOKIE_NAME],
@@ -128,6 +163,5 @@ export class MaintainerGuard implements CanActivate {
       );
     }
     request.maintainer = session;
-    return true;
   }
 }

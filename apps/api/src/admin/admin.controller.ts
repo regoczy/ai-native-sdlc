@@ -16,13 +16,9 @@ import {
   Query,
   Req,
   ServiceUnavailableException,
-  UseGuards,
 } from '@nestjs/common';
 import { type AuditEntry, AuditService } from '../audit/audit.service';
-import {
-  MaintainerGuard,
-  type MaintainerRequest,
-} from '../auth/maintainer.guard';
+import type { MaintainerRequest } from '../auth/maintainer.guard';
 import {
   CollectionRunService,
   type CollectionRunStart,
@@ -35,13 +31,12 @@ import { AdminRepository } from './admin.repository';
  *
  * @remarks
  * Rules: specs/001-delivery-metrics/contracts/dashboard-api.md, "Maintainer
- * endpoints". The {@link MaintainerGuard} lets only a signed-in maintainer
- * through and records every request that it refuses; it runs before the
- * parameters are checked. An allowed read is not an administrative action, so
- * it is not recorded.
+ * endpoints". `AdminModule` applies the `MaintainerGuard` to every request under
+ * `/api/admin`, so only a signed-in maintainer reaches a handler, and a refused
+ * request is recorded. An allowed read is not an administrative action, so it is
+ * not recorded.
  */
 @Controller('admin')
-@UseGuards(MaintainerGuard)
 export class AdminController {
   /**
    * @param runs - Starts a collection run.
