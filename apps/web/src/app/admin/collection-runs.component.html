@@ -1,0 +1,64 @@
+@if (rows().length === 0) {
+  <p class="page-status">No collection run has been recorded yet.</p>
+} @else {
+  <!-- On a narrow screen the table scrolls; the focus lets the keyboard scroll it. -->
+  <div
+    class="collection-runs"
+    role="group"
+    aria-label="Table of the collection runs"
+    tabindex="0"
+  >
+    <table class="collection-runs__table">
+      <thead>
+        <tr>
+          <th scope="col">Started</th>
+          <th scope="col">Finished</th>
+          <th scope="col">Trigger</th>
+          <th scope="col">Outcome</th>
+          <th scope="col">Item counts</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.id) {
+          <tr>
+            <th scope="row">
+              <time [attr.datetime]="row.started.exact">{{
+                row.started.text
+              }}</time>
+            </th>
+            <td>
+              @if (row.finished; as finished) {
+                <time [attr.datetime]="finished.exact">{{
+                  finished.text
+                }}</time>
+              } @else {
+                Not finished
+              }
+            </td>
+            <td>{{ row.trigger }}</td>
+            <td>
+              {{ row.outcome }}
+              @if (row.errorSummary !== null) {
+                <p class="collection-runs__error">{{ row.errorSummary }}</p>
+              }
+            </td>
+            <td>
+              @if (row.itemCounts; as itemCounts) {
+                <dl class="collection-runs__counts">
+                  @for (item of itemCounts; track item.key) {
+                    <div class="collection-runs__count">
+                      <dt>{{ item.label }}</dt>
+                      <dd>{{ item.count }}</dd>
+                    </div>
+                  }
+                </dl>
+              } @else {
+                Not recorded
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

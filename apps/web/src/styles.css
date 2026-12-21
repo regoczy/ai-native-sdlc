@@ -553,3 +553,113 @@ app-freshness {
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
+
+/* Maintainer page (tasks.md T099) */
+
+.admin-section {
+  margin-bottom: var(--space-5);
+}
+
+.admin-section__title {
+  margin: 0 0 var(--space-3);
+  font-size: 1.25rem;
+}
+
+/* The space belongs to the text, so that the empty status takes no room. */
+.admin-section__message {
+  margin: 0;
+}
+
+.admin-action + .admin-section__message:not(:empty),
+.admin-section__message + .admin-section__message {
+  margin-top: var(--space-2);
+}
+
+.admin-action {
+  display: inline-block;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid currentColor;
+  border-radius: var(--space-1);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.admin-action:hover {
+  background: var(--color-border);
+}
+
+.admin-action[aria-disabled='true'] {
+  color: var(--color-text-muted);
+  cursor: progress;
+}
+
+.admin-section__message + .admin-action {
+  margin-top: var(--space-3);
+}
+
+.collection-runs {
+  overflow-x: auto;
+}
+
+.collection-runs__table {
+  width: 100%;
+  min-width: 48rem;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.collection-runs__table th,
+.collection-runs__table td {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.collection-runs__table time {
+  white-space: nowrap;
+}
+
+/* Narrower columns, so that a cut column shows that the table scrolls. */
+@media (max-width: 48rem) {
+  .collection-runs__table {
+    min-width: 38rem;
+  }
+
+  .collection-runs__table time {
+    white-space: normal;
+  }
+}
+
+.collection-runs__error {
+  max-width: 24rem;
+  margin: 0;
+  color: var(--color-error);
+  overflow-wrap: anywhere;
+}
+
+.collection-runs__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  margin: 0;
+}
+
+.collection-runs__count {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.collection-runs__count dt {
+  color: var(--color-text-muted);
+}
+
+.collection-runs__count dd {
+  margin: 0;
+  font-weight: 600;
+}
