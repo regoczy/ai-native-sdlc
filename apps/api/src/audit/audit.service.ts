@@ -11,6 +11,9 @@ import type { AuditRecordTable } from '../db/tables';
  * `maintainer:<id>` is a user on the allowlist, `github:<id>` a user who signed
  * in at GitHub and is not on it, and `anonymous` everyone else. The ID is the
  * numeric GitHub user ID, never a login or a name (ADR-0005).
+ *
+ * The type is wider than the rule: `number` also covers `NaN`, a negative
+ * number, and a fraction. The database refuses a record with such an actor.
  */
 export type AuditActor =
   `maintainer:${number}` | `github:${number}` | 'anonymous';
