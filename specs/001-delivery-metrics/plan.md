@@ -138,7 +138,7 @@ The analysis of the task list (`/speckit-analyze`) led to further changes of the
 Created under `docs/adr/` as part of the implementation tasks (Principle VI):
 
 - ADR-0001: Collector as a scheduled module in the API application, with advisory lock and one transaction per run.
-- ADR-0002: Maintainer authentication with a scope-less GitHub OAuth App and a numeric ID allowlist.
+- ADR-0002: Maintainer authentication with a scope-less GitHub OAuth App and a numeric ID allowlist, and the rule for an audit record that cannot be stored (sign-in, guard, sign-out, and manual refresh).
 - ADR-0003: Machine-readable workflow contracts (AI review result block, deployment record, traceability report).
 - ADR-0004: Window attribution rules and the follow-up fix observation period.
 - ADR-0005: Storing author type only.

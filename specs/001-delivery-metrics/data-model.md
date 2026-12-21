@@ -208,7 +208,7 @@ Index: `(outcome, finished_at desc)`.
 | `action` | text | no | `auth.login`, `auth.logout`, `collection.trigger`, or `admin.access` (a request to a maintainer endpoint that was refused). |
 | `actor` | text | no | `maintainer:<github user id>`, `github:<github user id>` (signed in at GitHub but not on the allowlist), or `anonymous`. |
 | `outcome` | text | no | `allowed` or `refused`. |
-| `detail` | text | yes | Short reason, for example `not_on_allowlist`, `no_session`, `run_already_in_progress`, or the ID of the run that was started. |
+| `detail` | text | yes | Short reason, for example `not_on_allowlist`, `no_session`, `run_already_in_progress`, `collector_disabled`, or the ID of the run that was started. |
 
 Rows are only inserted, never updated or deleted. This table is never joined with fact tables.
 
