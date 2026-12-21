@@ -143,35 +143,6 @@ todos:
       returns. Workaround without a change: remove the label and let one
       collection run pass before the issue is deleted or transferred.
     logged: 2026-12-18
-  - id: TODO-15
-    title: A lost idle database connection ends the API process
-    type: bug
-    status: open
-    severity: medium
-    area: api
-    files:
-      - apps/api/src/db/db.ts
-    finding: >-
-      createDb builds the pg Pool without a listener for its "error" event. When
-      PostgreSQL closes an idle connection of the pool, for example because the
-      database container restarts, the pool emits "error", Node.js finds no
-      listener, and the process ends with an unhandled error. The API goes down
-      instead of answering again once the database is back, a collection run in
-      progress is lost, and the error is printed as plain text instead of a JSON
-      log record. Reproduced with a Pool and pg_terminate_backend on its idle
-      connection.
-    trigger: >-
-      The checkpoint of phase 5 at the latest, because a bug entry does not
-      outlive its phase.
-    notes: >-
-      Noticed in T087. The connection of the run lock (collector/run-lock.ts)
-      has its own listener and is not affected. Direction: a listener on the
-      pool that logs the error through toLoggableError, and an integration test
-      that terminates an idle connection. A connection that is checked out but
-      has no query running has the same problem, because the pool removes its
-      listener while the connection is in use; "connect" of the pool gives
-      access to every new client.
-    logged: 2026-12-19
   - id: TODO-16
     title: The AI reviewer in CI has no private channel for a weakness in code on main
     type: improvement
