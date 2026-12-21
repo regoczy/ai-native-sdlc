@@ -11,6 +11,7 @@ import {
   MetricCardComponent,
 } from '../metric-card/metric-card.component';
 import { TrendChartComponent } from '../trend-chart/trend-chart.component';
+import { formatUtcTime } from './utc-time';
 
 /** The scenario coverage metric of the dashboard response. */
 type ScenarioCoverage = Traceability['scenarioCoverage'];
@@ -35,17 +36,6 @@ export function scenarioCoverageNoDataText(coverage: ScenarioCoverage): string {
     ? 'no traceability report read yet'
     : 'no acceptance scenarios in the traceability report';
 }
-
-/** The format of the creation time of a traceability report, in UTC. */
-const snapshotTimeFormat = new Intl.DateTimeFormat('en-US', {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-  timeZone: 'UTC',
-});
 
 /** The number of characters of a commit SHA that the page shows. */
 const SHORT_SHA_LENGTH = 7;
@@ -90,7 +80,7 @@ export function snapshotDetails(
     {
       id: 'generatedAt',
       label: 'Report created',
-      value: `${snapshotTimeFormat.format(new Date(snapshot.generatedAt))} UTC`,
+      value: formatUtcTime(snapshot.generatedAt),
     },
     {
       id: 'uncovered',

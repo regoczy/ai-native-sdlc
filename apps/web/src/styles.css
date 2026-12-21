@@ -8,6 +8,7 @@
   --color-surface: #f6f8fa;
   --color-border: #d1d9e0;
   --color-error: #b42318;
+  --color-warning: #9a6700;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -31,6 +32,7 @@
     --color-surface: #151b23;
     --color-border: #3d444d;
     --color-error: #ff8182;
+    --color-warning: #d29922;
   }
 }
 
@@ -81,6 +83,27 @@ body {
 
 .page-status--error {
   color: var(--color-error);
+}
+
+/* Freshness (tasks.md T091): a line of its own below the header line. */
+
+app-freshness {
+  flex-basis: 100%;
+}
+
+.freshness__last-updated {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Wins over the margin of the header paragraphs. */
+.page-header .freshness__warning {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-warning);
+  border-left-width: var(--space-1);
+  border-radius: var(--space-1);
+  background: var(--color-background);
+  font-weight: 600;
 }
 
 /* Window selector (tasks.md T038) */

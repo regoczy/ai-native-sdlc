@@ -1,0 +1,16 @@
+@if (lastUpdated(); as time) {
+  <p class="freshness__last-updated">
+    Last updated: <time [attr.datetime]="time.exact">{{ time.text }}</time>
+  </p>
+  @if (meta().stale) {
+    <p class="freshness__warning" role="alert">
+      Warning: the data is out of date. The last successful collection is older
+      than twice the refresh interval of
+      {{ meta().refreshIntervalMinutes }} min.
+    </p>
+  }
+} @else {
+  <p class="freshness__no-data">
+    No data yet: no collection run has succeeded so far.
+  </p>
+}
