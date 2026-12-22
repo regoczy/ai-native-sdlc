@@ -84,6 +84,7 @@ pnpm nx e2e web-e2e                        # Playwright against the seeded data
 
 - The pull request is opened from the dedicated agent account, never from the maintainer's account. With the GitHub CLI: `GH_TOKEN=$(gh auth token --user <agent account>) gh pr create`.
 - The description names the spec IDs the change implements, in the form `001/US1`, `001/FR-003`, or `001/US1-AS3`.
+- A description that implements no spec ID writes no text in the form of one: the collector counts every match of [the pattern](specs/001-delivery-metrics/contracts/repository-conventions.md#spec-references), a quote too. It names a test or a requirement in other words: by its file, by its title without the ID, or by what it does.
 - If the change fixes a problem that an earlier pull request merged into `main` introduced, the description has a line of its own: `Fixes-change: #<number of that pull request>`. For a problem that a task of a batch introduced, the number is that of the batch pull request, because a task pull request is not merged into `main`.
 - If no commit of the pull request has the `Assisted-by:` trailer, add the label `ai-assisted`.
 
@@ -189,7 +190,7 @@ The review of a pull request sees one diff. The phase review looks at the code o
   - `fix`: the finding is fixed now. A fix that changes only comments, documents, or the titles of tests shares one pull request with the other such fixes of the review. Every other fix gets a small pull request of its own. A fix that waits for a decision of the maintainer may leave the shared pull request, so that it does not hold up the others. The description names the ID of every finding it fixes and has a `Fixes-change:` line for every pull request merged into `main` that introduced one of the problems. For a problem that a task of a batch introduced, that is the batch pull request. This line is how a finding of the phase review reaches the follow-up fix rate. A finding that is a bug gets this disposition, because a `bug` entry does not outlive its phase.
   - `todo`: the finding waits for a later task. It becomes an entry in `TODO.yaml` with the trigger that the report names, and the notes of the entry name the ID of the finding. The entry is added in the pull request of the report.
 - **A security finding is not written into the report.** The report is public. The review session reports the finding to the maintainer, and the report gives only the number of such findings.
-- **Spec IDs.** The pull request of the report implements no spec ID and says so. A fix names a spec ID only if it restores a behavior that the spec describes.
+- **Spec IDs.** The pull request of the report implements no spec ID and says so without writing one (see "Pull requests"). A fix names a spec ID only if it restores a behavior that the spec describes.
 
 ## Security
 
