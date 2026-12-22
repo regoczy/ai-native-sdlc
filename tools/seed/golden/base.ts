@@ -1072,13 +1072,12 @@ export function buildBaseDataset(loadTime: Date): GoldenDataset {
     traceabilitySnapshot,
   };
 
-  const collectionRuns: GoldenCollectionRun[] = [
+  const collectionRuns = withItemCounts(facts, [
     {
       trigger: 'manual',
       startedAt: at([-1, '06:00']),
       finishedAt: at([-1, '06:03']),
       outcome: 'succeeded',
-      itemCounts: countItems(facts, at([-1, '06:00'])),
       errorSummary: null,
     },
     {
@@ -1086,7 +1085,6 @@ export function buildBaseDataset(loadTime: Date): GoldenDataset {
       startedAt: at([-1, '12:00']),
       finishedAt: at([-1, '12:10']),
       outcome: 'failed',
-      itemCounts: null,
       errorSummary:
         'CollectionTimeoutError: the run did not finish within 10 minutes',
     },
@@ -1095,10 +1093,9 @@ export function buildBaseDataset(loadTime: Date): GoldenDataset {
       startedAt: new Date(loadTime.getTime() - LAST_RUN_DURATION_MS),
       finishedAt: loadTime,
       outcome: 'succeeded',
-      itemCounts: countItems(facts, loadTime),
       errorSummary: null,
     },
-  ];
+  ]);
 
   return { ...facts, collectionRuns };
 }
@@ -1118,15 +1115,61 @@ function lastChangeDeployedBy(run: number): number {
 }
 
 /**
- * Counts the items a collection run that started at `startedAt` would have
- * written: the changes merged, deployments made, and incidents opened before
- * that time, and all scenarios of the snapshot.
+ * Adds to each succeeded run the item counts that the collector would have
+ * recorded for it (data-model.md `collection_run.item_counts`).
+ *
+ * @remarks
+ * The runs are oldest first. A failed run writes nothing and has no counts.
+ *
+ * @param facts - The rows of the fact tables.
+ * @param runs - The collection runs, oldest first, without their counts.
+ * @returns The runs with their counts.
+ */
+function withItemCounts(
+  facts: Facts & { readonly traceabilitySnapshot: TraceabilitySnapshotFact },
+  runs: readonly Omit<GoldenCollectionRun, 'itemCounts'>[],
+): GoldenCollectionRun[] {
+  let previousStartedAt: Date | null = null;
+  return runs.map((run) => {
+    if (run.outcome !== 'succeeded') {
+      return { ...run, itemCounts: null };
+    }
+    const itemCounts = countItems(facts, run.startedAt, previousStartedAt);
+    previousStartedAt = run.startedAt;
+    return { ...run, itemCounts };
+  });
+}
+
+/**
+ * Counts the items that a succeeded collection run that started at
+ * `startedAt` would have written, as the collector counts them
+ * (data-model.md `collection_run.item_counts`).
+ *
+ * @remarks
+ * Every fact of the dataset lies in the collection horizon of every run. A run
+ * writes again every change merged before it started, with its review rounds
+ * and findings, and every incident opened before it started. It writes only
+ * the deployments made since the previous succeeded run started: no record of
+ * the dataset becomes valid later, so no stored deployment is repaired. It
+ * writes the scenarios of the snapshot only if the report was generated since
+ * the previous succeeded run started; a later run finds no newer report that
+ * it can read (`reportAvailable` is false), so it writes no scenario.
+ *
+ * @param facts - The rows of the fact tables.
+ * @param startedAt - The start of the run.
+ * @param previousStartedAt - The start of the previous succeeded run, or
+ * `null` for the first run of the dataset, which writes every deployment and
+ * the scenarios of the report it reads.
+ * @returns The counts of the run.
  */
 function countItems(
   facts: Facts & { readonly traceabilitySnapshot: TraceabilitySnapshotFact },
   startedAt: Date,
+  previousStartedAt: Date | null,
 ): GoldenItemCounts {
   const before = (time: Date): boolean => time < startedAt;
+  const isNew = (time: Date): boolean =>
+    before(time) && (previousStartedAt === null || time >= previousStartedAt);
   const merged = new Set(
     facts.changes
       .filter((change) => before(change.mergedAt))
@@ -1141,10 +1184,12 @@ function countItems(
       merged.has(finding.prNumber),
     ).length,
     deployments: facts.deployments.filter((deployment) =>
-      before(deployment.deployedAt),
+      isNew(deployment.deployedAt),
     ).length,
     incidents: facts.incidents.filter((incident) => before(incident.openedAt))
       .length,
-    scenarios: facts.acceptanceScenarios.length,
+    scenarios: isNew(facts.traceabilitySnapshot.generatedAt)
+      ? facts.acceptanceScenarios.length
+      : 0,
   };
 }

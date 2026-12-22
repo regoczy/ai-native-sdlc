@@ -134,6 +134,15 @@ The changes that are not bots, by the attribution rules that do not use the merg
 | Scheduled run on day -1, failed                     | A failed run with its error summary; it does not change `asOf` |
 | Scheduled run finishing at the load time, succeeded | `asOf`, within the refresh interval: the data is not stale     |
 
+The item counts of the two succeeded runs are those that the collector would record from this dataset, as [data-model.md](../../../specs/001-delivery-metrics/data-model.md) `collection_run.item_counts` defines them. A run writes every change of the horizon again with its review rounds and findings, and every incident, but only the deployments that are new and the scenarios of a newer report that it read. The manual run is the first run of the dataset, so every deployment and the report of the snapshot are new to it. No record of a deployment becomes valid later, so no run repairs one. The dataset has no CI runs; the last run finds no newer report that it can read, which is why the snapshot has `reportAvailable` false.
+
+| Run                            | Changes | AI review rounds | Findings | Deployments                    | Incidents | Scenarios              |
+| ------------------------------ | ------- | ---------------- | -------- | ------------------------------ | --------- | ---------------------- |
+| Manual run on day -1, 06:00    | 31      | 33               | 28       | 22: `deploy-51` to `deploy-72` | 10        | 18: the report of #130 |
+| Scheduled run at the load time | 33      | 36               | 30       | 1: `deploy-73`                 | 10        | 0                      |
+
+The manual run started before #132 and #133 were merged, which have together 3 review rounds and 2 findings, and before `deploy-73`.
+
 ## Variants
 
 Two display states exclude states of `base`, so they come from variants ([research.md R7](../../../specs/001-delivery-metrics/research.md#r7-seed-and-fixture-data)). Each variant is `base` with one small difference; every row not named here is the same as in `base`.

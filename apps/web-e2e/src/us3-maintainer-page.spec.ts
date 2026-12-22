@@ -47,9 +47,13 @@ interface RunOnPage {
  *
  * @remarks
  * The item counts are counted by hand from the rows of
- * tools/seed/golden/base.ts. The latest run has all of them. The manual run
- * started before the last two changes, #132 and #133 with together 3 review
- * rounds and 2 findings, were merged, and before the last deployment.
+ * tools/seed/golden/base.ts, as data-model.md `collection_run.item_counts`
+ * defines them. The manual run is the first run of the dataset: it has every
+ * deployment made before it started and the 18 scenarios of the report it
+ * read. It started before the last two changes, #132 and #133 with together 3
+ * review rounds and 2 findings, were merged. The latest run has every change
+ * and incident again, but only `deploy-73`, the one deployment since the
+ * manual run, and no scenario, because it read no newer report.
  *
  * @param loadTime - The load time of the dataset, at which its latest run
  * finished.
@@ -71,7 +75,7 @@ function seededRuns(loadTime: Date): readonly RunOnPage[] {
       finished: runTime(loadTime.getTime()),
       trigger: 'Scheduled',
       outcome: 'Succeeded',
-      itemCounts: ['33', '36', '30', '23', '10', '18'],
+      itemCounts: ['33', '36', '30', '1', '10', '0'],
     },
     {
       started: dayBefore(12, 0),
