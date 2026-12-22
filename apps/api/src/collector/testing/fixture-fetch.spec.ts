@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createFixtureFetch,
+  movedPermanently,
   networkError,
   ok,
   paginated,
@@ -99,5 +100,39 @@ describe('createFixtureFetch', () => {
     );
     expect(await last.json()).toEqual([3]);
     expect(last.headers.get('link')).toBeNull();
+  });
+
+  it('follows a redirect as fetch does, and records both requests', async () => {
+    const fixture = createFixtureFetch({
+      'GET /old': movedPermanently(`${API}/new`),
+      'GET /new': ok({ id: 1 }),
+    });
+
+    const response = await fixture.fetch(`${API}/old`, {
+      headers: { authorization: 'token t' },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.url).toBe(`${API}/new`);
+    expect(await response.json()).toEqual({ id: 1 });
+    expect(fixture.requests.map(({ url }) => url.pathname)).toEqual([
+      '/old',
+      '/new',
+    ]);
+    expect(fixture.requests[1].headers.get('authorization')).toBe('token t');
+  });
+
+  it('answers the redirect itself when the request asks for it', async () => {
+    const fixture = createFixtureFetch({
+      'GET /old': movedPermanently(`${API}/new`),
+    });
+
+    const response = await fixture.fetch(`${API}/old`, {
+      redirect: 'manual',
+    });
+
+    expect(response.status).toBe(301);
+    expect(response.headers.get('location')).toBe(`${API}/new`);
+    expect(fixture.requests).toHaveLength(1);
   });
 });

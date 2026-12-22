@@ -14,6 +14,9 @@
 export const FIXTURE_INSTALLATION_TOKEN =
   'ghs_fixtureInstallationToken0000000000';
 
+/** The statuses of a redirect that `fetch` follows with the same method. */
+const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 307, 308]);
+
 /** One answer of the fixture `fetch`. */
 export type FixtureResponse =
   | {
@@ -115,6 +118,24 @@ export function errorResponse(
   return { status, body: { message } };
 }
 
+/**
+ * A response that GitHub sends for a resource that moved, such as an issue
+ * that was transferred to another repository.
+ *
+ * @remarks
+ * The fixture `fetch` follows it, as `fetch` does, unless the request asks
+ * for `redirect: 'manual'`.
+ *
+ * @param location - The URL of the resource in its new place.
+ */
+export function movedPermanently(location: string): FixtureResponse {
+  return {
+    status: 301,
+    body: { message: 'Moved Permanently', url: location },
+    headers: { location },
+  };
+}
+
 /** A failure of the network: `fetch` rejects instead of answering. */
 export function networkError(): FixtureResponse {
   return { networkError: true };
@@ -175,7 +196,9 @@ export function installationTokenRoute(installationId: number): FixtureRoutes {
  * @remarks
  * A request to a route that has no fixture gets a 404 response that names
  * the route, so a missing fixture fails the test with a clear message. The
- * 404 is not retried.
+ * 404 is not retried. A redirect is followed to the route that its
+ * `location` names, as `fetch` follows it, unless the request asks for
+ * `redirect: 'manual'`; both requests are recorded.
  *
  * @param routes - The answers by method and path.
  * @returns The `fetch` function and the list of the requests it receives.
@@ -213,6 +236,18 @@ export function createFixtureFetch(routes: FixtureRoutes): FixtureFetch {
       response = handler[Math.min(count, handler.length - 1)];
     } else {
       response = handler;
+    }
+    const location =
+      'status' in response && REDIRECT_STATUSES.has(response.status)
+        ? response.headers?.['location']
+        : undefined;
+    if (location !== undefined && request.redirect === 'follow') {
+      return fixtureFetch(new URL(location, url), {
+        method: request.method,
+        headers: request.headers,
+        body: text === '' ? undefined : text,
+        signal: request.signal,
+      });
     }
     const answer = toResponse(response);
     // A constructed response has no URL; one of `fetch` has, and the

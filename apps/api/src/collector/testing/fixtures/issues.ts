@@ -3,6 +3,8 @@ import { FIXTURE_ACCOUNTS } from './pull-requests';
 /** The fields of an issue of the GitHub REST API that the collector reads. */
 export interface IssueFixture {
   readonly number: number;
+  /** The API URL of the repository that has the issue. */
+  readonly repository_url: string;
   readonly title: string;
   readonly body: string | null;
   readonly user: {
@@ -18,6 +20,9 @@ export interface IssueFixture {
   /** Present only if the issue is a pull request. */
   readonly pull_request?: { readonly url: string };
 }
+
+/** The API URL of the tracked repository `owner/name` of the tests. */
+export const FIXTURE_REPOSITORY_URL = 'https://api.github.com/repos/owner/name';
 
 /** The body of an incident as the issue form renders it. */
 export function incidentBodyFixture(causedBy: string): string {
@@ -36,6 +41,7 @@ export function incidentFixture(
 ): IssueFixture {
   return {
     number,
+    repository_url: FIXTURE_REPOSITORY_URL,
     title: `Fixture title ${number}`,
     body: incidentBodyFixture('deploy-57'),
     user: FIXTURE_ACCOUNTS.person,
@@ -45,5 +51,19 @@ export function incidentFixture(
     updated_at: '2026-12-10T08:00:00Z',
     closed_at: null,
     ...overrides,
+  };
+}
+
+/**
+ * The repository as `GET /repos/{owner}/{repo}` returns it, with the fields
+ * that the collector reads.
+ *
+ * @param url - The API URL of the repository.
+ */
+export function repositoryFixture(url: string = FIXTURE_REPOSITORY_URL) {
+  return {
+    id: 4242,
+    full_name: url.replace('https://api.github.com/repos/', ''),
+    url,
   };
 }

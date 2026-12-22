@@ -355,6 +355,43 @@ describe('CollectionRunService', { timeout: 20_000 }, () => {
       });
     });
 
+    it('deletes an incident whose issue is gone, keeps the rest, and stays so on the next run', async () => {
+      const before = repositoryRoutes();
+      await (
+        await started(serviceWith(before))
+      ).finished;
+      const stored = await facts();
+      expect(stored.incidents).toMatchObject([{ issue_number: 12 }]);
+
+      // Issue 12 was deleted: the list no longer holds it, and GitHub answers
+      // 410 when it is asked for by its number.
+      const routes = {
+        ...before,
+        [ISSUES]: ok([]),
+        [`GET ${REPO}/issues/12`]: errorResponse(410, 'This issue was deleted'),
+      };
+      const requested: string[][] = [];
+      for (let run = 2; run <= 3; run++) {
+        const fixture = createFixtureFetch(routes);
+        const next = await started(service({ fetch: fixture.fetch }));
+
+        await expect(next.finished).resolves.toBe('succeeded');
+        // The deployment that the incident named stays (data-model.md
+        // `deployment`).
+        await expect(facts()).resolves.toEqual({ ...stored, incidents: [] });
+        requested.push(
+          fixture.requests
+            .map(({ url }) => url.pathname)
+            .filter((path) => path.startsWith(`${REPO}/issues`)),
+        );
+      }
+      // A deleted incident is not stored, so the next run does not ask again.
+      expect(requested).toEqual([
+        [`${REPO}/issues`, `${REPO}/issues/12`],
+        [`${REPO}/issues`],
+      ]);
+    });
+
     it('is recorded as running, and writes no facts, while it fetches', async () => {
       const { fetch, open } = gatedFetch(repositoryRoutes());
       const { finished } = await started(service({ fetch }));

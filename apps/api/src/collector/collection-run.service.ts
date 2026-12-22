@@ -257,6 +257,11 @@ export class CollectionRunService {
       .selectFrom('deployment_commit')
       .select('sha')
       .execute();
+    const storedIncidents = await this.db
+      .selectFrom('incident')
+      .select(['issue_number', 'opened_at', 'closed_at'])
+      .orderBy('issue_number')
+      .execute();
     const storedSnapshot = await this.db
       .selectFrom('traceability_snapshot')
       .select('commit_sha')
@@ -284,7 +289,7 @@ export class CollectionRunService {
       accounts,
       prNumbers: changes.map(({ row }) => row.pr_number),
     });
-    const incidents = await fetchIncidents({ client, now });
+    const incidents = await fetchIncidents({ client, now, storedIncidents });
     const deployments = await fetchDeployments({
       client,
       workflowFile: collector.deployWorkflowFile,
