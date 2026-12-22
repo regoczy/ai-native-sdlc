@@ -24,11 +24,56 @@ const MIN_SESSION_SECRET_BYTES = 32;
  * The session secret of `.env.example`.
  *
  * @remarks
- * It is public, so anyone could sign a maintainer session with it. Production
- * refuses it.
+ * It is public, so anyone could sign a maintainer session with it. It is
+ * accepted only with `APP_ENV=development` and a `PUBLIC_BASE_URL` on a
+ * {@link LOOPBACK_HOSTS | loopback host}, and with it the API listens only on
+ * the loopback interface ({@link listenHost}).
  */
 const DEVELOPMENT_SESSION_SECRET =
   'development-only-session-secret-not-for-production';
+
+/** The host names of a `PUBLIC_BASE_URL` that is reachable only from the own machine. */
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set([
+  'localhost',
+  '127.0.0.1',
+  '[::1]',
+]);
+
+/**
+ * The address the API listens on when it uses the public session secret: the
+ * loopback interface of IPv4.
+ */
+const LOOPBACK_ADDRESS = '127.0.0.1';
+
+/**
+ * Gives the address the HTTP server of the API listens on.
+ *
+ * @remarks
+ * With the public session secret of `.env.example`, which only a development
+ * instance on a loopback host accepts (see {@link parseConfig}), the server
+ * listens only on the loopback interface, so that no other machine can reach
+ * an instance that accepts sessions signed with a public key. Otherwise it
+ * listens on every interface.
+ *
+ * @param config - The configuration of the API.
+ * @returns `127.0.0.1`, or `undefined` for every interface.
+ */
+export function listenHost(
+  config: Pick<AppConfig, 'signIn'>,
+): string | undefined {
+  return config.signIn.sessionSecret === DEVELOPMENT_SESSION_SECRET
+    ? LOOPBACK_ADDRESS
+    : undefined;
+}
+
+/** Whether a URL is valid and its host is a {@link LOOPBACK_HOSTS | loopback host}. */
+function isLoopbackUrl(value: string | undefined): boolean {
+  return (
+    value !== undefined &&
+    URL.canParse(value) &&
+    LOOPBACK_HOSTS.has(new URL(value).hostname)
+  );
+}
 
 function urlWithProtocol(protocols: readonly string[], message: string) {
   return z.string().refine((value) => {
@@ -211,8 +256,9 @@ export class ConfigError extends SafeMessageError {
  * It runs once at startup; an invalid value stops the application. An empty
  * variable counts as missing. The collector variables are required, and
  * validated, only when `COLLECTOR_ENABLED=true`; otherwise they are ignored.
- * The variables of the sign-in are always required. With `APP_ENV=production`
- * the public session secret of `.env.example` is refused.
+ * The variables of the sign-in are always required. The public session secret
+ * of `.env.example` is refused with `APP_ENV=production`, and also when the
+ * host of `PUBLIC_BASE_URL` is not a loopback host.
  *
  * @param env - The environment, usually `process.env`.
  * @returns The typed configuration.
@@ -237,8 +283,9 @@ export function parseConfig(
       ? collectorEnvSchema.safeParse(present)
       : undefined;
   const usesPublicSecret =
-    present['APP_ENV'] === 'production' &&
-    present['SESSION_SECRET'] === DEVELOPMENT_SESSION_SECRET;
+    present['SESSION_SECRET'] === DEVELOPMENT_SESSION_SECRET &&
+    (present['APP_ENV'] === 'production' ||
+      !isLoopbackUrl(present['PUBLIC_BASE_URL']));
   const issues = [
     ...(result.error?.issues ?? []),
     ...(collectorResult?.error?.issues ?? []),
@@ -258,7 +305,7 @@ export function parseConfig(
     });
     if (usesPublicSecret) {
       problems.push(
-        'SESSION_SECRET must not be the value of .env.example in production',
+        'SESSION_SECRET must not be the value of .env.example in production or when PUBLIC_BASE_URL is not on a loopback host',
       );
     }
     throw new ConfigError(`Invalid configuration: ${problems.join('; ')}`);

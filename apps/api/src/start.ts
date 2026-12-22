@@ -1,5 +1,7 @@
 import { type INestApplication, Logger } from '@nestjs/common';
 import { configureApp } from './app';
+import { type AppConfig, listenHost } from './config/config';
+import { APP_CONFIG } from './config/config.module';
 import { DB } from './db/db.module';
 import { migrateToLatest } from './db/migrate';
 import { createLogger, toLoggableError } from './http/logger';
@@ -15,6 +17,10 @@ import { createLogger, toLoggableError } from './http/logger';
  * are initialized, inside `listen`, before the HTTP server accepts a
  * connection. A failed migration stops the start: nothing is scheduled and
  * the server does not listen.
+ *
+ * The server listens on the address that {@link listenHost} gives for the
+ * configuration: only the loopback interface with the public session secret
+ * of `.env.example`, otherwise every interface.
  *
  * `main.ts` calls it with the application of `AppModule`; the tests call it
  * with an application whose configuration they override.
@@ -35,7 +41,8 @@ export async function startApplication(
       : `Applied migrations: ${applied.join(', ')}`,
   );
   configureApp(app);
-  await app.listen(port);
+  const host = listenHost(app.get<AppConfig>(APP_CONFIG));
+  await (host === undefined ? app.listen(port) : app.listen(port, host));
 }
 
 /**
