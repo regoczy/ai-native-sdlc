@@ -37,6 +37,32 @@ describe('prepareDescription', () => {
     );
   });
 
+  it('leaves many unclosed HTML comments in the text', () => {
+    const body = `${'<!--'.repeat(20_000)} 001/US1`;
+
+    expect(prepareDescription(body)).toBe(body);
+  });
+
+  it('removes the comments before the first unclosed one and keeps the rest', () => {
+    expect(prepareDescription('a<!-- x -->b<!--<!-- y -->c<!--<!--d<!--')).toBe(
+      'abc<!--<!--d<!--',
+    );
+  });
+
+  it('gives the result of the comment pattern for every text of comment characters', () => {
+    // Every text of up to 7 of these characters; the pattern is the rule that
+    // the TSDoc describes.
+    const pattern = /<!--[\s\S]*?-->/g;
+    const alphabet = ['<', '!', '-', '>', 'a'];
+    let texts = [''];
+    for (let length = 1; length <= 7; length++) {
+      texts = texts.flatMap((text) => alphabet.map((char) => text + char));
+      for (const text of texts) {
+        expect(prepareDescription(text)).toBe(text.replace(pattern, ''));
+      }
+    }
+  });
+
   it('cuts the description at the length limit before removing comments', () => {
     // Removing the comment first would move 001/US1 into the limit.
     const body = `<!--${'b'.repeat(MAX_MARKER_TEXT_LENGTH)}-->001/US1`;
