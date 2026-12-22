@@ -126,6 +126,8 @@ Validation: `type` is set if and only if `record_status = 'valid'`; `type = 'unp
 
 A stored deployment with `record_status = 'valid'` is never read from GitHub again. One with `missing` or `invalid` is retried on later runs while it is inside the collection horizon.
 
+A stored deployment is never deleted, also when GitHub no longer lists its run. A deployment older than the horizon is never in the list, and a run that is deleted does not undo what reached production. The deployment is also the start of the commit range of the next one ([research.md R17](./research.md#r17-linking-changes-to-deployments)), and changes and incidents link to it.
+
 Index: `deployed_at`.
 
 ### `deployment_commit`
@@ -150,7 +152,12 @@ One row per issue labelled `incident`.
 | `closed_at` | timestamptz | yes | Resolution time. Null while the issue is open. |
 | `caused_by_run_number` | integer | yes | Parsed from the "Caused by deployment" field. Null if the field is missing or unreadable. |
 
-An issue that loses the `incident` label is deleted on the next run.
+An issue that loses the `incident` label is deleted on the next run: removing the label updates the issue, so the list of issues of the run holds it without the label. An incident whose issue GitHub no longer returns is deleted too ([repository-conventions.md, "Incident"](./contracts/repository-conventions.md#incident)). The list holds the issues updated in the collection horizon, counted back from the start of the run, so it does not prove that an issue is gone. An issue created in the horizon was also updated in it, but it can still be missing: a page of the list skips an issue when an issue before it is deleted or transferred while the list is read. A stored incident that is missing from the list is therefore handled by when it was opened and whether it is open:
+
+| Stored incident missing from the list | Effect |
+|---|---|
+| Opened in the horizon, or open | Requested from GitHub by its number. Deleted if GitHub no longer returns the issue; otherwise written like an issue of the list. |
+| Opened before the horizon, and closed | Kept as it is. It counts for a metric only through a link to a deployment of the horizon, and checking it would cost one request for every incident ever stored. |
 
 ### `acceptance_scenario`
 
@@ -219,8 +226,8 @@ Rows are only inserted, never updated or deleted. This table is never joined wit
 Inside the one transaction ([research.md R2](./research.md#r2-collector-placement-overlap-protection-atomic-runs)):
 
 1. For each merged pull request in the horizon: upsert `change` by `pr_number`; delete and re-insert its `ai_review_round`, `review_finding`, and `change_fix_link` rows.
-2. Upsert `incident` by `issue_number`; delete incidents in the horizon that no longer carry the label.
-3. Insert new `deployment` rows with their `deployment_commit` rows; update deployments whose record was `missing` or `invalid` and is now readable.
+2. Upsert `incident` by `issue_number`; delete incidents in the horizon that no longer carry the label, and incidents whose issue GitHub no longer returns ([`incident`](#incident)).
+3. Insert new `deployment` rows with their `deployment_commit` rows; update deployments whose record was `missing` or `invalid` and is now readable. No deployment is deleted ([`deployment`](#deployment)).
 4. Replace `acceptance_scenario` and update `traceability_snapshot` if a newer report was read.
 5. Set `first_deployment_run_number` for every change that has none, using `deployment_commit`.
 6. Update the `collection_run` row to `succeeded` with its counts.
