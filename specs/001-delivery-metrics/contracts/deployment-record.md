@@ -67,7 +67,7 @@ Unknown fields are ignored.
 
 ## Consumer behavior
 
-The collector lists the successful runs of the deploy workflow (`DEPLOY_WORKFLOW_FILE`) and, for each run it has not yet stored with a valid record, downloads the artifact.
+The collector lists the successful runs of the deploy workflow (`DEPLOY_WORKFLOW_FILE`) that `workflow_dispatch` started on `main` of the tracked repository, and, for each run it has not yet stored with a valid record, downloads the artifact. It ignores every other run of the workflow file: a run of another event, of another branch, or whose head commit is in another repository is not stored and is not counted.
 
 | Situation | Stored `record_status` | Counts for frequency, lead time, change fail rate | Counts for rework rate | Data-quality warning |
 |---|---|---|---|---|
@@ -78,4 +78,4 @@ The collector lists the successful runs of the deploy workflow (`DEPLOY_WORKFLOW
 
 When the record is not valid, the deployment time is the run's last update time.
 
-The archive is read in memory. Only the entry named `deployment-record.json` is used, and nothing is written to disk.
+The archive is read in memory. Only the entry named `deployment-record.json` is used, and nothing is written to disk. An artifact whose archive GitHub lists as larger than the maximum file size plus 4 KB for the structure of the zip archive is not downloaded, and an entry whose compressed size is larger than that is not decompressed. Decompression stops as soon as the content is larger than the maximum file size or than the size that the archive declares for the entry. Each of these cases counts as a file that is too large.

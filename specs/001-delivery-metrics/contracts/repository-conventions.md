@@ -94,5 +94,5 @@ deploy-57
 
 | Setting | Meaning |
 |---|---|
-| `DEPLOY_WORKFLOW_FILE` | File name of the production deploy workflow, for example `deploy.yml`. Its successful runs are deployments. |
+| `DEPLOY_WORKFLOW_FILE` | File name of the production deploy workflow, for example `deploy.yml`. Its successful runs that `workflow_dispatch` started on main are deployments ([deployment-record.md](./deployment-record.md), "Consumer behavior"). |
 | `CI_WORKFLOW_FILE` | File name of the CI workflow, for example `ci.yml`. Its latest successful run on main provides the traceability report. |
