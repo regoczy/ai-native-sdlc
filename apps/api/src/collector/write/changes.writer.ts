@@ -19,7 +19,7 @@ export interface ChangesAndIncidents {
   readonly changes: readonly FetchedChange[];
   /** The reviews of exactly these pull requests. */
   readonly reviews: readonly FetchedReviews[];
-  /** The issues of the horizon. */
+  /** The issues of the horizon, and the stored incidents asked for by their number. */
   readonly incidents: FetchedIncidents;
 }
 
@@ -297,11 +297,11 @@ function toFixLinks(
 
 /**
  * Inserts or updates the incidents, and deletes the stored ones whose issue
- * does not carry the label any more.
+ * does not carry the label any more or is gone.
  */
 async function upsertIncidents(
   trx: Transaction<Database>,
-  { incidents, unlabelledIssueNumbers }: FetchedIncidents,
+  { incidents, unlabelledIssueNumbers, goneIssueNumbers }: FetchedIncidents,
 ): Promise<void> {
   for (const batch of batches(incidents)) {
     await trx
@@ -318,7 +318,11 @@ async function upsertIncidents(
   }
   await trx
     .deleteFrom('incident')
-    .where('issue_number', '=', anyOf(unlabelledIssueNumbers))
+    .where(
+      'issue_number',
+      '=',
+      anyOf([...unlabelledIssueNumbers, ...goneIssueNumbers]),
+    )
     .execute();
 }
 

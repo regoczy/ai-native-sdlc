@@ -122,7 +122,11 @@ describe('writeChangesAndIncidents', () => {
   async function write({
     changes = [],
     reviews = [],
-    incidents = { incidents: [], unlabelledIssueNumbers: [] },
+    incidents = {
+      incidents: [],
+      unlabelledIssueNumbers: [],
+      goneIssueNumbers: [],
+    },
   }: Partial<ChangesAndIncidents>): Promise<void> {
     const given = new Set(reviews.map(({ prNumber }) => prNumber));
     const empty = changes
@@ -225,6 +229,7 @@ describe('writeChangesAndIncidents', () => {
       incidents: {
         incidents: [incident(20, { caused_by_run_number: 7 })],
         unlabelledIssueNumbers: [21],
+        goneIssueNumbers: [],
       },
     } satisfies ChangesAndIncidents;
 
@@ -532,7 +537,11 @@ describe('writeChangesAndIncidents', () => {
         writeExactly({
           changes: [change(10)],
           reviews: [],
-          incidents: { incidents: [], unlabelledIssueNumbers: [] },
+          incidents: {
+            incidents: [],
+            unlabelledIssueNumbers: [],
+            goneIssueNumbers: [],
+          },
         }),
       ).rejects.toThrow(
         new ReviewDataError('The reviews of pull request 10 were not read'),
@@ -553,6 +562,7 @@ describe('writeChangesAndIncidents', () => {
         incidents: {
           incidents: [incident(20), incident(21, { closed_at: LATER })],
           unlabelledIssueNumbers: [],
+          goneIssueNumbers: [],
         },
       });
       const updated = [
@@ -561,7 +571,11 @@ describe('writeChangesAndIncidents', () => {
       ];
 
       await write({
-        incidents: { incidents: updated, unlabelledIssueNumbers: [] },
+        incidents: {
+          incidents: updated,
+          unlabelledIssueNumbers: [],
+          goneIssueNumbers: [],
+        },
       });
 
       expect((await storedRows()).incidents).toEqual(updated);
@@ -572,14 +586,39 @@ describe('writeChangesAndIncidents', () => {
         incidents: {
           incidents: [incident(20), incident(21)],
           unlabelledIssueNumbers: [],
+          goneIssueNumbers: [],
         },
       });
 
       await write({
-        incidents: { incidents: [], unlabelledIssueNumbers: [20, 30] },
+        incidents: {
+          incidents: [],
+          unlabelledIssueNumbers: [20, 30],
+          goneIssueNumbers: [],
+        },
       });
 
       expect((await storedRows()).incidents).toEqual([incident(21)]);
+    });
+
+    it('deletes an incident whose issue is gone and keeps the others', async () => {
+      await write({
+        incidents: {
+          incidents: [incident(20), incident(21), incident(22)],
+          unlabelledIssueNumbers: [],
+          goneIssueNumbers: [],
+        },
+      });
+
+      await write({
+        incidents: {
+          incidents: [incident(22)],
+          unlabelledIssueNumbers: [21],
+          goneIssueNumbers: [20],
+        },
+      });
+
+      expect((await storedRows()).incidents).toEqual([incident(22)]);
     });
   });
 });

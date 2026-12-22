@@ -87,34 +87,6 @@ todos:
       as an asset of the build with a link element, or a link element with an
       empty data URL if the product has no icon yet.
     logged: 2026-12-18
-  - id: TODO-14
-    title: A stored incident whose issue is deleted or transferred is never removed
-    type: improvement
-    status: open
-    severity: low
-    area: api
-    files:
-      - apps/api/src/collector/fetch/incidents.fetcher.ts
-      - specs/001-delivery-metrics/data-model.md
-    finding: >-
-      The write strategy of data-model.md deletes a stored incident only when
-      its issue is in the collection horizon without the label. GitHub no longer
-      lists an issue that was deleted or transferred to another repository, so
-      its row stays: it keeps counting in change fail rate, and if it was open,
-      in the number of open incidents, which has no time window. No document
-      says what should happen in this case.
-    trigger: >-
-      The first incident issue that is deleted or transferred, or the review of
-      phase 5 at the latest.
-    notes: >-
-      Noticed in T082. The first trigger named T085, which writes only what the
-      spec describes and leaves such an incident stored. Spec first: decide
-      whether such an incident is removed, and state it in
-      repository-conventions.md "Incident" and in data-model.md.
-      Direction: compare the stored incidents with the issues GitHub still
-      returns. Workaround without a change: remove the label and let one
-      collection run pass before the issue is deleted or transferred.
-    logged: 2026-12-18
   - id: TODO-16
     title: The AI reviewer in CI has no private channel for a weakness in code on main
     type: improvement
