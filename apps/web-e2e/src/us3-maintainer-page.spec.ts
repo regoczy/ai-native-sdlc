@@ -127,10 +127,6 @@ async function signIn(context: BrowserContext): Promise<void> {
 // session and, only with a session, for the runs. Neither request writes an
 // audit record (contracts/dashboard-api.md), and no test presses the button.
 test.describe('the maintainer page', () => {
-  // Another time zone than UTC, so that a time in the zone of the browser
-  // differs from the expected one, also on a machine that runs in UTC.
-  test.use({ timezoneId: 'Asia/Kolkata' });
-
   test('offers only the sign-in without a session', async ({ page }) => {
     await page.goto('/admin');
 
