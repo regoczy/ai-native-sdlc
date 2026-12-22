@@ -224,15 +224,54 @@ describe('golden dataset base: rules of data-model.md', () => {
     expect(report.error).toBeUndefined();
   });
 
-  it('counts the items of the last successful run from the dataset', () => {
+  // data-model.md `collection_run.item_counts`: a run writes the changes and
+  // incidents of the horizon again, and only the new deployments and scenarios.
+  it('counts in the first successful run every item that existed when it started', () => {
+    const [firstRun] = dataset.collectionRuns;
+    expect(firstRun.outcome).toBe('succeeded');
+    const before = (time: Date): boolean => time < firstRun.startedAt;
+    const merged = new Set(
+      dataset.changes
+        .filter((change) => before(change.mergedAt))
+        .map((change) => change.prNumber),
+    );
+    expect(firstRun.itemCounts).toEqual({
+      changes: merged.size,
+      aiReviewRounds: dataset.aiReviewRounds.filter((round) =>
+        merged.has(round.prNumber),
+      ).length,
+      findings: dataset.reviewFindings.filter((finding) =>
+        merged.has(finding.prNumber),
+      ).length,
+      deployments: dataset.deployments.filter((deployment) =>
+        before(deployment.deployedAt),
+      ).length,
+      incidents: dataset.incidents.filter((incident) =>
+        before(incident.openedAt),
+      ).length,
+      scenarios: dataset.acceptanceScenarios.length,
+    });
+  });
+
+  it('counts in the last successful run every change and incident, and only the deployments since the run before it', () => {
+    const [firstRun] = dataset.collectionRuns;
     expect(lastRun?.itemCounts).toEqual({
       changes: dataset.changes.length,
       aiReviewRounds: dataset.aiReviewRounds.length,
       findings: dataset.reviewFindings.length,
-      deployments: dataset.deployments.length,
+      deployments: dataset.deployments.filter(
+        (deployment) => deployment.deployedAt >= firstRun.startedAt,
+      ).length,
       incidents: dataset.incidents.length,
-      scenarios: dataset.acceptanceScenarios.length,
+      scenarios: 0,
     });
+    expect(lastRun?.itemCounts?.deployments).toBe(1);
+  });
+
+  it('records no item counts for a failed run', () => {
+    for (const run of dataset.collectionRuns) {
+      expect(run.itemCounts === null).toBe(run.outcome !== 'succeeded');
+    }
   });
 });
 
