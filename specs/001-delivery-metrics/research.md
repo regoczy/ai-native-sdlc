@@ -318,7 +318,7 @@ Tooling notes for the scaffold:
 - A **round** is one distinct commit on which the AI reviewer account submitted at least one review. If the same commit was reviewed more than once, the latest review is used.
 - **AI findings** of a change are the sum of the findings in the result blocks of its rounds.
 - A review with no block, more than one block, or a block that fails validation gives the round the status `missing` or `invalid`. The round counts; the change is excluded from the findings average and counted as "incomplete AI review data".
-- A **human finding** is an inline comment of a review with state "changes requested" by a person; a review of that kind with no inline comments counts as one finding.
+- A **human finding** is an inline comment of a review with state "changes requested" by a person whose `author_association` in the review is `OWNER`, `MEMBER`, or `COLLABORATOR`; a review of that kind with no inline comments counts as one finding. The review of any other account is not counted.
 - An **escaped finding** is a human finding whose review was submitted on a commit (the review's `commit_id`) that has an AI review round, later than the first AI review on that commit. The escape rate counts only escaped findings.
 - A **reviewed change** is a merged non-bot change with at least one round.
 

@@ -19,7 +19,7 @@ General rules:
 | Agent account | Numeric account ID equals `AGENT_ACCOUNT_ID` | Pull requests have author type `agent`; its reviews are never human findings |
 | AI reviewer account | Numeric account ID equals `AI_REVIEWER_ACCOUNT_ID` | Its reviews are AI review rounds |
 | Bot | Account type `Bot` and not the agent account | Pull requests have author type `bot` and are left out of all metrics; its reviews are ignored unless it is the AI reviewer account |
-| Person | Everything else | Author type `person`; "request changes" reviews are human findings |
+| Person | Everything else | Author type `person`; a "request changes" review is a human finding if GitHub gives the review the `author_association` `OWNER`, `MEMBER`, or `COLLABORATOR`, and is ignored otherwise |
 
 The roles are checked in this order for a pull request author: agent account, bot, person. For a review: AI reviewer account, agent account, bot, person.
 
