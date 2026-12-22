@@ -239,7 +239,7 @@ Each run reads:
 | Commits of a change | Pull request commits | First author date, `Assisted-by:` trailers, revert messages |
 | Reviews and review comments | Pull request reviews and comments | AI review rounds, human findings |
 | Incidents | Issues with and without the label `incident`, so that a removed label is seen | Updated within the last 120 days |
-| Deployments | Successful runs of the deploy workflow | Created within the last 120 days; record and commit range only for runs not yet stored |
+| Deployments | Successful runs of the deploy workflow that `workflow_dispatch` started on main; every other run of the file is ignored | Created within the last 120 days; record and commit range only for runs not yet stored |
 | Traceability report | Artifact of the latest successful CI run on main | Latest only |
 
 The 120-day horizon is the largest window (90 days) plus the observation period (14 days) plus a margin. The fetch is stateless: every run re-reads the horizon. For each change it replaces the stored rounds, findings, and fix links.

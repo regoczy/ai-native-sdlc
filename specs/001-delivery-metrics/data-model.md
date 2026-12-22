@@ -110,7 +110,7 @@ Primary key: all three columns. Validation: `fixing_pr_number <> fixed_pr_number
 
 ### `deployment`
 
-One row per successful run of the production deploy workflow.
+One row per successful run of the production deploy workflow that `workflow_dispatch` started on `main` of the tracked repository ([deployment-record.md](./contracts/deployment-record.md), "Consumer behavior").
 
 | Column | Type | Null | Description |
 |---|---|---|---|
