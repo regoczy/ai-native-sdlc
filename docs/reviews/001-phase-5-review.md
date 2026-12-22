@@ -165,7 +165,7 @@ The column "Chosen" is the decision of the maintainer of 2026-12-22.
 | TODO-22: the summary of a failed GitHub request does not say which request failed | improvement | Unchanged; its trigger (the next change to the error handling of the collector, or T121) is not reached. | not now | — |
 | TODO-20: the dashboard queries use the deprecated array form of `orderBy` | improvement | Unchanged; `facts.repository.ts` did not change after the entry was logged. The warning was printed twice in the test run of this review. | not now | — |
 | TODO-8, TODO-13 | improvement | Unchanged; the triggers (a change of the trend chart, T120) are not reached. | not now | — |
-| TODO-16, TODO-17 | improvement | Unchanged; the trigger of TODO-16 is the first task of phase 7. | not now | The private findings of this review show the cost of TODO-16 for a review in CI: a reviewer there could have reported only that such findings exist. |
+| TODO-16, TODO-17 | improvement | Unchanged; the trigger of TODO-16 is the first task of phase 7. | not now | — |
 
 The two entries that the review of phase 4 named for this review are closed: TODO-5 was fixed before T072 (#120), and TODO-4 after T087 and T088 (#176).
 
@@ -245,9 +245,10 @@ The dashboard measures these pull requests, so their markers were checked for al
 
 How the review was done: the review session read the rules and the design documents of the phase and the earlier reports, read the guard, the sign-in, the session, the maintainer endpoints, and the collection run itself, ran the gates and the end-to-end tests, and walked V3 by hand. Five readers with a fresh context each (subagents of the session) read one area in parallel: the parsers of untrusted text, the collector pipeline, the sign-in with the guard and the audit records, the web pages with the end-to-end tests and the documents, and the pull requests as data. Each reader got the rules, no hypothesis, and the instruction to change no file and to keep a weakness out of every public place. The review session checked every candidate in the code before it became a finding, and ran the probe again where a reader had run one. The skills `/code-review` and `/security-review` were not used: `/security-review` reads the pending changes of a branch, and the phase is on main.
 
+The three lists below are about the findings of this report only. They say nothing about where a security finding was found or was not found, or how.
+
 What produced findings:
 
-- **Asking who can deliver the input of a parser**, not only what the parser does with it. The parsers follow their contracts sentence by sentence; the private findings came from following their input back to its source and from hostile input that was run against the real source files.
 - **Setting the seed next to the code that writes the same table in production.** 001/PH5-2.
 - **Asking for each step of V3 which command of the document shows the expected result.** 001/PH5-3.
 - **Asking of a test whether it would fail on the runner of CI if the code were wrong.** 001/PH5-4.
@@ -282,7 +283,7 @@ Considered and not reported, with the reason:
 For the review at the end of the next phase:
 
 - Review `git diff 9c06b82..origin/main`.
-- Phase 6 writes the producers: the deploy workflow, the incident form, and the traceability report. Read each producer next to the consumer that this phase built, and ask for each consumer which events, branches, and accounts can produce its input.
+- Phase 6 writes the producers: the deploy workflow, the incident form, and the traceability report. Read each producer next to the consumer that this phase built.
 - A change of a workflow file does not come through a batch, and the credential of the agent cannot push it. Check how those pull requests were reviewed.
 - Run V6 by hand once T111 is merged, and compare the first real `collection_run` with what 001/PH5-2 says about the counts.
 - Check that every description that implements no spec ID contains no text in the form of one, whatever the decision on 001/PH5-7 is.
