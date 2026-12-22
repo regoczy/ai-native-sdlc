@@ -14,6 +14,22 @@ const DEFAULT_COLLECT_INTERVAL_MINUTES = 60;
  */
 const MAX_COLLECT_INTERVAL_MINUTES = Math.floor((2 ** 31 - 1) / 60_000);
 
+/**
+ * The shortest session secret, in bytes: a key for HS256 has at least the 256
+ * bits of the hash (RFC 7518, section 3.2).
+ */
+const MIN_SESSION_SECRET_BYTES = 32;
+
+/**
+ * The session secret of `.env.example`.
+ *
+ * @remarks
+ * It is public, so anyone could sign a maintainer session with it. Production
+ * refuses it.
+ */
+const DEVELOPMENT_SESSION_SECRET =
+  'development-only-session-secret-not-for-production';
+
 function urlWithProtocol(protocols: readonly string[], message: string) {
   return z.string().refine((value) => {
     if (!URL.canParse(value)) {
@@ -29,6 +45,21 @@ const githubIdSchema = z
   .regex(/^[1-9][0-9]*$/, 'must be a positive whole number')
   .transform(Number)
   .refine(Number.isSafeInteger, 'must be a positive whole number');
+
+/** One or more numeric GitHub IDs, separated by commas. */
+const githubIdListSchema = z
+  .string()
+  .transform((value) => value.split(',').map((id) => id.trim()))
+  .refine(
+    (ids) => ids.every((id) => githubIdSchema.safeParse(id).success),
+    'must be positive whole numbers, separated by commas',
+  )
+  .transform((ids) => ids.map(Number));
+
+/** A credential that GitHub issued. A space or a line break is a copy error. */
+const githubCredentialSchema = z
+  .string()
+  .regex(/^\S+$/, 'must not contain whitespace');
 
 /** The file name of a workflow in `.github/workflows/`, for example `ci.yml`. */
 const workflowFileSchema = z
@@ -89,6 +120,15 @@ const envSchema = z.object({
   COLLECTOR_ENABLED: z
     .enum(['true', 'false'], { error: 'must be "true" or "false"' })
     .transform((value) => value === 'true'),
+  SESSION_SECRET: z
+    .string()
+    .refine(
+      (value) => Buffer.byteLength(value) >= MIN_SESSION_SECRET_BYTES,
+      `must be at least ${MIN_SESSION_SECRET_BYTES} bytes long`,
+    ),
+  MAINTAINER_GITHUB_USER_IDS: githubIdListSchema,
+  GITHUB_OAUTH_CLIENT_ID: githubCredentialSchema,
+  GITHUB_OAUTH_CLIENT_SECRET: githubCredentialSchema,
 });
 
 /** The variables that are required only when `COLLECTOR_ENABLED=true`. */
@@ -129,6 +169,18 @@ export type CollectorConfig =
       readonly ciWorkflowFile: string;
     };
 
+/** The settings of the maintainer sign-in (research.md R1). */
+export interface SignInConfig {
+  /** The key that signs the session cookie with HS256. */
+  readonly sessionSecret: string;
+  /** The numeric GitHub user IDs that may sign in as maintainer. */
+  readonly maintainerGithubUserIds: readonly number[];
+  /** The client ID of the GitHub OAuth App. */
+  readonly githubOauthClientId: string;
+  /** The client secret of the GitHub OAuth App. */
+  readonly githubOauthClientSecret: string;
+}
+
 /** The environment configuration of the API, validated (research.md R6). */
 export interface AppConfig {
   readonly appEnv: 'development' | 'production';
@@ -138,6 +190,7 @@ export interface AppConfig {
   readonly publicBaseUrl: string;
   readonly collectIntervalMinutes: number;
   readonly collector: CollectorConfig;
+  readonly signIn: SignInConfig;
 }
 
 /**
@@ -158,12 +211,14 @@ export class ConfigError extends SafeMessageError {
  * It runs once at startup; an invalid value stops the application. An empty
  * variable counts as missing. The collector variables are required, and
  * validated, only when `COLLECTOR_ENABLED=true`; otherwise they are ignored.
+ * The variables of the sign-in are always required. With `APP_ENV=production`
+ * the public session secret of `.env.example` is refused.
  *
  * @param env - The environment, usually `process.env`.
  * @returns The typed configuration.
  * @throws {@link ConfigError} naming every invalid variable and the rule it
  * breaks, never the value, because a value such as `DATABASE_URL` or
- * `GITHUB_APP_PRIVATE_KEY` can hold a credential (FR-023).
+ * `SESSION_SECRET` can hold a credential (FR-023).
  */
 export function parseConfig(
   env: Readonly<Record<string, string | undefined>>,
@@ -181,11 +236,18 @@ export function parseConfig(
     present['COLLECTOR_ENABLED'] === 'true'
       ? collectorEnvSchema.safeParse(present)
       : undefined;
+  const usesPublicSecret =
+    present['APP_ENV'] === 'production' &&
+    present['SESSION_SECRET'] === DEVELOPMENT_SESSION_SECRET;
   const issues = [
     ...(result.error?.issues ?? []),
     ...(collectorResult?.error?.issues ?? []),
   ];
-  if (!result.success || collectorResult?.success === false) {
+  if (
+    !result.success ||
+    collectorResult?.success === false ||
+    usesPublicSecret
+  ) {
     // Only the variable name and the message of the schema; the issue's input
     // is not reported by Zod and is not read here.
     const problems = issues.map((issue) => {
@@ -194,6 +256,11 @@ export function parseConfig(
         present[name] === undefined ? 'is required' : issue.message;
       return `${name} ${message}`;
     });
+    if (usesPublicSecret) {
+      problems.push(
+        'SESSION_SECRET must not be the value of .env.example in production',
+      );
+    }
     throw new ConfigError(`Invalid configuration: ${problems.join('; ')}`);
   }
   const values = result.data;
@@ -217,5 +284,11 @@ export function parseConfig(
           ciWorkflowFile: collectorValues.CI_WORKFLOW_FILE,
         }
       : { enabled: false },
+    signIn: {
+      sessionSecret: values.SESSION_SECRET,
+      maintainerGithubUserIds: values.MAINTAINER_GITHUB_USER_IDS,
+      githubOauthClientId: values.GITHUB_OAUTH_CLIENT_ID,
+      githubOauthClientSecret: values.GITHUB_OAUTH_CLIENT_SECRET,
+    },
   };
 }

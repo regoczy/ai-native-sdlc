@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+export * from './lib/admin';
 export * from './lib/ai-review-result';
 export * from './lib/dashboard/dashboard-response';
 export * from './lib/dashboard/metric';

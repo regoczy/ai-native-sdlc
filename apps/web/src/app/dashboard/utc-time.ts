@@ -10,7 +10,7 @@ const utcTimeFormat = new Intl.DateTimeFormat('en-US', {
 });
 
 /**
- * Formats a timestamp of the dashboard response for the page.
+ * Formats a timestamp of an API response for a page.
  *
  * @param timestamp - The timestamp in ISO 8601 form.
  * @returns The time in UTC to the minute, for example
