@@ -238,7 +238,7 @@ Each run reads:
 | Changes | Pull requests sorted by update time | Updated within the last 120 days; details only for merged ones |
 | Commits of a change | Pull request commits | First author date, `Assisted-by:` trailers, revert messages |
 | Reviews and review comments | Pull request reviews and comments | AI review rounds, human findings |
-| Incidents | Issues with and without the label `incident`, so that a removed label is seen | Updated within the last 120 days |
+| Incidents | Issues with and without the label `incident`, so that a removed label is seen; by its number, each open incident opened before the horizon that the list does not hold, so that a deleted or transferred issue is seen | Updated within the last 120 days |
 | Deployments | Successful runs of the deploy workflow that `workflow_dispatch` started on main; every other run of the file is ignored | Created within the last 120 days; record and commit range only for runs not yet stored |
 | Traceability report | Artifact of the latest successful CI run on main | Latest only |
 
@@ -250,6 +250,7 @@ Rate limits: the throttling plugin waits and retries when GitHub asks for it, wi
 
 - A GitHub App is limited to one repository and to the listed permissions, and its tokens last one hour (FR-022, Principle IV). The project brief already decided against a personal access token.
 - A stateless re-read is idempotent by construction and repairs itself: an edited description, a removed label, or a deleted comment is picked up on the next run (edge cases "marker added or removed after merge" and "repeated collection").
+- A deleted or transferred issue is not an incident of the tracked repository, so its incident is removed. The list of issues proves this only for an incident opened in the horizon. An open incident counts in the number of open incidents at any age, so an open one from before the horizon is asked for by its number; a closed one from before the horizon is kept ([data-model.md, `incident`](./data-model.md#incident)). A deployment is never removed: a deleted run does not undo what reached production ([data-model.md, `deployment`](./data-model.md#deployment)).
 - Expected volume: a few hundred pull requests in the horizon at about three requests each, far below the hourly limit of an installation.
 
 **Alternatives considered**:
@@ -257,6 +258,9 @@ Rate limits: the throttling plugin waits and retries when GitHub asks for it, wi
 - *Incremental fetch with a stored watermark*: fewer requests, but state to maintain and a class of missed-update errors. Not needed at this volume.
 - *GraphQL*: fewer requests, but nested pagination and a second query language.
 - *Unauthenticated access to the public repository*: 60 requests per hour.
+- *Remove only the incidents of the horizon that the list does not hold*: no extra request, but a deleted or transferred open incident from before the horizon would count as open for ever.
+- *Ask for every stored incident that the list does not hold*: complete, but one request for every incident ever stored, for closed rows outside the horizon that count for a metric only through a link.
+- *Keep every stored incident*: no extra request, but a deleted or transferred issue keeps counting in change fail rate and in the number of open incidents.
 
 ### R14. Supporting libraries
 
