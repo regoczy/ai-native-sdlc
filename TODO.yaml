@@ -57,8 +57,37 @@ todos:
       Seen locally while working on T063; whether CI is affected was not
       checked.
     trigger: >-
-      The next change to the end-to-end setup or to the web dev server
-      configuration.
+      The next time the failure is seen, or T120 at the latest, which runs the
+      validation scenarios on a clean checkout. Whoever sees it records the
+      command, whether Playwright started the web dev server or reused one, and
+      whether a file of the web app changed during the run.
+    notes: >-
+      Not reproduced in the review of phase 5 (docs/reviews/001-phase-5-review.md)
+      nor on 2026-12-22. On Windows 11, with the dev database container running,
+      no server on ports 3000 and 4200, `.angular/cache` removed before every run,
+      and `env -u NX_WORKSPACE_ROOT_PATH pnpm nx e2e web-e2e --skip-nx-cache`, so
+      that Playwright started both servers, seven runs passed with all 22 tests:
+      the first in a freshly installed worktree without `.angular/` and `.nx/`,
+      one while `nx run-many -t lint typecheck` ran at the same time. With
+      DEBUG=pw:webserver the web dev server logged no rebuild, no page reload,
+      and no new dependency optimization; the Vite dependency cache
+      (`.angular/cache/<version>/web/dev-server/vite/deps`) held only the
+      dependencies that the build names, none discovered at runtime. CI starts
+      every e2e job on a cold cache: of the 200 runs of ci.yml from 2026-12-18
+      to 2026-12-22, the only failed e2e job failed while pulling the database
+      image. The same symptoms follow when a source file of the web app changes
+      during a run: a run in which `context-panel.component.ts` was changed and
+      restored 14 seconds after the dev server was up logged "Changes detected.
+      Rebuilding..." and "Page reload sent to client(s).", and a test of
+      `us1-as2-window-selection.spec.ts` failed with "Execution context was
+      destroyed". With HMR, which the dev server enables by default, every
+      component imports a /@ng/component URL when it loads, so a page that
+      reloads or closes while these imports are in flight logs "Failed to fetch
+      dynamically imported module" for them. The sighting during T063 may have
+      been such a run, with files of the task changed while it ran; this is not
+      proven. If that is the cause, the web dev server that Playwright starts
+      could run with `--watch=false`; a dev server that the run reuses still
+      watches.
     logged: 2026-12-17
   - id: TODO-13
     title: Every load of the page logs a 404 for /favicon.ico in the browser console
