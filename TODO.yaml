@@ -298,8 +298,9 @@ todos:
       loudly instead of showing zero deployments, and V6 is run after T111.
       Direction: name the deploy workflow as a precondition of V6 in
       quickstart.md, and say in the checkpoint of phase 5 that V6 runs once T111
-      has created the workflow. The phase 5 checkpoint is already passed, so the
-      maintainer decides when this is fixed.
+      has created the workflow. As a bug entry, it is fixed before the
+      checkpoint of phase 5 is passed, or the maintainer sets it to wontfix
+      (AGENTS.md "Out-of-scope findings").
     logged: 2026-12-22
   - id: TODO-22
     title: The summary of a failed GitHub request does not say which request or step failed
