@@ -202,28 +202,6 @@ todos:
       workflow file from the default branch and the pull request reaches it as
       data. The change needs an ADR of its own.
     logged: 2026-12-19
-  - id: TODO-18
-    title: The notes of T025 still say that the review body is built with the command of the base commit
-    type: improvement
-    status: open
-    severity: low
-    area: ci
-    files:
-      - specs/001-delivery-metrics/tasks.md
-    finding: >-
-      The notes of task T025 in tasks.md ("Accounts and permissions as built")
-      say that the review body is built with the repo-ci command of the base
-      commit. Since #143 the submit job checks out the default branch in every
-      case and builds the body with the command of that checkout. The note
-      describes the workflow as built and no longer matches it.
-    trigger: >-
-      The next change of the notes of T025, or the change of AGENTS.md to
-      workflow v3 (ADR-0010, "What follows", step 2), whichever comes first.
-    notes: >-
-      Noticed in #146 while the other notes of T025 were brought up to date
-      (PR146-R3-2). #143 introduced the mismatch, so the fixing pull request has
-      the line "Fixes-change: #143".
-    logged: 2026-12-20
   - id: TODO-19
     title: The UTC statement in the page header is not aligned to the right as its style asks
     type: bug
