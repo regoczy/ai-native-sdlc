@@ -152,12 +152,11 @@ One row per issue labelled `incident`.
 | `closed_at` | timestamptz | yes | Resolution time. Null while the issue is open. |
 | `caused_by_run_number` | integer | yes | Parsed from the "Caused by deployment" field. Null if the field is missing or unreadable. |
 
-An issue that loses the `incident` label is deleted on the next run: removing the label updates the issue, so the list of issues of the run holds it without the label. An incident whose issue GitHub no longer returns is deleted too ([repository-conventions.md, "Incident"](./contracts/repository-conventions.md#incident)). The list holds every issue updated in the collection horizon, counted back from the start of the run, so a stored incident that is missing from it is handled by when it was opened and whether it is open:
+An issue that loses the `incident` label is deleted on the next run: removing the label updates the issue, so the list of issues of the run holds it without the label. An incident whose issue GitHub no longer returns is deleted too ([repository-conventions.md, "Incident"](./contracts/repository-conventions.md#incident)). The list holds the issues updated in the collection horizon, counted back from the start of the run, so it does not prove that an issue is gone. An issue created in the horizon was also updated in it, but it can still be missing: a page of the list skips an issue when an issue before it is deleted or transferred while the list is read. A stored incident that is missing from the list is therefore handled by when it was opened and whether it is open:
 
 | Stored incident missing from the list | Effect |
 |---|---|
-| Opened in the horizon | Deleted. An issue created in the horizon was also updated in it, so the list holds it for as long as GitHub still returns it. |
-| Opened before the horizon, and open | Requested from GitHub by its number. Deleted if GitHub no longer returns the issue; otherwise written like an issue of the list. |
+| Opened in the horizon, or open | Requested from GitHub by its number. Deleted if GitHub no longer returns the issue; otherwise written like an issue of the list. |
 | Opened before the horizon, and closed | Kept as it is. It counts for a metric only through a link to a deployment of the horizon, and checking it would cost one request for every incident ever stored. |
 
 ### `acceptance_scenario`
