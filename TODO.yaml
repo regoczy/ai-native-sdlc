@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 21
+next_id: 23
 todos:
   - id: TODO-4
     title: No test covers the start of the application in main.ts
@@ -268,3 +268,69 @@ todos:
       Noticed in T101 in the output of the integration test. Direction: one
       orderBy call for each column.
     logged: 2026-12-21
+  - id: TODO-21
+    title: The phase 5 checkpoint and quickstart.md V6 do not say that V6 needs the deploy workflow to exist
+    type: bug
+    status: open
+    severity: low
+    area: docs
+    files:
+      - specs/001-delivery-metrics/tasks.md
+      - specs/001-delivery-metrics/quickstart.md
+    finding: >-
+      The checkpoint of phase 5 in tasks.md says "With credentials in `.env`,
+      quickstart.md V6 can be run against the real repository.", and V6 in
+      quickstart.md lists only the GitHub App, its credentials and the
+      variables. Every run of the collector also lists the runs of the deploy
+      workflow named by DEPLOY_WORKFLOW_FILE
+      (apps/api/src/collector/fetch/deployments.fetcher.ts, listSuccessfulRuns),
+      and that workflow does not exist until T111 creates
+      .github/workflows/deploy.yml in phase 6. Before T111, every run of V6
+      fetches changes, reviews and incidents for minutes and then fails with
+      "GitHub answered a request with status 404". The claim of the checkpoint
+      does not hold, and V6 gives no hint why it fails.
+    trigger: >-
+      Before quickstart.md V6 is run against the real repository, or with T111,
+      whichever comes first.
+    notes: >-
+      Found while running quickstart.md V6 on 2026-12-22. The maintainer decided
+      that the behavior stays: a wrong or missing deploy workflow fails the run
+      loudly instead of showing zero deployments, and V6 is run after T111.
+      Direction: name the deploy workflow as a precondition of V6 in
+      quickstart.md, and say in the checkpoint of phase 5 that V6 runs once T111
+      has created the workflow. As a bug entry, it is fixed before the
+      checkpoint of phase 5 is passed, or the maintainer sets it to wontfix
+      (AGENTS.md "Out-of-scope findings").
+    logged: 2026-12-22
+  - id: TODO-22
+    title: The summary of a failed GitHub request does not say which request or step failed
+    type: improvement
+    status: open
+    severity: low
+    area: api
+    files:
+      - apps/api/src/collector/collection-run.service.ts
+      - apps/api/src/collector/fetch
+      - specs/001-delivery-metrics/data-model.md
+    finding: >-
+      describeRequestError in apps/api/src/collector/collection-run.service.ts
+      turns a failed GitHub request into "GitHub answered a request with status
+      <status>" or "A request to GitHub got no response". The log line and
+      collection_run.error_summary name only the status, not the request or the
+      step of the run. A wrong or missing DEPLOY_WORKFLOW_FILE fails the run
+      with a 404 after the other fetches have finished, and nothing in the log
+      points to the deploy workflow, so the cause is hard to find.
+    trigger: >-
+      The next change to the error handling of the collector, or before the
+      first deployment (T121), when a misconfigured workflow file name is most
+      likely.
+    notes: >-
+      Found while running quickstart.md V6 on 2026-12-22. Direction: name the
+      step in the summary, for example "listing the runs of the deploy
+      workflow", by wrapping each fetch step. Check the spec and the contracts
+      first: data-model.md defines error_summary as "error class and a short
+      message", and the summary reaches the maintainer page as errorSummary
+      (contracts/dashboard-api.md), so a change of its text may need a change of
+      those documents. The summary must still hold no credential and no response
+      text (FR-023).
+    logged: 2026-12-22
