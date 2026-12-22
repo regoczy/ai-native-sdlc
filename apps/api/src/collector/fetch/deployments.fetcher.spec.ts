@@ -38,10 +38,18 @@ function runList(...runs: readonly WorkflowRunFixture[]): FixtureResponse {
 function artifactList(
   run: WorkflowRunFixture,
   expired = false,
+  sizeInBytes = 1024,
 ): FixtureResponse {
   return ok({
     total_count: 1,
-    artifacts: [{ id: run.id, name: 'deployment-record', expired }],
+    artifacts: [
+      {
+        id: run.id,
+        name: 'deployment-record',
+        expired,
+        size_in_bytes: sizeInBytes,
+      },
+    ],
   });
 }
 
@@ -290,6 +298,29 @@ describe('fetchDeployments', () => {
         type: null,
         resolves_incident_number: null,
       });
+    });
+
+    it('marks the record as invalid without a download when GitHub lists the archive as larger than 16 KB plus 4 KB', async () => {
+      const { result, requests } = run({
+        [RUNS]: runList(run57),
+        [HISTORY]: ok([]),
+        [artifactsOf(run57)]: artifactList(run57, false, 20 * 1024 + 1),
+      });
+
+      const { added } = await result;
+      expect(added.map(({ row }) => row.record_status)).toEqual(['invalid']);
+      expect(requests.map(({ url }) => url.pathname)).not.toContain(
+        `${REPO}/actions/artifacts/${run57.id}/zip`,
+      );
+    });
+
+    it('downloads an archive that GitHub lists as exactly 16 KB plus 4 KB', async () => {
+      expect(
+        await fetchRow({
+          ...recordRoutes(run57),
+          [artifactsOf(run57)]: artifactList(run57, false, 20 * 1024),
+        }),
+      ).toMatchObject({ record_status: 'valid' });
     });
 
     it.each([403, 500])(

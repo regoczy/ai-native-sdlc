@@ -1,4 +1,49 @@
-import { unzipSync } from 'fflate';
+import { Inflate } from 'fflate';
+
+/**
+ * Room for the structure of a zip archive, on top of the size limit of its
+ * file.
+ *
+ * @remarks
+ * specs/001-delivery-metrics/contracts/deployment-record.md and
+ * traceability-report.md, "Consumer behavior": an archive that GitHub lists
+ * as larger than the limit plus this room is not downloaded, and an entry
+ * whose compressed size is larger than that is not decompressed. An honest
+ * artifact holds one small file: its headers, and the few bytes that deflate
+ * adds to content it cannot compress, fit easily.
+ */
+export const ZIP_STRUCTURE_ALLOWANCE = 4 * 1024;
+
+/** The signature of the end of the central directory. */
+const END_OF_DIRECTORY = 0x06054b50;
+/** The signature of an entry of the central directory. */
+const DIRECTORY_ENTRY = 0x02014b50;
+/** The signature of a local file header. */
+const LOCAL_HEADER = 0x04034b50;
+/** The size of the end of the central directory without its comment. */
+const END_OF_DIRECTORY_SIZE = 22;
+/** The longest comment of an archive. */
+const MAX_COMMENT_SIZE = 0xffff;
+/** The compression method of an entry that is stored as it is. */
+const STORED = 0;
+/** The compression method deflate. */
+const DEFLATE = 8;
+/**
+ * The bytes of compressed data handed to the decompressor at a time.
+ *
+ * @remarks
+ * Deflate turns one byte into at most 258 bytes, so the content can pass the
+ * limit by at most about 16 KB before the next check stops it.
+ */
+const INFLATE_CHUNK_SIZE = 64;
+
+/** An entry of the central directory with the expected name. */
+interface DirectoryEntry {
+  readonly method: number;
+  readonly compressedSize: number;
+  readonly declaredSize: number;
+  readonly localHeaderOffset: number;
+}
 
 /**
  * Reads one file from the archive of a workflow artifact.
@@ -9,48 +54,185 @@ import { unzipSync } from 'fflate';
  * traceability-report.md: the archive is read in memory, only the entry with
  * the expected name is used, and nothing is written to disk.
  *
- * The archive is untrusted input. The size limit is checked against the size
- * that the archive declares, before anything is decompressed. An entry that
- * holds more than it declares is cut at the declared size, so the content is
- * never larger than the limit. The other entries are not decompressed. The
- * content itself is not checked: the caller validates it against the schema of
- * the artifact.
+ * The archive is untrusted input, so the work is bounded by the limit and not
+ * by the archive. The entry is found in the central directory. It is refused
+ * before anything is decompressed if the size it declares is larger than
+ * `maxBytes`, or if its compressed size is larger than `maxBytes` plus
+ * {@link ZIP_STRUCTURE_ALLOWANCE}. Decompression stops as soon as the content
+ * is larger than the declared size or than `maxBytes`, and the entry is then
+ * refused too. The other entries are not decompressed. The content itself is
+ * not checked: the caller validates it against the schema of the artifact.
  *
  * @param archive - The bytes of the zip archive.
  * @param entryName - The exact name of the expected entry.
  * @param maxBytes - The largest allowed size of the decompressed entry.
  * @returns The bytes of the entry, or `null` if the archive cannot be read,
  * does not contain exactly one entry with the name, or the entry is larger
- * than `maxBytes`.
+ * than `maxBytes` or than it declares.
  */
 export function readArtifactEntry(
   archive: Uint8Array,
   entryName: string,
   maxBytes: number,
 ): Uint8Array | null {
-  let matches = 0;
-  let tooLarge = false;
-  let entries: Record<string, Uint8Array>;
   try {
-    entries = unzipSync(archive, {
-      filter: ({ name, originalSize }) => {
-        if (name !== entryName) {
-          return false;
-        }
-        matches += 1;
-        tooLarge ||= originalSize > maxBytes;
-        return matches === 1 && !tooLarge;
-      },
-    });
+    const view = new DataView(
+      archive.buffer,
+      archive.byteOffset,
+      archive.byteLength,
+    );
+    const entry = findEntry(view, entryName);
+    if (
+      !entry ||
+      entry.declaredSize > maxBytes ||
+      entry.compressedSize > maxBytes + ZIP_STRUCTURE_ALLOWANCE
+    ) {
+      return null;
+    }
+    const data = entryData(archive, view, entry);
+    if (!data) {
+      return null;
+    }
+    const limit = Math.min(maxBytes, entry.declaredSize);
+    if (entry.method === STORED) {
+      return data.length > limit ? null : data.slice();
+    }
+    return entry.method === DEFLATE ? inflate(data, limit) : null;
   } catch {
-    // Not a zip archive, a damaged one, or an unsupported compression method.
+    // A field outside the archive, or damaged deflate data.
     return null;
   }
-  if (matches !== 1 || tooLarge) {
+}
+
+/**
+ * Finds the only entry with the name in the central directory.
+ *
+ * @returns The entry, or `null` if the archive has no central directory, has
+ * none or several entries with the name, or needs zip64, which a small
+ * artifact never does.
+ * @throws A `RangeError` if a field lies outside the archive.
+ */
+function findEntry(view: DataView, entryName: string): DirectoryEntry | null {
+  const end = findEndOfDirectory(view);
+  if (end === -1) {
     return null;
   }
-  const content = entries[entryName];
-  // An entry stored without compression is copied by its stored size, not by
-  // the declared one, so the length is checked again.
-  return content.length > maxBytes ? null : content;
+  const count = view.getUint16(end + 10, true);
+  let position = view.getUint32(end + 16, true);
+  const expected = new TextEncoder().encode(entryName);
+  let found: DirectoryEntry | null = null;
+  for (let index = 0; index < count; index += 1) {
+    if (view.getUint32(position, true) !== DIRECTORY_ENTRY) {
+      return null;
+    }
+    const nameLength = view.getUint16(position + 28, true);
+    const extraLength = view.getUint16(position + 30, true);
+    const commentLength = view.getUint16(position + 32, true);
+    if (hasName(view, position + 46, nameLength, expected)) {
+      if (found) {
+        return null;
+      }
+      found = {
+        method: view.getUint16(position + 10, true),
+        compressedSize: view.getUint32(position + 20, true),
+        declaredSize: view.getUint32(position + 24, true),
+        localHeaderOffset: view.getUint32(position + 42, true),
+      };
+    }
+    position += 46 + nameLength + extraLength + commentLength;
+  }
+  return found;
+}
+
+/** Returns the position of the end of the central directory, or -1. */
+function findEndOfDirectory(view: DataView): number {
+  const last = view.byteLength - END_OF_DIRECTORY_SIZE;
+  const first = Math.max(0, last - MAX_COMMENT_SIZE);
+  for (let position = last; position >= first; position -= 1) {
+    if (view.getUint32(position, true) === END_OF_DIRECTORY) {
+      return position;
+    }
+  }
+  return -1;
+}
+
+/** Whether the name at the position is exactly the expected one. */
+function hasName(
+  view: DataView,
+  position: number,
+  length: number,
+  expected: Uint8Array,
+): boolean {
+  if (length !== expected.length) {
+    return false;
+  }
+  for (let index = 0; index < length; index += 1) {
+    if (view.getUint8(position + index) !== expected[index]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Returns the compressed data of the entry, without a copy.
+ *
+ * @returns The data, or `null` if the local header is not where the central
+ * directory says or the data does not fit in the archive.
+ * @throws A `RangeError` if the local header lies outside the archive.
+ */
+function entryData(
+  archive: Uint8Array,
+  view: DataView,
+  { localHeaderOffset, compressedSize }: DirectoryEntry,
+): Uint8Array | null {
+  if (view.getUint32(localHeaderOffset, true) !== LOCAL_HEADER) {
+    return null;
+  }
+  const start =
+    localHeaderOffset +
+    30 +
+    view.getUint16(localHeaderOffset + 26, true) +
+    view.getUint16(localHeaderOffset + 28, true);
+  const end = start + compressedSize;
+  return end > archive.length ? null : archive.subarray(start, end);
+}
+
+/**
+ * Decompresses deflate data, and stops as soon as the content is larger than
+ * the limit.
+ *
+ * @returns The content, or `null` if it is larger than the limit or the data
+ * ends before the content does.
+ * @throws The error of fflate for damaged data.
+ */
+function inflate(data: Uint8Array, limit: number): Uint8Array | null {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  let complete = false;
+  const inflater = new Inflate((chunk, final) => {
+    size += chunk.length;
+    if (size <= limit) {
+      chunks.push(chunk);
+    }
+    complete = final;
+  });
+  for (
+    let position = 0;
+    position < data.length && size <= limit && !complete;
+    position += INFLATE_CHUNK_SIZE
+  ) {
+    const next = position + INFLATE_CHUNK_SIZE;
+    inflater.push(data.subarray(position, next), next >= data.length);
+  }
+  if (size > limit || !complete) {
+    return null;
+  }
+  const content = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    content.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return content;
 }

@@ -27,10 +27,17 @@ const DOWNLOAD = `GET ${REPO}/actions/artifacts/700/zip`;
 const latestRun = { [RUNS]: ok({ total_count: 1, workflow_runs: [ciRun] }) };
 
 /** The answer of the list of artifacts of the run. */
-function artifactList(expired = false): FixtureResponse {
+function artifactList(expired = false, sizeInBytes = 1024): FixtureResponse {
   return ok({
     total_count: 1,
-    artifacts: [{ id: 700, name: 'traceability-report', expired }],
+    artifacts: [
+      {
+        id: 700,
+        name: 'traceability-report',
+        expired,
+        size_in_bytes: sizeInBytes,
+      },
+    ],
   });
 }
 
@@ -177,6 +184,18 @@ describe('fetchTraceability', () => {
     const { result } = run({ ...latestRun, ...routes }, fixtureSha(79));
 
     await expect(result).resolves.toEqual({ status: 'unavailable' });
+  });
+
+  it('returns "unavailable" without a download when GitHub lists the archive as larger than 1 MB plus 4 KB', async () => {
+    const { result, requests } = run(
+      { ...latestRun, [ARTIFACTS]: artifactList(false, 1028 * 1024 + 1) },
+      fixtureSha(79),
+    );
+
+    await expect(result).resolves.toEqual({ status: 'unavailable' });
+    expect(requests.map(({ url }) => url.pathname)).not.toContain(
+      `${REPO}/actions/artifacts/700/zip`,
+    );
   });
 
   it.each<[string, FixtureRoutes]>([
