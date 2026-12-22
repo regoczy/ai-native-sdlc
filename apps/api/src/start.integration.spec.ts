@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import {
+  type AddressInfo,
+  createServer,
+  type Server as NetServer,
+} from 'node:net';
 import { parseEnv } from 'node:util';
 import type { INestApplication } from '@nestjs/common';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import { sql } from 'kysely';
 import request from 'supertest';
@@ -10,8 +15,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { APP_OPTIONS } from './app';
 import { AppModule } from './app.module';
 import { CollectorScheduler } from './collector/collector.scheduler';
+import type { CollectorConfig } from './config/config';
 import { APP_CONFIG } from './config/config.module';
 import { TEST_CONFIG } from './config/testing';
+import { DB } from './db/db.module';
 import { MIGRATIONS, MigrationError } from './db/migrate';
 import { createTestDatabase, type TestDatabase } from './db/testing';
 import { reportFailedStart, startApplication } from './start';
@@ -41,6 +48,18 @@ function exampleSessionSecret(): string {
   return secret;
 }
 
+/** A collector that is switched on; its runs never start in these tests. */
+const COLLECTOR_ENABLED: CollectorConfig = {
+  enabled: true,
+  githubAppId: 1,
+  githubAppInstallationId: 2,
+  githubAppPrivateKey: 'unused',
+  agentAccountId: 3,
+  aiReviewerAccountId: 4,
+  deployWorkflowFile: 'deploy.yml',
+  ciWorkflowFile: 'ci.yml',
+};
+
 /** What the scheduler saw when its start hook ran. */
 interface SchedulerStart {
   readonly appliedMigrations: string[];
@@ -50,10 +69,16 @@ interface SchedulerStart {
 describe('startApplication', () => {
   const databases: TestDatabase[] = [];
   const apps: INestApplication[] = [];
+  const portHolders: NetServer[] = [];
 
   afterEach(async () => {
     vi.restoreAllMocks();
     await Promise.all(apps.splice(0).map((app) => app.close()));
+    await Promise.all(
+      portHolders
+        .splice(0)
+        .map((server) => new Promise((resolve) => server.close(resolve))),
+    );
     await Promise.all(databases.splice(0).map((db) => db.destroy()));
   });
 
@@ -79,6 +104,7 @@ describe('startApplication', () => {
   async function createApp(
     database: TestDatabase,
     sessionSecret = TEST_CONFIG.signIn.sessionSecret,
+    collector: CollectorConfig = TEST_CONFIG.collector,
   ): Promise<{
     app: INestApplication;
     schedulerStarts: SchedulerStart[];
@@ -88,6 +114,7 @@ describe('startApplication', () => {
       .useValue({
         ...TEST_CONFIG,
         databaseUrl: database.url,
+        collector,
         signIn: { ...TEST_CONFIG.signIn, sessionSecret },
       })
       .compile();
@@ -193,7 +220,7 @@ describe('startApplication', () => {
       const exitCode = process.exitCode;
 
       try {
-        reportFailedStart(error);
+        await reportFailedStart(error);
 
         expect(process.exitCode).toBe(1);
       } finally {
@@ -211,6 +238,112 @@ describe('startApplication', () => {
       });
       // The message of the database error: 'relation "deployment" already exists'.
       expect(output).not.toContain('already exists');
+    });
+  });
+
+  describe('with a listen that fails and the collector switched on', () => {
+    /** Listens on a free port of every interface and returns the port. */
+    async function heldPort(): Promise<number> {
+      const server = createServer();
+      portHolders.push(server);
+      await new Promise<void>((resolve) => server.listen(0, resolve));
+      return (server.address() as AddressInfo).port;
+    }
+
+    /**
+     * Starts the application on a port that the test holds, so that `listen`
+     * rejects after the scheduler has added its timer.
+     */
+    async function failingStart() {
+      const port = await heldPort();
+      const { app, schedulerStarts } = await createApp(
+        await emptyDatabase(),
+        undefined,
+        COLLECTOR_ENABLED,
+      );
+      const error = await startApplication(app, port).then(
+        () => undefined,
+        (reason: unknown) => reason,
+      );
+      expect(error).toMatchObject({ code: 'EADDRINUSE' });
+      expect(schedulerStarts).toHaveLength(1);
+      const registry = app.get(SchedulerRegistry);
+      expect(registry.getTimeouts()).toEqual(['collection-run']);
+      return { app, error, registry };
+    }
+
+    /** Silences the output of the process and keeps what was written. */
+    function captureOutput() {
+      const stderr = vi
+        .spyOn(process.stderr, 'write')
+        .mockImplementation(() => true);
+      vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+      return () =>
+        stderr.mock.calls.map(
+          ([chunk]) => JSON.parse(String(chunk)) as Record<string, unknown>,
+        );
+    }
+
+    it('closes the application, so that no timer is left and the process can end, with exit code 1', async () => {
+      const { app, error, registry } = await failingStart();
+      const records = captureOutput();
+      const exitCode = process.exitCode;
+
+      try {
+        await reportFailedStart(error, app);
+
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = exitCode;
+      }
+      expect(records()).toEqual([
+        expect.objectContaining({
+          level: 'fatal',
+          context: 'Bootstrap',
+          message: expect.stringMatching(
+            /^The application failed to start: .*EADDRINUSE/,
+          ),
+        }),
+      ]);
+      expect(registry.getTimeouts()).toEqual([]);
+      expect(registry.getIntervals()).toEqual([]);
+      // The connection pool is ended.
+      await expect(sql`select 1`.execute(app.get(DB))).rejects.toThrow();
+    });
+
+    it('logs a failure to close after the failed start and ends the process with exit code 1', async () => {
+      const { app, error } = await failingStart();
+      vi.spyOn(app, 'close').mockRejectedValue(
+        Object.assign(new Error('close failed'), { code: 'ECLOSE' }),
+      );
+      const exit = vi
+        .spyOn(process, 'exit')
+        .mockImplementation(() => undefined as never);
+      const records = captureOutput();
+      const exitCode = process.exitCode;
+
+      try {
+        await reportFailedStart(error, app);
+
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = exitCode;
+      }
+      expect(records()).toEqual([
+        expect.objectContaining({
+          level: 'fatal',
+          message: expect.stringMatching(
+            /^The application failed to start: .*EADDRINUSE/,
+          ),
+        }),
+        expect.objectContaining({
+          level: 'fatal',
+          message: expect.stringMatching(
+            /^The application could not be closed after the failed start: .*ECLOSE/,
+          ),
+        }),
+      ]);
+      expect(exit).toHaveBeenCalledWith(1);
     });
   });
 });
