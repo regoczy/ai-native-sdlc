@@ -1,0 +1,170 @@
+import type { Server } from 'node:http';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { sql } from 'kysely';
+import request from 'supertest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { APP_OPTIONS } from './app';
+import { AppModule } from './app.module';
+import { CollectorScheduler } from './collector/collector.scheduler';
+import { APP_CONFIG } from './config/config.module';
+import { TEST_CONFIG } from './config/testing';
+import { MIGRATIONS, MigrationError } from './db/migrate';
+import { createTestDatabase, type TestDatabase } from './db/testing';
+import { reportFailedStart, startApplication } from './start';
+
+/** All migrations of the application, in the order Kysely applies them. */
+const ALL_MIGRATIONS = Object.keys(MIGRATIONS).sort();
+
+/** Whether the HTTP server of the application accepts connections. */
+function isListening(app: INestApplication): boolean {
+  const server: Server = app.getHttpServer();
+  return server.listening;
+}
+
+/** What the scheduler saw when its start hook ran. */
+interface SchedulerStart {
+  readonly appliedMigrations: string[];
+  readonly serverListening: boolean;
+}
+
+describe('startApplication', () => {
+  const databases: TestDatabase[] = [];
+  const apps: INestApplication[] = [];
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await Promise.all(apps.splice(0).map((app) => app.close()));
+    await Promise.all(databases.splice(0).map((db) => db.destroy()));
+  });
+
+  /** An empty database: Kysely's own tables, and no migration applied. */
+  async function emptyDatabase(): Promise<TestDatabase> {
+    const database = await createTestDatabase({});
+    databases.push(database);
+    return database;
+  }
+
+  /** The names of the migrations applied to the database, in name order. */
+  async function appliedMigrations(database: TestDatabase): Promise<string[]> {
+    const { rows } = await sql<{
+      name: string;
+    }>`select name from kysely_migration order by name`.execute(database.db);
+    return rows.map(({ name }) => name);
+  }
+
+  /**
+   * Creates the application on the database, not yet started, and records
+   * what the database and the server look like when the scheduler starts.
+   */
+  async function createApp(database: TestDatabase): Promise<{
+    app: INestApplication;
+    schedulerStarts: SchedulerStart[];
+  }> {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(APP_CONFIG)
+      .useValue({ ...TEST_CONFIG, databaseUrl: database.url })
+      .compile();
+    const app = moduleRef.createNestApplication({
+      ...APP_OPTIONS,
+      logger: false,
+    });
+    apps.push(app);
+
+    const schedulerStarts: SchedulerStart[] = [];
+    const schedule = CollectorScheduler.prototype.onApplicationBootstrap;
+    vi.spyOn(
+      CollectorScheduler.prototype,
+      'onApplicationBootstrap',
+    ).mockImplementation(async function (this: CollectorScheduler) {
+      // NestJS awaits the hook, so the start waits for this record.
+      schedulerStarts.push({
+        appliedMigrations: await appliedMigrations(database),
+        serverListening: isListening(app),
+      });
+      schedule.call(this);
+    });
+    return { app, schedulerStarts };
+  }
+
+  it('migrates the database before the scheduler starts and the server listens (research.md R20)', async () => {
+    const database = await emptyDatabase();
+    const { app, schedulerStarts } = await createApp(database);
+
+    await startApplication(app, 0);
+
+    expect(schedulerStarts).toEqual([
+      { appliedMigrations: ALL_MIGRATIONS, serverListening: false },
+    ]);
+    await request(app.getHttpServer())
+      .get('/api/health')
+      .expect(200)
+      .expect({ status: 'ok' });
+    expect(await appliedMigrations(database)).toEqual(ALL_MIGRATIONS);
+    // The tables of the migrations exist.
+    await expect(
+      sql`select count(*) from deployment`.execute(database.db),
+    ).resolves.toBeDefined();
+  });
+
+  describe('with a migration that fails', () => {
+    /**
+     * Starts the application on a database where the first migration fails:
+     * a table that it creates exists already.
+     */
+    async function failingStart() {
+      const database = await emptyDatabase();
+      await sql`create table deployment (id integer)`.execute(database.db);
+      const { app, schedulerStarts } = await createApp(database);
+      const error = await startApplication(app, 0).then(
+        () => undefined,
+        (reason: unknown) => reason,
+      );
+      return { app, database, schedulerStarts, error };
+    }
+
+    it('rejects before the scheduler starts and the server listens (research.md R20)', async () => {
+      const { app, database, schedulerStarts, error } = await failingStart();
+
+      expect(error).toBeInstanceOf(MigrationError);
+      expect((error as MigrationError).message).toBe(
+        `Database migration ${ALL_MIGRATIONS[0]} failed`,
+      );
+      expect(schedulerStarts).toEqual([]);
+      expect(isListening(app)).toBe(false);
+      // The migrations run in one transaction, so none is applied.
+      expect(await appliedMigrations(database)).toEqual([]);
+    });
+
+    it('is reported as one JSON record without the database error message, with exit code 1 (FR-023)', async () => {
+      const { error } = await failingStart();
+      const stderr = vi
+        .spyOn(process.stderr, 'write')
+        .mockImplementation(() => true);
+      const stdout = vi
+        .spyOn(process.stdout, 'write')
+        .mockImplementation(() => true);
+      const exitCode = process.exitCode;
+
+      try {
+        reportFailedStart(error);
+
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = exitCode;
+      }
+      expect(stdout).not.toHaveBeenCalled();
+      expect(stderr).toHaveBeenCalledTimes(1);
+      const output = String(stderr.mock.calls[0][0]);
+      const lines = output.trimEnd().split('\n');
+      expect(lines).toHaveLength(1);
+      expect(JSON.parse(lines[0])).toMatchObject({
+        level: 'fatal',
+        context: 'Bootstrap',
+        message: `The application failed to start: MigrationError: Database migration ${ALL_MIGRATIONS[0]} failed; caused by error (code 42P07)`,
+      });
+      // The message of the database error: 'relation "deployment" already exists'.
+      expect(output).not.toContain('already exists');
+    });
+  });
+});

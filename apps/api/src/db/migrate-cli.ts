@@ -8,7 +8,7 @@ import { migrateToLatest } from './migrate';
  * database of `DATABASE_URL` without starting the application.
  *
  * @remarks
- * The application runs the same migrations itself at startup (`main.ts`).
+ * The application runs the same migrations itself at startup (`start.ts`).
  */
 async function run(): Promise<void> {
   const db = createDb(parseConfig(process.env).databaseUrl);
@@ -25,7 +25,7 @@ async function run(): Promise<void> {
 }
 
 run().catch((error: unknown) => {
-  // The same rule as a failed start of the application (main.ts): the message
+  // The same rule as a failed start of the application (start.ts): the message
   // of a configuration or migration error, which names the variable or the
   // migration, and the class and code of the database error behind it. The
   // message of the database error can hold a credential (FR-023).
