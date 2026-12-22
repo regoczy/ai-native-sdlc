@@ -75,4 +75,4 @@ The sign-in is implemented with this ADR (task T096), the guard and the sign-out
 - The discarded access token stays valid at GitHub until GitHub or the user revokes it. Without a scope it reads only what is public.
 - The callback URL of the OAuth App is `<origin of PUBLIC_BASE_URL>/api/auth/callback`.
 - Two sign-ins that are started in one browser share one `state` cookie, so only the later one can finish.
-- An anonymous client can create `auth.login` records by calling the callback. The rate limit of the proxy bounds how many ([research.md R20](../../specs/001-delivery-metrics/research.md#r20-deployment-of-the-application)).
+- An anonymous client can create `auth.login` records by calling the callback, and each such call that carries a `code` and passes the `state` check makes the server send one token request to GitHub with the client ID and the client secret. The `state` check cannot prevent this, because any client can get a `state` from the sign-in. The rate limit of the proxy bounds how many of both ([research.md R20](../../specs/001-delivery-metrics/research.md#r20-deployment-of-the-application)).
