@@ -81,7 +81,7 @@ A revert that cannot be resolved to a stored change is ignored. The revert of on
 deploy-57
 ```
 
-- The collector reads the first match of `deploy-(\d+)` in the text between that heading and the next heading.
+- The collector reads the first match of `deploy-(\d+)` in the text between that heading and the next heading. If the run number of that match is above 2147483647 (the largest the database stores), the value counts as missing.
 - The incident starts when the issue is created and ends when it is closed. A reopened issue is unresolved again.
 
 | Situation | Effect |

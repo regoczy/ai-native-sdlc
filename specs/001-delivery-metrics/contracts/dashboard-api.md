@@ -239,7 +239,7 @@ type CollectionRun = {
   startedAt: string;
   finishedAt: string | null;
   outcome: "running" | "succeeded" | "failed";
-  itemCounts: {
+  itemCounts: {                             // what the run wrote: data-model.md, collection_run.item_counts
     changes: number; aiReviewRounds: number; findings: number;
     deployments: number; incidents: number; scenarios: number;
   } | null;

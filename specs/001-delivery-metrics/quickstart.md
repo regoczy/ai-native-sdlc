@@ -38,6 +38,18 @@ Local `.env` values that matter:
 | `MAINTAINER_GITHUB_USER_IDS`, `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET` | placeholders | Required at startup; nobody can sign in through GitHub with the placeholders |
 | `PRODUCT_NAME`, `GITHUB_REPOSITORY`, `PUBLIC_BASE_URL` | placeholders | Decided before deployment |
 
+## Reading the operational tables
+
+The maintainer page shows the rows of `collection_run`, and no page shows those of `audit_record` ([data-model.md, Operational tables](./data-model.md#operational-tables)). The page and the endpoints of both tables need a maintainer session, but nobody can sign in through GitHub with the placeholders of the table above. This command prints the five latest rows of each table from the Compose database, newest first:
+
+```bash
+docker compose -f deploy/compose.dev.yml exec db psql -U metrics -d metrics \
+  -c "select id, occurred_at, action, actor, outcome, detail from audit_record order by id desc limit 5" \
+  -c "select id, trigger, outcome, finished_at, item_counts, error_summary from collection_run order by id desc limit 5"
+```
+
+For another database, run the two queries against that database.
+
 ## Automated checks
 
 ```bash
@@ -86,14 +98,14 @@ A step that loads a variant and reloads needs a response that the browser has no
    pnpm nx run seed:load -- --variant=stale
    ```
 
-   **Expect**: the same data and a visible staleness warning (`001/US3-AS2`, SC-004).
+   **Expect**: the same values as `base` (V1, and V2 up to step 4), not those of `mixed`, and a visible staleness warning (`001/US3-AS2`, SC-004).
 3. Without signing in, call the refresh endpoint:
 
    ```bash
    curl -i -X POST http://localhost:3000/api/admin/collection-runs
    ```
 
-   **Expect**: `401`, and a new audit record with action `admin.access`, actor `anonymous`, outcome `refused` (`001/US3-AS4`, SC-007).
+   **Expect**: `401`, and a new audit record with action `admin.access`, actor `anonymous`, outcome `refused` (`001/US3-AS4`, SC-007): the first row of `audit_record` that the command of [Reading the operational tables](#reading-the-operational-tables) prints.
 4. Manual refresh by a maintainer, collection failure with rollback, repeated runs, and overlapping runs are checked by the integration tests, which replace GitHub with fixtures:
 
    ```bash
@@ -123,7 +135,7 @@ Needs the GitHub App (read-only, installed on the tracked repository) and its cr
 
 1. Set `COLLECTOR_ENABLED=true`, `GITHUB_REPOSITORY`, `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY`, `AGENT_ACCOUNT_ID`, `AI_REVIEWER_ACCOUNT_ID`, `DEPLOY_WORKFLOW_FILE`, `CI_WORKFLOW_FILE`.
 2. Start the API and wait for the first run (it starts 30 seconds after startup).
-3. **Expect**: one `collection_run` with outcome `succeeded` and plausible item counts; the dashboard shows real values and the time of that run.
+3. **Expect**: one `collection_run` with outcome `succeeded` and plausible item counts, read with the command of [Reading the operational tables](#reading-the-operational-tables) ([data-model.md `collection_run`](./data-model.md#collection_run) says what each count means); the dashboard shows real values and the time of that run.
 4. Restart the API so that a second run happens. **Expect**: identical values (SC-005).
 5. Inspect the API log. **Expect**: no token, key, or `Authorization` header (SC-006).
 
