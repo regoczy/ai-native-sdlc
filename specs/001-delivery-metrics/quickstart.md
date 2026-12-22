@@ -34,7 +34,7 @@ Local `.env` values that matter:
 | `APP_ENV` | `development` | `production` disables the seed tool |
 | `COLLECTOR_ENABLED` | `false` | No scheduled runs and no GitHub credentials needed |
 | `DATABASE_URL` | local Compose database | |
-| `SESSION_SECRET` | a fixed development value | Used by tests to create a maintainer session; refused when `APP_ENV=production` |
+| `SESSION_SECRET` | a fixed development value | Used by tests to create a maintainer session; refused when `APP_ENV=production`, and when the host of `PUBLIC_BASE_URL` is not `localhost`, `127.0.0.1`, or `[::1]` |
 | `MAINTAINER_GITHUB_USER_IDS`, `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET` | placeholders | Required at startup; nobody can sign in through GitHub with the placeholders |
 | `PRODUCT_NAME`, `GITHUB_REPOSITORY`, `PUBLIC_BASE_URL` | placeholders | Decided before deployment |
 

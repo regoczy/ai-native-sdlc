@@ -94,14 +94,57 @@ describe('parseConfig', () => {
 
   it('refuses the public session secret of .env.example in production', () => {
     const { SESSION_SECRET } = readExampleEnv();
-    const error = parseError({ ...VALID_ENV, SESSION_SECRET });
-    expect(error.message).toBe(
-      'Invalid configuration: SESSION_SECRET must not be the value of .env.example in production',
-    );
-    expect(
-      parseConfig({ ...VALID_ENV, APP_ENV: 'development', SESSION_SECRET })
-        .signIn.sessionSecret,
-    ).toBe(SESSION_SECRET);
+    for (const PUBLIC_BASE_URL of [
+      'https://metrics.example.com',
+      'http://localhost:4200',
+    ]) {
+      const error = parseError({
+        ...VALID_ENV,
+        PUBLIC_BASE_URL,
+        SESSION_SECRET,
+      });
+      expect(error.message).toBe(
+        'Invalid configuration: SESSION_SECRET must not be the value of .env.example in production or when PUBLIC_BASE_URL is not on a loopback host',
+      );
+    }
+  });
+
+  it('refuses the public session secret of .env.example in development when the base URL is not on a loopback host', () => {
+    const { SESSION_SECRET } = readExampleEnv();
+    for (const PUBLIC_BASE_URL of [
+      'https://metrics.example.com',
+      'http://192.168.1.20:4200',
+      'http://localhost.example.com:4200',
+      'http://0.0.0.0:4200',
+    ]) {
+      expect(
+        parseError({
+          ...VALID_ENV,
+          APP_ENV: 'development',
+          PUBLIC_BASE_URL,
+          SESSION_SECRET,
+        }).message,
+      ).toContain('SESSION_SECRET must not be the value of .env.example');
+    }
+  });
+
+  it('accepts the public session secret of .env.example in development on a loopback host', () => {
+    const { SESSION_SECRET } = readExampleEnv();
+    for (const PUBLIC_BASE_URL of [
+      'http://localhost:4200',
+      'http://LOCALHOST:4200/metrics/',
+      'http://127.0.0.1:3000',
+      'http://[::1]:4200',
+    ]) {
+      expect(
+        parseConfig({
+          ...VALID_ENV,
+          APP_ENV: 'development',
+          PUBLIC_BASE_URL,
+          SESSION_SECRET,
+        }).signIn.sessionSecret,
+      ).toBe(SESSION_SECRET);
+    }
   });
 
   it('names the public session secret together with the other problems', () => {
