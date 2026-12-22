@@ -40,7 +40,7 @@ Local `.env` values that matter:
 
 ## Reading the operational tables
 
-No page shows the rows of `audit_record` and `collection_run` ([data-model.md, Operational tables](./data-model.md#operational-tables)), and their endpoints need a maintainer session, but nobody can sign in through GitHub with the placeholders of the table above. This command prints the five latest rows of each table from the Compose database, newest first:
+The maintainer page shows the rows of `collection_run`, and no page shows those of `audit_record` ([data-model.md, Operational tables](./data-model.md#operational-tables)). The page and the endpoints of both tables need a maintainer session, but nobody can sign in through GitHub with the placeholders of the table above. This command prints the five latest rows of each table from the Compose database, newest first:
 
 ```bash
 docker compose -f deploy/compose.dev.yml exec db psql -U metrics -d metrics \
