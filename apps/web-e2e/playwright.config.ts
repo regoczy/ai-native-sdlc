@@ -19,6 +19,11 @@ export default defineConfig({
   use: {
     baseURL,
     trace: 'on-first-retry',
+    // The tests prove that the page shows times in UTC, and the runner of CI
+    // is in UTC. A browser in another zone, whose offset is never 0 and not a
+    // whole number of hours, makes a time in the zone of the browser differ
+    // from the expected one, on every machine.
+    timezoneId: 'Asia/Kolkata',
   },
   projects: [
     {

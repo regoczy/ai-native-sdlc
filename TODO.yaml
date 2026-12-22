@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 23
+next_id: 24
 todos:
   - id: TODO-8
     title: The trend of deployment frequency reads as a zigzag because daily counts are drawn as a line
@@ -226,4 +226,36 @@ todos:
       (contracts/dashboard-api.md), so a change of its text may need a change of
       those documents. The summary must still hold no credential and no response
       text (FR-023).
+    logged: 2026-12-22
+  - id: TODO-23
+    title: The unit tests of the web project that check a time in UTC pass with a formatter in local time on a machine in UTC
+    type: improvement
+    status: open
+    severity: low
+    area: web
+    files:
+      - apps/web/project.json
+      - apps/web/src/app/dashboard/utc-time.spec.ts
+      - apps/web/src/app/dashboard/freshness.component.spec.ts
+    finding: >-
+      apps/web/src/app/dashboard/utc-time.spec.ts and
+      freshness.component.spec.ts expect texts such as "Dec 16, 2026, 23:30
+      UTC". The tests of the web project run in Node with the time zone of the
+      machine (the @angular/build:unit-test target with Vitest, no time zone
+      set). The runner of CI is in UTC, so a formatter that leaves out timeZone
+      'UTC' in apps/web/src/app/dashboard/utc-time.ts gives the same text there,
+      and these tests do not notice it in CI. They notice it only on a machine
+      in another zone. The end-to-end tests of the page got a browser zone that
+      is not UTC for the same reason (001/PH5-4).
+    trigger: >-
+      The next change to the test target of the web project, or to the
+      formatting of times on the page.
+    notes: >-
+      Found in the fix of 001/PH5-4 (docs/reviews/001-phase-5-review.md), which
+      names the weakness of the two unit tests. The fix is not one line of
+      configuration: the unit-test builder needs a Vitest configuration
+      (runnerConfig) or a setup file that sets TZ to a zone that is not UTC, for
+      example Asia/Kolkata, before the first Date is used. Check that the
+      configuration reaches the workers of Vitest, and prove it by removing
+      timeZone 'UTC' from utc-time.ts: both tests must then fail.
     logged: 2026-12-22
