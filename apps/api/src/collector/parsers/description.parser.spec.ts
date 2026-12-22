@@ -104,6 +104,15 @@ describe('parseSpecRefs', () => {
   it('returns nothing for a text without references', () => {
     expect(parseSpecRefs('')).toEqual([]);
   });
+
+  it('ignores the ID of a phase review finding (ADR-0008)', () => {
+    // ADR-0008, "Consequences": the ID of a finding starts like a spec ID,
+    // and a change of the pattern must keep it from matching.
+    expect(parseSpecRefs('Fixes 001/PH5-12.')).toEqual([]);
+    expect(parseSpecRefs('Fixes 001/PH5-12 and restores 001/US3.')).toEqual([
+      '001/US3',
+    ]);
+  });
 });
 
 describe('parseFixesChange', () => {
