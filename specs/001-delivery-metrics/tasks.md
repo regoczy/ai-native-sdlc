@@ -281,7 +281,7 @@ T100 to T102 belong to the freshness batch, and T103 to T105 belong to the maint
 - [X] T104 [P] [US3] Add the integration test `001/US3-AS4 refuses and records administrative attempts without a session` in `apps/api/src/admin/us3-as4-refused-attempt.integration.spec.ts`: every maintainer endpoint, including `POST /api/auth/logout`, answers `401` without a session, with an expired session, and with a session signed by another secret; a `POST` with a wrong `Origin` answers `403`; no run starts; and the number of new audit records with outcome `refused` equals the number of attempts (SC-007)
 - [X] T105 [P] [US3] Add the end-to-end test of the maintainer page in `apps/web-e2e/src/us3-maintainer-page.spec.ts`: without a session the page offers the sign-in; with a session cookie created from the test environment's session secret it shows the refresh button and the seeded runs (research.md R19)
 
-**Checkpoint**: quickstart.md V3 passes. With credentials in `.env`, quickstart.md V6 can be run against the real repository.
+**Checkpoint**: quickstart.md V3 passes. With credentials in `.env`, quickstart.md V6 can be run against the real repository once T111 has created the deploy workflow.
 
 ---
 
