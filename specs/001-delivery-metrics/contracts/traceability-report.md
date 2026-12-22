@@ -79,4 +79,4 @@ The collector takes the latest successful run of the CI workflow on main (push e
 
 The dashboard shows the commit and time of the snapshot next to the coverage value. Test names are shown as plain text.
 
-The archive is read in memory. Only the entry named `traceability-report.json` is used, and nothing is written to disk.
+The archive is read in memory. Only the entry named `traceability-report.json` is used, and nothing is written to disk. An artifact whose archive GitHub lists as larger than the maximum file size plus 4 KB for the structure of the zip archive is not downloaded, and an entry whose compressed size is larger than that is not decompressed. Both count as an invalid file.
