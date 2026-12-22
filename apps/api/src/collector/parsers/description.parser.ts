@@ -9,17 +9,11 @@ import type { ChangeFixLinkTable } from '../../db/tables';
  */
 export const MAX_MARKER_TEXT_LENGTH = 100_000;
 
-/**
- * An HTML comment: `<!--` up to the first following `-->`.
- *
- * @remarks
- * An unclosed `<!--` is not a comment and is left in the text
- * (contracts/repository-conventions.md, "General rules"). Comments are removed
- * in one pass, as GitHub renders them: the text on the two sides of a comment
- * joins, and may then contain a `<!--` that GitHub shows as text. The result
- * is only matched against markers, never rendered.
- */
-const HTML_COMMENT = /<!--[\s\S]*?-->/g;
+/** The start of an HTML comment. */
+const COMMENT_START = '<!--';
+
+/** The end of an HTML comment. */
+const COMMENT_END = '-->';
 
 /** A spec reference; case-sensitive (contracts/repository-conventions.md, "Spec references"). */
 const SPEC_REF = /\b\d{3}\/(?:US\d+(?:-AS\d+)?|FR-\d{3}|SC-\d{3})\b/g;
@@ -71,7 +65,43 @@ export function prepareDescription(body: string | null | undefined): string {
   if (!body) {
     return '';
   }
-  return body.slice(0, MAX_MARKER_TEXT_LENGTH).replace(HTML_COMMENT, '');
+  return removeHtmlComments(body.slice(0, MAX_MARKER_TEXT_LENGTH));
+}
+
+/**
+ * Removes the HTML comments of a text: each `<!--` up to the first following
+ * `-->`.
+ *
+ * @remarks
+ * An unclosed `<!--` is not a comment and is left in the text
+ * (contracts/repository-conventions.md, "General rules"). Comments are removed
+ * in one pass, as GitHub renders them: the text on the two sides of a comment
+ * joins, and may then contain a `<!--` that GitHub shows as text. The result
+ * is only matched against markers, never rendered.
+ *
+ * The text is read once from start to end, so the time grows linearly with its
+ * length. The scan stops at the first `<!--` that has no `-->` after it,
+ * because no later `<!--` has one either.
+ *
+ * @param text - The text, already cut at the length limit.
+ * @returns The text without its comments.
+ */
+function removeHtmlComments(text: string): string {
+  let result = '';
+  let position = 0;
+  for (;;) {
+    const start = text.indexOf(COMMENT_START, position);
+    if (start === -1) {
+      break;
+    }
+    const end = text.indexOf(COMMENT_END, start + COMMENT_START.length);
+    if (end === -1) {
+      break;
+    }
+    result += text.slice(position, start);
+    position = end + COMMENT_END.length;
+  }
+  return result + text.slice(position);
 }
 
 /**
