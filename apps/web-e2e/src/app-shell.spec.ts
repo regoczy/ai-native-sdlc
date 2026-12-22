@@ -37,3 +37,31 @@ test('shows the configured product name, the repository, and the UTC statement i
   );
   await expect(header).toContainText('All times are in UTC.');
 });
+
+test.describe('on a wide screen', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  test('places the UTC statement at the right end of the header line', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const header = page.getByRole('banner');
+    await expect(header).toContainText(
+      `Repository: ${configured('GITHUB_REPOSITORY')}`,
+    );
+
+    const statement = header.getByText('All times are in UTC.', {
+      exact: true,
+    });
+    const statementRight = await statement.evaluate(
+      (element) => element.getBoundingClientRect().right,
+    );
+    const contentRight = await header.evaluate(
+      (element) =>
+        element.getBoundingClientRect().right -
+        parseFloat(getComputedStyle(element).paddingRight),
+    );
+
+    expect(Math.abs(contentRight - statementRight)).toBeLessThan(1);
+  });
+});

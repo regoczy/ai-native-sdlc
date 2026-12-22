@@ -65,7 +65,8 @@ body {
   font-family: ui-monospace, monospace;
 }
 
-.page-header__timezone {
+/* Wins over the margin of the header paragraphs. */
+.page-header .page-header__timezone {
   margin-left: auto;
   color: var(--color-text-muted);
 }

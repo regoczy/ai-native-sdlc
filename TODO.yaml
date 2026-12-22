@@ -202,29 +202,6 @@ todos:
       workflow file from the default branch and the pull request reaches it as
       data. The change needs an ADR of its own.
     logged: 2026-12-19
-  - id: TODO-19
-    title: The UTC statement in the page header is not aligned to the right as its style asks
-    type: bug
-    status: open
-    severity: low
-    area: web
-    files:
-      - apps/web/src/styles.css
-    finding: >-
-      .page-header__timezone sets "margin-left: auto" to push "All times are in
-      UTC." to the right end of the header line, but the rule ".page-header p"
-      sets "margin: 0" with a higher specificity and wins. On a wide screen the
-      statement stands directly after the repository name, and the declaration
-      has no effect.
-    trigger: >-
-      The next change to the page header, or the checkpoint of phase 5 at the
-      latest.
-    notes: >-
-      Noticed in T091 in a screenshot of the dashboard; it came with the page
-      shell (T037, pull request #60). Direction: raise the specificity of the
-      timezone rule, as the staleness warning in the same header does, or remove
-      the declaration if the current position is preferred.
-    logged: 2026-12-21
   - id: TODO-20
     title: The dashboard queries use the deprecated array form of orderBy
     type: improvement
