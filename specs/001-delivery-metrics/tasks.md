@@ -24,7 +24,7 @@ description: "Task list for spec 001: Delivery and AI-Workflow Metrics Dashboard
 These rules apply to every task:
 
 - **One task is one small pull request** (Principle II). The pull request description references the spec IDs the task names, in the form `001/US1` or `001/FR-003`, and carries the AI-assistance marker.
-- **From T091 on, a task belongs to a batch** ([ADR-0010](../../docs/adr/0010-batch-level-human-review.md)). The pull request of the task goes into the branch of its batch and merges there on the CI gates and the AI review alone. The batch reaches `main` in one pull request, which a human reviews, approves, and merges. The section [Batches](#batches) names the batches. A task that is in no batch goes to `main` in a pull request of its own, which a human reviews, as T001 to T090 did.
+- **From T091 on, a task belongs to a batch** ([ADR-0010](../../docs/adr/0010-batch-level-human-review.md)). The pull request of the task goes into the branch of its batch and merges there on the CI gates and the AI review alone. The batch reaches `main` in one pull request, which a human reviews, approves, and merges. The section [Batches](#batches) names the batches. A task that is in no batch goes to `main` in a pull request of its own, which a human reviews, as T001 to T090 did and as T130 does.
 - **Unit tests travel with the code.** A task that adds code also adds the unit or integration tests for that code in the same pull request.
 - **Scenario tests come right after the code they prove.** Every pull request must pass the CI gates (Principle V), so a failing test cannot be merged ahead of its implementation. The scenario test tasks therefore sit at the end of each story phase. This replaces the "write tests first" order of the task template. A batch holds the scenario tests of the code it adds, so the human who reviews the batch sees the code together with its proof.
 - **Every pull request gets an AI review in CI before it is merged.** The AI review workflow (T025) submits one GitHub review with a result block on every revision. Its findings are fixed or answered with a written reason before a human approves a pull request into `main`, and before the pull request of a task merges into the branch of its batch (constitution, "Development Workflow and Quality Gates"). A review run locally in an agent session does not replace it: only the GitHub review counts as a review round for the metrics. The dashboard counts the rounds of pull requests into `main` only, so the rounds on the pull request of a task in a batch are not counted (ADR-0010, "Consequences"). Pull requests merged before T025 exists are counted by the dashboard as "changes without an AI review".
@@ -44,6 +44,7 @@ From T091 on, the tasks reach `main` in batches ([ADR-0010](../../docs/adr/0010-
 - **The tasks of a batch run one after the other**, in the order of the table, also those marked [P]. The order of the table keeps the dependencies of [Order within the phases](#order-within-the-phases).
 - **The freshness batch runs first.** It is the smaller one, and it is the first batch of workflow `v3`.
 - **Phase 5 keeps its phase review.** More than one pull request into `main` closes its checkpoint: the pull requests of T072 to T090 and the two batches (ADR-0010, "Phase review").
+- **T130 is in no batch.** It brings code that is on `main` to a change of the spec that went to `main` in a pull request of its own, so it goes to `main` in a pull request of its own too.
 - **The tasks of phases 6 to 8 are in no batch yet.** A batch is added to the table before its first task starts. A task that stays outside a batch goes to `main` in a pull request of its own.
 
 ## Preconditions
@@ -500,7 +501,7 @@ The workflow producers decide when real data starts to exist: every pull request
 
 ## Notes
 
-- 129 tasks: 8 setup, 17 foundational, 23 for US1, 23 for US2, 34 for US3, 9 for the workflow producers, 7 for the release, 8 for US4 (optional).
+- 130 tasks: 8 setup, 17 foundational, 23 for US1, 23 for US2, 35 for US3, 9 for the workflow producers, 7 for the release, 8 for US4 (optional).
 - T120 and T121 are validation tasks. They are the only tasks that may end without a pull request.
 - A human approves every merge to `main` and every production deployment (Principle III). T121 cannot be completed by an agent alone.
 - If a task turns out to need a behavior that the spec does not describe, change the spec first (Principle I).
