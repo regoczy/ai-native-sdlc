@@ -2,7 +2,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { ConfigError, parseConfig } from './config';
+import { ConfigError, listenHost, parseConfig } from './config';
 
 // A key made for the test run, so that no key is stored in the repository.
 const PRIVATE_KEY = generateKeyPairSync('rsa', {
@@ -358,5 +358,21 @@ describe('parseConfig', () => {
     expect(error.message).not.toContain('PRIVATE KEY');
     expect(error.message).not.toContain('123456');
     expect(error.message).not.toContain('Ov23li');
+  });
+});
+
+describe('listenHost', () => {
+  it('gives the loopback interface for the session secret of .env.example', () => {
+    const config = parseConfig({
+      ...VALID_ENV,
+      APP_ENV: 'development',
+      PUBLIC_BASE_URL: 'http://localhost:4200',
+      SESSION_SECRET: readExampleEnv()['SESSION_SECRET'],
+    });
+    expect(listenHost(config)).toBe('127.0.0.1');
+  });
+
+  it('gives every interface for a session secret of its own', () => {
+    expect(listenHost(parseConfig(VALID_ENV))).toBeUndefined();
   });
 });

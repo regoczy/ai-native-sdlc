@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { parseEnv } from 'node:util';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { sql } from 'kysely';
@@ -20,6 +23,22 @@ const ALL_MIGRATIONS = Object.keys(MIGRATIONS).sort();
 function isListening(app: INestApplication): boolean {
   const server: Server = app.getHttpServer();
   return server.listening;
+}
+
+/** The address the HTTP server of the application listens on. */
+function listeningAddress(app: INestApplication): string {
+  const server: Server = app.getHttpServer();
+  return (server.address() as AddressInfo).address;
+}
+
+/** The public session secret of `.env.example`. */
+function exampleSessionSecret(): string {
+  const exampleFile = new URL('../../../.env.example', import.meta.url);
+  const secret = parseEnv(readFileSync(exampleFile, 'utf8'))['SESSION_SECRET'];
+  if (!secret) {
+    throw new Error('.env.example has no SESSION_SECRET.');
+  }
+  return secret;
 }
 
 /** What the scheduler saw when its start hook ran. */
@@ -57,13 +76,20 @@ describe('startApplication', () => {
    * Creates the application on the database, not yet started, and records
    * what the database and the server look like when the scheduler starts.
    */
-  async function createApp(database: TestDatabase): Promise<{
+  async function createApp(
+    database: TestDatabase,
+    sessionSecret = TEST_CONFIG.signIn.sessionSecret,
+  ): Promise<{
     app: INestApplication;
     schedulerStarts: SchedulerStart[];
   }> {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(APP_CONFIG)
-      .useValue({ ...TEST_CONFIG, databaseUrl: database.url })
+      .useValue({
+        ...TEST_CONFIG,
+        databaseUrl: database.url,
+        signIn: { ...TEST_CONFIG.signIn, sessionSecret },
+      })
       .compile();
     const app = moduleRef.createNestApplication({
       ...APP_OPTIONS,
@@ -105,6 +131,26 @@ describe('startApplication', () => {
     await expect(
       sql`select count(*) from deployment`.execute(database.db),
     ).resolves.toBeDefined();
+  });
+
+  it('listens on every interface with a session secret of its own', async () => {
+    const { app } = await createApp(await emptyDatabase());
+
+    await startApplication(app, 0);
+
+    expect(['::', '0.0.0.0']).toContain(listeningAddress(app));
+  });
+
+  it('listens only on the loopback interface with the session secret of .env.example', async () => {
+    const { app } = await createApp(
+      await emptyDatabase(),
+      exampleSessionSecret(),
+    );
+
+    await startApplication(app, 0);
+
+    expect(listeningAddress(app)).toBe('127.0.0.1');
+    await request(app.getHttpServer()).get('/api/health').expect(200);
   });
 
   describe('with a migration that fails', () => {
