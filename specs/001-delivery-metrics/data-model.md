@@ -185,7 +185,7 @@ One row (`id = 1`).
 | `started_at` | timestamptz | no | |
 | `finished_at` | timestamptz | yes | Null while running. |
 | `outcome` | text | no | `running`, `succeeded`, or `failed`. |
-| `item_counts` | jsonb | yes | For a succeeded run: `{ "changes", "aiReviewRounds", "findings", "deployments", "incidents", "scenarios" }`. |
+| `item_counts` | jsonb | yes | For a succeeded run: `{ "changes", "aiReviewRounds", "findings", "deployments", "incidents", "scenarios" }`. Each count is the number of items of its kind that the run wrote ([write strategy](#write-strategy-of-a-collection-run)): every change of the horizon with its rounds and findings, and every incident of the horizon, because each run writes them again; only the deployments that were new or whose record became readable; and the scenarios only of a newer report that the run read. `deployments` and `scenarios` are therefore 0 for a run that found nothing new. |
 | `error_summary` | text | yes | For a failed run: error class and a short message. Never a token, header, or response body. |
 
 State transitions:
