@@ -380,6 +380,41 @@ describe('writeChangesAndIncidents', () => {
       expect(await storedLinks()).toEqual([]);
     });
 
+    it('resolves each of many reverted commits as a single comparison would', async () => {
+      // 200 stored changes; changes 1 and 2 share their first 7 characters.
+      const stored = Array.from({ length: 200 }, (_, index) =>
+        change(index + 1, {
+          row: {
+            merge_commit_sha: (index < 2 ? 'abcdef0' : '')
+              .concat(`${index + 1}`)
+              .padEnd(40, 'b'),
+          },
+        }),
+      );
+      const mergeCommit150 = stored[149].row.merge_commit_sha;
+      const shas = [
+        // Every length of the merge commit of change 150: one link.
+        ...Array.from({ length: 34 }, (_, index) =>
+          mergeCommit150.slice(0, 7 + index),
+        ),
+        // The shared beginning: no link; one character more: change 2.
+        'abcdef0',
+        'abcdef02',
+        // 20,000 commits that are no stored merge commit.
+        ...Array.from({ length: 20_000 }, (_, index) =>
+          `f${index.toString(16)}`.padEnd(40, 'f'),
+        ),
+      ];
+      await write({
+        changes: [...stored, change(201, { revertedShas: shas })],
+      });
+
+      expect(await storedLinks()).toEqual([
+        { fixing_pr_number: 201, fixed_pr_number: 2, kind: 'revert' },
+        { fixing_pr_number: 201, fixed_pr_number: 150, kind: 'revert' },
+      ]);
+    });
+
     it('stores a revert named in the description and in a commit once', async () => {
       await write({
         changes: [

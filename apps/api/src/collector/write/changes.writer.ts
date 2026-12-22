@@ -187,13 +187,60 @@ async function replaceFixLinks(
     .selectFrom('change')
     .select(['pr_number', 'merge_commit_sha'])
     .execute();
-  const mergeCommits = new Map(
-    stored.map((row) => [row.pr_number, row.merge_commit_sha]),
-  );
+  const mergeCommits = indexMergeCommits(stored);
   const links = changes.flatMap((change) => toFixLinks(change, mergeCommits));
   for (const batch of batches(links)) {
     await trx.insertInto('change_fix_link').values(batch).execute();
   }
+}
+
+/**
+ * Length of the shortest SHA that a revert message can name
+ * (contracts/repository-conventions.md, "Follow-up fix: reverts").
+ */
+const SHORTEST_REVERTED_SHA = 7;
+
+/** The merge commits of the stored changes, indexed for the fix links. */
+interface MergeCommitIndex {
+  /** The numbers of all stored changes. */
+  readonly prNumbers: ReadonlySet<number>;
+  /**
+   * The changes by the first {@link SHORTEST_REVERTED_SHA} characters of their
+   * merge commit, each with its number and its merge commit.
+   */
+  readonly byPrefix: ReadonlyMap<
+    string,
+    readonly (readonly [number, string])[]
+  >;
+}
+
+/**
+ * Indexes the merge commits of the stored changes.
+ *
+ * @remarks
+ * A reverted SHA is looked up by its first characters, so the time of a
+ * lookup does not grow with the number of stored changes.
+ *
+ * @param stored - The number and the merge commit of every stored change.
+ * @returns The index.
+ */
+function indexMergeCommits(
+  stored: readonly { pr_number: number; merge_commit_sha: string }[],
+): MergeCommitIndex {
+  const byPrefix = new Map<string, (readonly [number, string])[]>();
+  for (const { pr_number, merge_commit_sha } of stored) {
+    const prefix = merge_commit_sha.slice(0, SHORTEST_REVERTED_SHA);
+    const entries = byPrefix.get(prefix);
+    if (entries) {
+      entries.push([pr_number, merge_commit_sha]);
+    } else {
+      byPrefix.set(prefix, [[pr_number, merge_commit_sha]]);
+    }
+  }
+  return {
+    prNumbers: new Set(stored.map(({ pr_number }) => pr_number)),
+    byPrefix,
+  };
 }
 
 /**
@@ -206,23 +253,26 @@ async function replaceFixLinks(
  * a revert named both in the description and in a commit is one link.
  *
  * @param change - The fixing change.
- * @param mergeCommits - The merge commits of all stored changes, by number.
+ * @param mergeCommits - The merge commits of all stored changes.
  */
 function toFixLinks(
   { row, fixLinks, revertedShas }: FetchedChange,
-  mergeCommits: ReadonlyMap<number, string>,
+  mergeCommits: MergeCommitIndex,
 ): ChangeFixLinkRow[] {
   const fixed = new Set<number>();
   const reverted = new Set<number>();
   for (const { fixedPrNumber, kind } of fixLinks) {
     if (kind === 'fixes_change') {
       fixed.add(fixedPrNumber);
-    } else if (mergeCommits.has(fixedPrNumber)) {
+    } else if (mergeCommits.prNumbers.has(fixedPrNumber)) {
       reverted.add(fixedPrNumber);
     }
   }
   for (const revertedSha of revertedShas) {
-    const matches = [...mergeCommits].filter(([, mergeCommit]) =>
+    const candidates =
+      mergeCommits.byPrefix.get(revertedSha.slice(0, SHORTEST_REVERTED_SHA)) ??
+      [];
+    const matches = candidates.filter(([, mergeCommit]) =>
       mergeCommit.startsWith(revertedSha),
     );
     // A shortened SHA that fits several changes does not say which one is meant.
