@@ -119,7 +119,7 @@ pnpm nx test repo-ci            # producers create documents that pass the same 
 
 ### V6. Collection against the real repository
 
-Needs the GitHub App (read-only, installed on the tracked repository) and its credentials in `.env`. Do this against a database that holds no seed data.
+Needs the GitHub App (read-only, installed on the tracked repository) and its credentials in `.env`, and the deploy workflow that `DEPLOY_WORKFLOW_FILE` names, which task T111 of [tasks.md](./tasks.md) creates. Every run lists the runs of that workflow after it has fetched changes, reviews, and incidents; before the workflow exists, GitHub answers that request with `404` and the run fails. Do this against a database that holds no seed data.
 
 1. Set `COLLECTOR_ENABLED=true`, `GITHUB_REPOSITORY`, `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY`, `AGENT_ACCOUNT_ID`, `AI_REVIEWER_ACCOUNT_ID`, `DEPLOY_WORKFLOW_FILE`, `CI_WORKFLOW_FILE`.
 2. Start the API and wait for the first run (it starts 30 seconds after startup).

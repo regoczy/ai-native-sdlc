@@ -268,40 +268,6 @@ todos:
       Noticed in T101 in the output of the integration test. Direction: one
       orderBy call for each column.
     logged: 2026-12-21
-  - id: TODO-21
-    title: The phase 5 checkpoint and quickstart.md V6 do not say that V6 needs the deploy workflow to exist
-    type: bug
-    status: open
-    severity: low
-    area: docs
-    files:
-      - specs/001-delivery-metrics/tasks.md
-      - specs/001-delivery-metrics/quickstart.md
-    finding: >-
-      The checkpoint of phase 5 in tasks.md says "With credentials in `.env`,
-      quickstart.md V6 can be run against the real repository.", and V6 in
-      quickstart.md lists only the GitHub App, its credentials and the
-      variables. Every run of the collector also lists the runs of the deploy
-      workflow named by DEPLOY_WORKFLOW_FILE
-      (apps/api/src/collector/fetch/deployments.fetcher.ts, listSuccessfulRuns),
-      and that workflow does not exist until T111 creates
-      .github/workflows/deploy.yml in phase 6. Before T111, every run of V6
-      fetches changes, reviews and incidents for minutes and then fails with
-      "GitHub answered a request with status 404". The claim of the checkpoint
-      does not hold, and V6 gives no hint why it fails.
-    trigger: >-
-      Before quickstart.md V6 is run against the real repository, or with T111,
-      whichever comes first.
-    notes: >-
-      Found while running quickstart.md V6 on 2026-12-22. The maintainer decided
-      that the behavior stays: a wrong or missing deploy workflow fails the run
-      loudly instead of showing zero deployments, and V6 is run after T111.
-      Direction: name the deploy workflow as a precondition of V6 in
-      quickstart.md, and say in the checkpoint of phase 5 that V6 runs once T111
-      has created the workflow. As a bug entry, it is fixed before the
-      checkpoint of phase 5 is passed, or the maintainer sets it to wontfix
-      (AGENTS.md "Out-of-scope findings").
-    logged: 2026-12-22
   - id: TODO-22
     title: The summary of a failed GitHub request does not say which request or step failed
     type: improvement
