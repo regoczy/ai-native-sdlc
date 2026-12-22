@@ -54,7 +54,7 @@ A finding ID has the form `001/PH5-1`: spec 001, the review that closes the chec
 
 One finding is wrong behavior of the application, in a failure that is rare: 001/PH5-1. The others are about what the seed data and the tests prove (001/PH5-2, 001/PH5-4, 001/PH5-6), about documents (001/PH5-3, 001/PH5-5), and about how the pull requests of this repository are read as data (001/PH5-7). The collection run, the sign-in, the guard, and the audit records do what the spec and the contracts describe: three independent readings of that code and the requests of this review to the running API found no deviation.
 
-The maintainer decided on 2026-12-22: all seven findings are fixed now. The maintainer also decided that TODO-14 and TODO-11 are fixed at this checkpoint; see [Entries of TODO.yaml at this checkpoint](#entries-of-todoyaml-at-this-checkpoint). The section [Hand-over to the fixing session](#hand-over-to-the-fixing-session) lists the eight pull requests. For 001/PH5-7 the decision is "fix"; the choice between its two directions is still open.
+The maintainer decided on 2026-12-22: all seven findings are fixed now. The maintainer also decided that TODO-14 and TODO-11 are fixed at this checkpoint; see [Entries of TODO.yaml at this checkpoint](#entries-of-todoyaml-at-this-checkpoint). The section [Hand-over to the fixing session](#hand-over-to-the-fixing-session) lists the nine pull requests. For 001/PH5-7 the decision is "fix"; the choice between its two directions is still open.
 
 Security findings reported to the maintainer: 5. They are not described here. Two notes on hardening that are no weakness of a correctly configured deployment were told to the maintainer in the same way.
 
@@ -173,30 +173,28 @@ For TODO-11 the fix must not weaken a gate (AGENTS.md, "Do not weaken a gate"): 
 
 ## Hand-over to the fixing session
 
-The security findings that were reported to the maintainer are fixed first and before other work (AGENTS.md, "Questions"); they are not part of this hand-over. The pull request of this report is merged before the pull requests below, because they work from it. The pull requests do not depend on each other, except that pull requests 3 and 7 follow the sentences of pull request 1.
+The security findings that were reported to the maintainer are fixed first and before other work (AGENTS.md, "Questions"); they are not part of this hand-over. The pull request of this report is merged before the pull requests below, because they work from it. The pull requests do not depend on each other, except that pull request 3 follows the sentence of data-model.md in pull request 1, and pull request 8 follows pull request 7.
 
 | Pull request | Fixes | Content | Markers in the description |
 |---|---|---|---|
-| 1 | 001/PH5-3, 001/PH5-5, the sentence of 001/PH5-2, and the change of the spec for TODO-14 | `quickstart.md`: the command that reads `audit_record` and `collection_run`, and the wording of step 2 of V3; repository-conventions.md "Incident": the limit of the run number, and what happens to a stored incident whose issue GitHub no longer returns; data-model.md: what each count of `collection_run.item_counts` means, the write strategy for such an incident, and whether a stored deployment stays when GitHub no longer lists its run | `Fixes-change: #127` for 001/PH5-5, open to judgement |
+| 1 | 001/PH5-3, 001/PH5-5, and the sentence of 001/PH5-2 | `quickstart.md`: the command that reads `audit_record` and `collection_run`, and the wording of step 2 of V3; repository-conventions.md "Incident": the limit of the run number; data-model.md `collection_run.item_counts`: what each count means | `Fixes-change: #127` for 001/PH5-5, open to judgement |
 | 2 | 001/PH5-1 | The failure path of the start closes the application or ends the process; the TSDoc; a case in `start.integration.spec.ts` | `Fixes-change: #138` |
 | 3 | 001/PH5-2 | The counts of the last seeded run as the collector would record them, with `base.spec.ts`, the README of the golden dataset, and `us3-maintainer-page.spec.ts` | `Fixes-change: #167`, open to judgement |
 | 4 | 001/PH5-4 | A `timezoneId` that is not UTC for both projects of `playwright.config.ts` | `Fixes-change: #152` |
 | 5 | 001/PH5-6 | The test case for the ID of a phase review finding | `Fixes-change: #125`, open to judgement |
 | 6 | 001/PH5-7 | The direction that the maintainer chooses. A change of AGENTS.md is approved by the maintainer on GitHub like every change of that file | none |
-| 7 | TODO-14 | The collector removes a stored incident whose issue GitHub no longer returns, as pull request 1 defines it, with its tests; `offscope resolve TODO-14` | The spec ID of the requirement that pull request 1 names for the rule, if it restores or adds a behavior of the spec; no `Fixes-change:` line, because the spec did not describe the case |
-| 8 | TODO-11 | The cause of the failing first end-to-end run and its fix with `offscope resolve TODO-11`, or what was tried and a new trigger (see [Entries of TODO.yaml at this checkpoint](#entries-of-todoyaml-at-this-checkpoint)) | No `Fixes-change:` line while the cause is not known |
-
-Pull request 1 can be split in two if the maintainer wants the change of the spec for TODO-14 apart from the fixes of documents: a change of behavior is approved on its own more easily than between three corrections. The fixing session asks before it opens it.
+| 7 | TODO-14, the change of the spec | repository-conventions.md "Incident" and data-model.md (the write strategy): what happens to a stored incident whose issue GitHub no longer returns, and whether a stored deployment stays when GitHub no longer lists its run. A change of the spec goes to `main` in a pull request of its own, and a human approves it before code builds on it (AGENTS.md, "Unplanned work"). It does not resolve the entry | none |
+| 8 | TODO-14, the code | The collector removes a stored incident whose issue GitHub no longer returns, as pull request 7 defines it, with its tests; `offscope resolve TODO-14` | The spec ID that the changed documents name for the rule, if the change adds a behavior of the spec; no `Fixes-change:` line, because the spec did not describe the case |
+| 9 | TODO-11 | The cause of the failing first end-to-end run and its fix with `offscope resolve TODO-11`, or what was tried and a new trigger (see [Entries of TODO.yaml at this checkpoint](#entries-of-todoyaml-at-this-checkpoint)) | No `Fixes-change:` line while the cause is not known |
 
 For every pull request:
 
-- The description names the ID of the finding or of the entry. Pull requests 1 to 6 and 8 restore no behavior that the spec describes, so each says that it implements no spec ID (AGENTS.md, "Phase review"), and it writes no text in the form of a spec ID (001/PH5-7).
+- The description names the ID of the finding or of the entry. Pull requests 1 to 7 and 9 restore no behavior that the spec describes, so each says that it implements no spec ID (AGENTS.md, "Phase review"), and it writes no text in the form of a spec ID (001/PH5-7).
 - The `Fixes-change:` lines decide which changes the follow-up fix rate counts as fixed. They are the proposal of this review; the maintainer may strike a line. A problem that a task of a batch introduced gets the number of the batch pull request.
 - The phase is closed, so the fixes are in no batch: each goes to `main` in a pull request of its own, which a human reviews.
-- Pull request 1 is the shared pull request for documents. It changes documents of spec 001, so the human who approves it approves the sentences before pull requests 3 and 7 build on them.
-
-- Pull requests 7 and 8 delete an entry of `TODO.yaml`; the one that merges later is rebased.
-- What "GitHub no longer returns" means for TODO-14 is part of the change of the spec: an issue that was deleted answers differently from one that was transferred, and the fetch of incidents lists by label and by update time, so a stored incident that is missing from the list is not yet one that is gone.
+- Pull request 1 is the shared pull request for the fixes of the review that change only documents (AGENTS.md, "Phase review"). It holds no part of an entry of `TODO.yaml`: an entry is fixed in a pull request of its own. The human who approves it approves the sentence of data-model.md before pull request 3 builds on it.
+- Pull requests 8 and 9 delete an entry of `TODO.yaml`; the one that merges later is rebased.
+- What "GitHub no longer returns" means for TODO-14 is part of pull request 7: an issue that was deleted answers differently from one that was transferred, and the fetch of incidents lists by label and by update time, so a stored incident that is missing from the list is not yet one that is gone.
 
 After the pull requests of this hand-over and the fixes of the security findings are merged, the checkpoint of phase 5 has no open item of this review.
 
