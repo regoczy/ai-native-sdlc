@@ -1,0 +1,19 @@
+name: Incident
+description: Report a failure in production that a deployment caused.
+labels:
+  - incident
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The incident starts when this issue is created and ends when it is closed. Reopen the issue if the failure comes back.
+
+        Name the deployment that caused the failure by its deployment ID, `deploy-<run number>`. The run summary of the deploy workflow shows it.
+  - type: input
+    id: caused-by-deployment
+    attributes:
+      label: Caused by deployment
+      description: The deployment ID, in the form `deploy-<run number>`.
+      placeholder: deploy-57
+    validations:
+      required: true
