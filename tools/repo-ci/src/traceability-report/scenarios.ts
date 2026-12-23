@@ -23,8 +23,23 @@ const ACCEPTANCE_SCENARIOS_LINE = '**Acceptance Scenarios**:';
 /** An item of a numbered list at the start of a line, such as `3. **Given** …`. */
 const NUMBERED_ITEM_PATTERN = /^\d+[.)] /;
 
-/** The start or the end of a fenced code block. */
-const CODE_FENCE_PATTERN = /^ {0,3}(```|~~~)/;
+/**
+ * A line that can open or close a fenced code block: its indentation, its
+ * fence of three or more backticks or tildes, and the rest of the line.
+ *
+ * @remarks
+ * Any indentation is accepted, so that a fence inside an item of a list is
+ * recognized too.
+ */
+const CODE_FENCE_PATTERN = /^(\s*)(`{3,}|~{3,})(.*)$/;
+
+/** The fence that opened the code block a line is in. */
+interface OpenFence {
+  /** The fence character: a backtick or a tilde. */
+  character: string;
+  /** The number of fence characters of the opening line. */
+  length: number;
+}
 
 /**
  * A scenario ID as a whole token of a test name.
@@ -55,7 +70,11 @@ export interface ScenarioMatch {
  * list (contracts/traceability-report.md, "How the producer builds it"). The
  * story ends at the next heading of level 1 to 3. The list ends at the first
  * line that is neither blank, nor an item, nor an indented continuation of an
- * item. Lines inside a fenced code block are not read.
+ * item. Lines inside a fenced code block are not read. A fenced code block is
+ * closed only by a fence of the same character that is at least as long as
+ * its opening fence and has nothing after it. A backtick fence with another
+ * backtick after it opens no block. An indented fence is part of the item
+ * before it and does not end the list.
  *
  * @param spec - The three-digit prefix of the spec directory, such as `001`.
  * @param content - The Markdown of the spec's `spec.md`.
@@ -66,15 +85,29 @@ export function extractScenarioIds(spec: string, content: string): string[] {
   let story: string | undefined;
   let inList = false;
   let position = 0;
-  let inFence = false;
+  let fence: OpenFence | undefined;
 
   for (const line of content.split(/\r?\n/)) {
-    if (CODE_FENCE_PATTERN.test(line)) {
-      inFence = !inFence;
-      inList = false;
+    const fenceLine = CODE_FENCE_PATTERN.exec(line);
+    if (fence !== undefined) {
+      if (
+        fenceLine !== null &&
+        fenceLine[2][0] === fence.character &&
+        fenceLine[2].length >= fence.length &&
+        fenceLine[3].trim() === ''
+      ) {
+        fence = undefined;
+      }
       continue;
     }
-    if (inFence) {
+    if (
+      fenceLine !== null &&
+      !(fenceLine[2][0] === '`' && fenceLine[3].includes('`'))
+    ) {
+      fence = { character: fenceLine[2][0], length: fenceLine[2].length };
+      if (fenceLine[1] === '') {
+        inList = false;
+      }
       continue;
     }
 

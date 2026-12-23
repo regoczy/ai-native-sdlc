@@ -139,6 +139,63 @@ describe('extractScenarioIds', () => {
     expect(extractScenarioIds('001', content)).toEqual(['001/US1-AS1']);
   });
 
+  it('keeps the list across a code block inside an item', () => {
+    const content = [
+      '### User Story 1 - First',
+      '**Acceptance Scenarios**:',
+      '1. **Given** the input',
+      '   ```json',
+      '   {"value": 1}',
+      '   ```',
+      '   **When** b, **Then** c.',
+      '2. **Given** d, **When** e, **Then** f.',
+    ].join('\n');
+    expect(extractScenarioIds('001', content)).toEqual([
+      '001/US1-AS1',
+      '001/US1-AS2',
+    ]);
+  });
+
+  it('ends the list at a code block that is not indented', () => {
+    const content = [
+      '### User Story 1 - First',
+      '**Acceptance Scenarios**:',
+      '1. **Given** a, **When** b, **Then** c.',
+      '```',
+      'code',
+      '```',
+      '2. A numbered list after the code block.',
+    ].join('\n');
+    expect(extractScenarioIds('001', content)).toEqual(['001/US1-AS1']);
+  });
+
+  it('closes a code block only with a fence of its character and length', () => {
+    const content = [
+      '````markdown',
+      '```',
+      '~~~',
+      '### User Story 9 - An example',
+      '**Acceptance Scenarios**:',
+      '1. **Given** a, **When** b, **Then** c.',
+      '```` not a closing fence',
+      '````',
+      '### User Story 1 - First',
+      '**Acceptance Scenarios**:',
+      '1. **Given** a, **When** b, **Then** c.',
+    ].join('\n');
+    expect(extractScenarioIds('001', content)).toEqual(['001/US1-AS1']);
+  });
+
+  it('opens no code block with a backtick fence that a backtick follows', () => {
+    const content = [
+      '```inline` code',
+      '### User Story 1 - First',
+      '**Acceptance Scenarios**:',
+      '1. **Given** a, **When** b, **Then** c.',
+    ].join('\n');
+    expect(extractScenarioIds('001', content)).toEqual(['001/US1-AS1']);
+  });
+
   it('reads no story from a heading without the hyphen after its number', () => {
     const content = [
       '### User Story 1: First',
