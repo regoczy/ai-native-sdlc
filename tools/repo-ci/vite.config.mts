@@ -16,6 +16,7 @@ export default defineConfig({
       // Each entry is the script of the Nx target of the same name.
       input: {
         'ai-review-body': 'src/ai-review-body/main.ts',
+        'deployment-record': 'src/deployment-record/main.ts',
         'traceability-report': 'src/traceability-report/main.ts',
       },
       output: {

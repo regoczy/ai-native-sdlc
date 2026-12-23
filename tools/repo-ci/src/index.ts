@@ -10,6 +10,7 @@
  * @packageDocumentation
  */
 export * from './ai-review-body/ai-review-body';
+export * from './deployment-record/deployment-record';
 export * from './traceability-report/scenarios';
 export * from './traceability-report/test-reports';
 export * from './traceability-report/traceability-report';
