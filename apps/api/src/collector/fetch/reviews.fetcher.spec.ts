@@ -211,6 +211,29 @@ describe('fetchReviews', () => {
     expect(findings).toEqual([finding, finding]);
   });
 
+  it.each(['OWNER', 'MEMBER', 'COLLABORATOR'])(
+    'returns the human findings of a review that requests changes by a person with the association %s',
+    async (author_association) => {
+      const { findings } = await fetchOne(
+        [humanReviewFixture(1, { author_association })],
+        [reviewCommentFixture(1), reviewCommentFixture(1)],
+      );
+
+      expect(findings).toMatchObject([
+        { source: 'human' },
+        { source: 'human' },
+      ]);
+    },
+  );
+
+  it('reads a review of the AI reviewer whatever its association', async () => {
+    const { rounds } = await fetchOne([
+      aiReviewFixture(1, { author_association: 'NONE' }),
+    ]);
+
+    expect(rounds).toMatchObject([{ result_status: 'valid' }]);
+  });
+
   it.each([
     ['no comment', []],
     ['only comments on a file', ['file', 'file'] as const],
@@ -258,13 +281,23 @@ describe('fetchReviews', () => {
     expect(findings).toHaveLength(1);
   });
 
-  it.each([
+  it.each<[string, Partial<ReviewFixture>]>([
     ['the agent account', { user: FIXTURE_ACCOUNTS.agent }],
     ['another bot', { user: FIXTURE_ACCOUNTS.bot }],
     ['a person who approves', { state: 'APPROVED' }],
     ['a person who comments', { state: 'COMMENTED' }],
     ['a person whose review was dismissed', { state: 'DISMISSED' }],
     ['a person who has not submitted it', { submitted_at: undefined }],
+    ...[
+      'CONTRIBUTOR',
+      'FIRST_TIME_CONTRIBUTOR',
+      'FIRST_TIMER',
+      'MANNEQUIN',
+      'NONE',
+    ].map((author_association): [string, Partial<ReviewFixture>] => [
+      `a person with the association ${author_association}`,
+      { author_association },
+    ]),
   ])(
     'ignores a review of %s, its block, and the comments',
     async (_name, overrides) => {

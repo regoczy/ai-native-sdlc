@@ -18,6 +18,8 @@ export interface ReviewFixture {
     readonly login: string;
     readonly type: string;
   } | null;
+  /** The association of the author with the repository, for example `OWNER` or `NONE`. */
+  readonly author_association: string;
   readonly body: string;
   readonly state: string;
   /** Missing for a pending review. */
@@ -52,6 +54,8 @@ export function aiReviewFixture(
   return {
     id,
     user: FIXTURE_AI_REVIEWER,
+    // A GitHub App is no owner, member, or collaborator of the repository.
+    author_association: 'NONE',
     body: resultBlockFixture(),
     state: 'COMMENTED',
     submitted_at: '2026-12-09T09:00:00Z',
@@ -63,6 +67,10 @@ export function aiReviewFixture(
 /**
  * A review in which a person requests changes on the commit `fixtureSha(1)`.
  *
+ * @remarks
+ * The person is a collaborator of the repository, so the review holds human
+ * findings (contracts/repository-conventions.md, "Accounts").
+ *
  * @param id - The ID of the review.
  * @param overrides - The fields that differ.
  */
@@ -73,6 +81,7 @@ export function humanReviewFixture(
   return {
     id,
     user: FIXTURE_ACCOUNTS.person,
+    author_association: 'COLLABORATOR',
     body: 'Fixture review text',
     state: 'CHANGES_REQUESTED',
     submitted_at: '2026-12-09T10:00:00Z',
