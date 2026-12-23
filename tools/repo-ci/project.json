@@ -15,7 +15,15 @@
       "command": "vitest run",
       "options": {
         "cwd": "{projectRoot}"
-      }
+      },
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/specs/*/spec.md",
+        {
+          "externalDependencies": ["vitest"]
+        }
+      ]
     },
     "build": {
       "command": "vite build",
