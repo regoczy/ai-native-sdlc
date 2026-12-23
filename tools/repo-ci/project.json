@@ -40,6 +40,10 @@
       "options": {
         "cwd": "{projectRoot}"
       }
+    },
+    "traceability-report": {
+      "command": "node --enable-source-maps tools/repo-ci/dist/traceability-report.cjs",
+      "dependsOn": ["build"]
     }
   }
 }
