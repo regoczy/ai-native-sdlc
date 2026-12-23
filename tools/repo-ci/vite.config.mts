@@ -18,6 +18,8 @@ export default defineConfig({
         'ai-review-body': 'src/ai-review-body/main.ts',
         'deployment-record': 'src/deployment-record/main.ts',
         'traceability-report': 'src/traceability-report/main.ts',
+        'validate-deploy-inputs':
+          'src/deployment-record/validate-inputs-main.ts',
       },
       output: {
         format: 'cjs',
