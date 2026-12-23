@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   MAX_MARKER_TEXT_LENGTH,
@@ -240,6 +241,25 @@ describe('parseDescription', () => {
     ].join('\n');
 
     expect(parseDescription(body, REPOSITORY)).toEqual({
+      specRefs: [],
+      fixLinks: [],
+    });
+  });
+
+  it('counts no marker in the pull request template of the repository', () => {
+    const template = readFileSync(
+      new URL(
+        '../../../../../.github/pull_request_template.md',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+
+    expect(template).toMatch(/^Fixes-change:\s*$/m);
+    // The examples are markers; only the comments around them keep them out.
+    expect(parseSpecRefs(template)).not.toEqual([]);
+    expect(parseFixesChange(template)).not.toEqual([]);
+    expect(parseDescription(template, REPOSITORY)).toEqual({
       specRefs: [],
       fixLinks: [],
     });
