@@ -1,5 +1,5 @@
 import swc from 'unplugin-swc';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 // NestJS relies on decorator metadata, which the default TypeScript transform
 // of Vite does not emit. SWC emits it, for the build and for Vitest
@@ -34,6 +34,12 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.spec.ts'],
+    // The default reporters, and the JSON report that the traceability report
+    // reads (contracts/traceability-report.md, "How the producer builds it").
+    reporters: [
+      ...configDefaults.reporters,
+      ['json', { outputFile: '../../dist/test-reports/vitest/api.json' }],
+    ],
     // Loads @nestjs/platform-express before the tests, outside the test
     // timeout (see the file).
     setupFiles: ['src/test-setup.ts'],

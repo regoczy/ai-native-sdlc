@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 25
+next_id: 26
 todos:
   - id: TODO-8
     title: The trend of deployment frequency reads as a zigzag because daily counts are drawn as a line
@@ -285,4 +285,31 @@ todos:
       "{workspaceRoot}/.env.example" and
       "{workspaceRoot}/.github/pull_request_template.md" next to the default
       inputs. Noticed in the task that added the pull request template.
+    logged: 2026-12-23
+  - id: TODO-25
+    title: An integration test of createTestDatabase can time out when lint and type check run in parallel with the api tests
+    type: bug
+    status: open
+    severity: low
+    area: api
+    files:
+      - apps/api/src/db/migrate.integration.spec.ts
+    finding: >-
+      The test "createTestDatabase > gives every caller a database of its own
+      and drops it afterwards" creates and drops two databases within the
+      default Vitest timeout of 5 seconds. On a Windows machine with the Compose
+      database, `pnpm nx run-many -t lint typecheck test --skip-nx-cache` failed
+      once in two runs with "Test timed out in 5000ms" in this test, while the
+      other tasks of the run were busy; `pnpm nx test api` alone passed (861 of
+      861). A test that fails under load makes the documented "Automated checks"
+      sequence of quickstart.md, and a CI run on a busy runner, fail without a
+      defect in the code.
+    trigger: >-
+      The next change to apps/api/src/db/migrate.integration.spec.ts or the test
+      database helper, or the first failure of this test in CI.
+    notes: >-
+      Noticed while verifying PR202-R1-1 (the JSON test reports of the
+      traceability report). A direction: give the tests that create databases an
+      explicit timeout that fits two CREATE and DROP DATABASE statements, as
+      other integration tests that need more time do.
     logged: 2026-12-23
