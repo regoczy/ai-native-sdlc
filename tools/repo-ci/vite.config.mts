@@ -13,9 +13,10 @@ export default defineConfig({
     target: 'node26',
     sourcemap: true,
     rolldownOptions: {
-      // ai-review-body: the `repo-ci:ai-review-body` target.
+      // Each entry is the script of the Nx target of the same name.
       input: {
         'ai-review-body': 'src/ai-review-body/main.ts',
+        'traceability-report': 'src/traceability-report/main.ts',
       },
       output: {
         format: 'cjs',
