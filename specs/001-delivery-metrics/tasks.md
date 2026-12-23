@@ -34,18 +34,22 @@ These rules apply to every task:
 
 ## Batches
 
-From T091 on, the tasks reach `main` in batches ([ADR-0010](../../docs/adr/0010-batch-level-human-review.md)). A batch is a set of tasks that one pull request brings to `main`. It is not a user story: User Story 3 reaches `main` in the pull requests of T072 to T090 and in the two batches below.
+From T091 on, the tasks reach `main` in batches ([ADR-0010](../../docs/adr/0010-batch-level-human-review.md)). A batch is a set of tasks that one pull request brings to `main`. It is not a user story: User Story 3 reaches `main` in the pull requests of T072 to T090 and in the first two batches below, and the tasks of the third batch belong to no user story.
 
 | Batch | Branch | Tasks, in this order | Content |
 |---|---|---|---|
 | Freshness | `batch/001-us3-freshness` | T091, T100, T101, T102 | The freshness display and the staleness warning, with the tests of `001/US3-AS1` and `001/US3-AS2` |
 | Maintainer | `batch/001-us3-maintainer` | T092, T093, T094, T095, T096, T097, T098, T099, T103, T104, T105 | The sign-in, the session, the guard, the manual refresh, the audit records, and the maintainer page, with the tests of `001/US3-AS3` and `001/US3-AS4` and the test of the page |
+| Producer commands | `batch/001-producer-commands` | T106, T107, T109, T110 | The commands of `tools/repo-ci` that the workflows of phase 6 run: the scenario extraction and the traceability report, the deployment record, and the deploy input check, with their unit tests |
 
 - **The tasks of a batch run one after the other**, in the order of the table, also those marked [P]. The order of the table keeps the dependencies of [Order within the phases](#order-within-the-phases).
 - **The freshness batch runs first.** It is the smaller one, and it is the first batch of workflow `v3`.
-- **Phase 5 keeps its phase review.** More than one pull request into `main` closes its checkpoint: the pull requests of T072 to T090 and the two batches (ADR-0010, "Phase review").
+- **Phase 5 keeps its phase review.** More than one pull request into `main` closes its checkpoint: the pull requests of T072 to T090 and the two batches of User Story 3 (ADR-0010, "Phase review").
 - **T130 is in no batch.** It brings code that is on `main` to a change of the spec that went to `main` in a pull request of its own, so it goes to `main` in a pull request of its own too.
-- **The tasks of phases 6 to 8 are in no batch yet.** A batch is added to the table before its first task starts. A task that stays outside a batch goes to `main` in a pull request of its own.
+- **Five tasks of phase 6 are in no batch: T108, T111, T112, T113, and T114.** Each changes a file under `.github/`. T108, T111, and T114 change a workflow file, and a change of a workflow file does not go into a batch. T112 and T113 add a template, and the orchestrator merges a task pull request that changes a file under `.github/` only after the maintainer has approved it, so a batch would save no human review for them ([AGENTS.md](../../AGENTS.md), "Working in a batch"). Each of the five goes to `main` in a pull request of its own.
+- **The order of phase 6**: T112 and T113, then the producer commands batch, then T108 and T111, then T114. T112 and T113 need no other task; they go first so that `main` does not move for them while the batch is open. T108 runs the command of T107, and T111 runs the commands of T109 and T110, so both start after the batch pull request is merged. T114 changes the workflow file of T108 and starts after it.
+- **Phase 6 keeps its phase review.** More than one pull request into `main` closes its checkpoint: the batch and the pull requests of the five tasks outside it. The producer commands batch closes no checkpoint (ADR-0010, "Phase review").
+- **The tasks of phases 7 and 8 are in no batch yet.** A batch is added to the table before its first task starts. A task that stays outside a batch goes to `main` in a pull request of its own.
 
 ## Preconditions
 
@@ -290,6 +294,8 @@ T100 to T102 belong to the freshness batch, and T103 to T105 belong to the maint
 ## Phase 6: Workflow producers (plan phase E)
 
 **Purpose**: The producer side of the workflow contracts, so that real pull requests, deployments, and incidents carry the data the collector reads. Producers and the collector validate against the same schemas of `libs/contracts`.
+
+T106, T107, T109, and T110 belong to the producer commands batch. T108 and T111 to T114 are in no batch, because each changes a file under `.github/` ([Batches](#batches)).
 
 - [ ] T106 [P] Implement the scenario extraction and the test matching in `tools/repo-ci/src/traceability-report/scenarios.ts` per contracts/traceability-report.md "How the producer builds it": scenario IDs from every `specs/<NNN>-<name>/spec.md`, the whole-token match of an ID in a full test name, and the list of unknown scenario IDs; the unit tests include this repository's `specs/001-delivery-metrics/spec.md` with its 18 scenarios
 - [ ] T107 Implement the traceability report command in `tools/repo-ci/src/traceability-report/main.ts` with the Nx target `repo-ci:traceability-report`: reads the Vitest and Playwright JSON reports, keeps only passed tests, builds the report with T106, validates it with `traceabilityReportSchema`, and writes `traceability-report.json`; an invalid report fails the command (FR-013)
