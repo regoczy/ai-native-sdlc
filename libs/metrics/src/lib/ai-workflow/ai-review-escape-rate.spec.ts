@@ -316,6 +316,10 @@ describe('aiReviewEscapeRateDefinition (FR-006, FR-011)', () => {
   it('states the rule of an escaped finding', () => {
     const { calculation } = aiReviewEscapeRateDefinition;
 
+    expect(calculation).toMatch(
+      /by a person who is an owner, a member, or a collaborator of the repository/,
+    );
+    expect(calculation).toMatch(/review of any other account is not counted/);
     expect(calculation).toMatch(/already reviewed at that time/);
     expect(calculation).toMatch(/first AI review of that commit decides/);
     expect(calculation).toMatch(/the finding stays escaped/);
@@ -326,6 +330,9 @@ describe('aiReviewEscapeRateDefinition (FR-006, FR-011)', () => {
     const limitations = aiReviewEscapeRateDefinition.limitations.join(' ');
 
     expect(limitations).toMatch(/dismissed review/);
+    expect(limitations).toMatch(
+      /current association of the person, not the one at the time of the review/,
+    );
     expect(limitations).toMatch(/before the AI review of that commit/);
     expect(limitations).toMatch(/no longer reports a commit/);
     expect(limitations).toMatch(/model, its effort, and its prompt/);

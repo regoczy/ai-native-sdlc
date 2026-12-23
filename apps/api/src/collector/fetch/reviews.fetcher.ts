@@ -10,6 +10,16 @@ import { parseAiReviewResult } from '../parsers/ai-review-result.parser';
 /** The state of a review that requests changes; a dismissed one has another state. */
 const CHANGES_REQUESTED = 'CHANGES_REQUESTED';
 
+/**
+ * The associations with the repository whose "request changes" review holds
+ * human findings (contracts/repository-conventions.md, "Accounts").
+ */
+const COUNTED_ASSOCIATIONS: ReadonlySet<string> = new Set([
+  'OWNER',
+  'MEMBER',
+  'COLLABORATOR',
+]);
+
 /** The largest page GitHub returns. */
 const PAGE_SIZE = 100;
 
@@ -57,7 +67,10 @@ interface SubmittedReview {
  * @remarks
  * The review comments are read only for a pull request in which a person
  * requested changes: AI findings are counted from the result block alone
- * (contracts/ai-review-result.md). The requests run one after another, as
+ * (contracts/ai-review-result.md). A "request changes" review of a person
+ * holds human findings only if GitHub gives it the `author_association`
+ * `OWNER`, `MEMBER`, or `COLLABORATOR`: the association of the person when the
+ * review is read, not when it was submitted. The requests run one after another, as
  * GitHub asks of its clients, and any failed request fails the whole fetch, so
  * that a run never works with a part of the data (FR-020).
  *
@@ -94,7 +107,7 @@ async function fetchReviewsOf(
   const aiReviews: SubmittedReview[] = [];
   const humanReviews: SubmittedReview[] = [];
   for (const submitted of reviews) {
-    const { user, state } = submitted.review;
+    const { user, state, author_association } = submitted.review;
     const role = classifyReviewer(
       // JSON holds the ID as a number; the types of octokit also allow bigint.
       user && { id: Number(user.id), type: user.type },
@@ -102,7 +115,11 @@ async function fetchReviewsOf(
     );
     if (role === 'ai-reviewer') {
       aiReviews.push(submitted);
-    } else if (role === 'person' && state === CHANGES_REQUESTED) {
+    } else if (
+      role === 'person' &&
+      state === CHANGES_REQUESTED &&
+      COUNTED_ASSOCIATIONS.has(author_association)
+    ) {
       humanReviews.push(submitted);
     }
   }
