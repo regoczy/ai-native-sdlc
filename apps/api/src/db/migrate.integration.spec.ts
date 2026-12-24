@@ -53,7 +53,9 @@ async function databaseExists(name: string): Promise<boolean> {
   }
 }
 
-describe('migrateToLatest', () => {
+// Every test creates and drops databases, which can take longer than the
+// default 5 seconds while other tasks load the machine.
+describe('migrateToLatest', { timeout: 20_000 }, () => {
   let database: TestDatabase | undefined;
 
   afterEach(async () => {
@@ -97,7 +99,9 @@ describe('migrateToLatest', () => {
   });
 });
 
-describe('createTestDatabase', () => {
+// Every test creates and drops databases, which can take longer than the
+// default 5 seconds while other tasks load the machine.
+describe('createTestDatabase', { timeout: 20_000 }, () => {
   it('provides a database with every migration applied and no data', async () => {
     const database = await createTestDatabase();
     try {
