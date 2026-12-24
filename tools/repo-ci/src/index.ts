@@ -12,6 +12,7 @@
  * @packageDocumentation
  */
 export * from './ai-review-body/ai-review-body';
+export * from './check-fixes-change/check-fixes-change';
 export * from './deployment-record/deployment-record';
 export * from './deployment-record/validate-inputs';
 export * from './traceability-report/scenarios';
