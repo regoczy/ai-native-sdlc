@@ -144,6 +144,24 @@ export default [
     },
   },
   {
+    // The Fixes-change check reads the description with the parser of the
+    // collector, so that the check and the collector match the same lines
+    // (tasks.md T114, contracts/repository-conventions.md). The import path is
+    // exact, from tools/repo-ci/src/check-fixes-change.
+    files: ['tools/repo-ci/src/check-fixes-change/**/*.ts'],
+    rules: {
+      '@nx/enforce-module-boundaries': [
+        'error',
+        {
+          ...moduleBoundaries,
+          allow: [
+            '^\\.\\./\\.\\./\\.\\./\\.\\./apps/api/src/collector/parsers/description\\.parser$',
+          ],
+        },
+      ],
+    },
+  },
+  {
     // The end-to-end tests compare the page with the hand-calculated values of
     // the golden dataset (tasks.md T045 to T048 and T065 to T071), and import
     // them from tools/seed. The import paths are exact, from apps/web-e2e/src.

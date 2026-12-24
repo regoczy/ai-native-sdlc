@@ -41,6 +41,10 @@
         "cwd": "{projectRoot}"
       }
     },
+    "check-fixes-change": {
+      "command": "node --enable-source-maps tools/repo-ci/dist/check-fixes-change.cjs",
+      "dependsOn": ["build"]
+    },
     "deployment-record": {
       "command": "node --enable-source-maps tools/repo-ci/dist/deployment-record.cjs",
       "dependsOn": ["build"]

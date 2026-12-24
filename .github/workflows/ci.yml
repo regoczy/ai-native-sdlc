@@ -1,15 +1,27 @@
 # Lint, type check, and tests for every pull request and every push to main.
 # On a push to main, the traceability report of the tests of that commit too.
+# On a pull request, the check of its Fixes-change lines too. It reads the
+# description, so the workflow also runs when the description is edited.
 # Third-party actions are pinned to a full commit SHA; the comment names the release.
 name: CI
 
 on:
   pull_request:
+    # The default types, and edited for the Fixes-change check: a line that is
+    # added to the description after the last push is checked too.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 
 permissions:
   contents: read
+
+# A newer run of the same pull request replaces the older one: an edit of the
+# description followed by a push runs the jobs once. A run on main is never
+# cancelled, so every commit of main gets its traceability report.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -77,6 +89,46 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref || 'main' }}
         run: pnpm exec offscope check --base "origin/$BASE_REF"
+
+  # Every Fixes-change line of the description names a pull request that is
+  # merged into the main branch (contracts/repository-conventions.md,
+  # "Follow-up fix: Fixes-change"). The description reaches the command through
+  # an environment variable, never through an expression in the script.
+  fixes-change:
+    name: Fixes-change check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # The command reads the pull requests that the lines name.
+      pull-requests: read
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      # Corepack is not shipped with Node.js 26: install the pnpm version pinned in packageManager.
+      - name: Install pnpm
+        run: npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1].split('+')[0]")"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the Fixes-change lines
+        env:
+          PR_DESCRIPTION: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          MAIN_BRANCH: ${{ github.event.repository.default_branch }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: pnpm nx run repo-ci:check-fixes-change
 
   e2e:
     name: End-to-end tests

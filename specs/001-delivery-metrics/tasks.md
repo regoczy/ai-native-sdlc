@@ -306,7 +306,7 @@ T106, T107, T109, and T110 belong to the producer commands batch. T108 and T111 
   - Security (Principle IV): `permissions` are set per job to the minimum the job needs, and read-only by default; every third-party action is pinned to a full commit SHA
 - [X] T112 [P] Add the incident issue form `.github/ISSUE_TEMPLATE/incident.yml` with the label `incident` and the required text field "Caused by deployment" (contracts/repository-conventions.md "Incident")
 - [X] T113 [P] Add `.github/pull_request_template.md` with a section for spec references and an empty `Fixes-change:` line; examples stand inside HTML comments so that the collector does not count them (contracts/repository-conventions.md)
-- [ ] T114 Implement the `Fixes-change` check in `tools/repo-ci/src/check-fixes-change/main.ts` and add it as a pull request job to `.github/workflows/ci.yml` per contracts/repository-conventions.md "Follow-up fix": it fails if a line names an issue, a pull request that is not merged into the main branch, or the pull request itself; the description is read from an environment variable and matched with the same pattern as the collector
+- [X] T114 Implement the `Fixes-change` check in `tools/repo-ci/src/check-fixes-change/main.ts` and add it as a pull request job to `.github/workflows/ci.yml` per contracts/repository-conventions.md "Follow-up fix": it fails if a line names an issue, a pull request that is not merged into the main branch, or the pull request itself; the description is read from an environment variable and matched with the same pattern as the collector
 
 **Checkpoint**: quickstart.md V5 passes: `pnpm nx test contracts` and `pnpm nx test repo-ci`.
 
