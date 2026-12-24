@@ -94,6 +94,32 @@ function oneDeflateBlock(matches: number): Uint8Array {
 }
 
 /**
+ * Writes deflate data that holds the content in stored blocks of at most
+ * 65,535 bytes.
+ *
+ * @remarks
+ * fflate gives the content of a stored block only when the whole block is
+ * there, so this is the longest stretch of valid data without content.
+ */
+function storedDeflateBlocks(content: Uint8Array): Uint8Array {
+  const blockSize = 65_535;
+  const count = Math.max(1, Math.ceil(content.length / blockSize));
+  const out = new Uint8Array(content.length + count * 5);
+  const view = new DataView(out.buffer);
+  let position = 0;
+  for (let index = 0; index < count; index += 1) {
+    const block = content.subarray(index * blockSize, (index + 1) * blockSize);
+    // BFINAL on the last block, BTYPE 00, then LEN and its complement.
+    out[position] = index === count - 1 ? 1 : 0;
+    view.setUint16(position + 1, block.length, true);
+    view.setUint16(position + 3, ~block.length & 0xffff, true);
+    out.set(block, position + 5);
+    position += 5 + block.length;
+  }
+  return out;
+}
+
+/**
  * Builds an archive with one entry from its raw data.
  *
  * @param name - The name of the entry.
@@ -249,6 +275,26 @@ describe('readArtifactEntry', () => {
 
     expect(read(zipOf(NAME, data(room - 4), 2))).toBe('ok');
     expect(read(zipOf(NAME, data(room), 2))).toBeNull();
+  });
+
+  it('returns null if more data than a stored block can hold back follows the end of the deflate stream', () => {
+    const compressed = deflateSync(strToU8('ok'));
+    const data = new Uint8Array(compressed.length + 80 * 1024);
+    data.set(compressed);
+
+    expect(read(zipOf(NAME, data, 2), 128 * 1024)).toBeNull();
+  });
+
+  it('returns the content of deflate data made of full stored blocks', () => {
+    const content = Uint8Array.from({ length: 2 * 65_535 }, (_, i) => i % 251);
+
+    expect(
+      readArtifactEntry(
+        zipOf(NAME, storedDeflateBlocks(content), content.length),
+        NAME,
+        content.length,
+      ),
+    ).toEqual(content);
   });
 
   it('returns null if a stored entry over the limit declares too small a size', () => {

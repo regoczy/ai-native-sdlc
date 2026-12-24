@@ -32,10 +32,24 @@ const DEFLATE = 8;
  * The bytes of compressed data handed to the decompressor at a time.
  *
  * @remarks
- * Deflate turns one byte into at most 258 bytes, so the content can pass the
- * limit by at most about 16 KB before the next check stops it.
+ * With dynamic Huffman codes, deflate turns one byte into at most about 1,032
+ * bytes, so the content can pass the limit by at most about 1 MiB before the
+ * next check stops it. fflate copies the input that it has not used yet
+ * together with each new chunk, so a larger chunk means fewer copies.
  */
-const INFLATE_CHUNK_SIZE = 64;
+const INFLATE_CHUNK_SIZE = 1024;
+/**
+ * The most compressed data that may give no content before the entry is
+ * refused.
+ *
+ * @remarks
+ * fflate gives the content of a stored block only when the whole block is
+ * there: at most 65,535 bytes and a header of 5 bytes. Deflate data that gives
+ * no content for longer, also data after the end of the deflate stream, is not
+ * the data of a valid entry. The bound also limits how much unused input
+ * fflate copies again.
+ */
+const MAX_INPUT_WITHOUT_CONTENT = 65_535 + 5 + INFLATE_CHUNK_SIZE;
 
 /** An entry of the central directory with the expected name. */
 interface DirectoryEntry {
@@ -60,7 +74,9 @@ interface DirectoryEntry {
  * `maxBytes`, or if its compressed size is larger than `maxBytes` plus
  * {@link ZIP_STRUCTURE_ALLOWANCE}. Decompression stops as soon as the content
  * is larger than the declared size or than `maxBytes`, and the entry is then
- * refused too. The other entries are not decompressed. The content itself is
+ * refused too. Deflate data that gives no content for longer than a stored
+ * block can hold back is damaged, and the entry is refused. The other entries
+ * are not decompressed. The content itself is
  * not checked: the caller validates it against the schema of the artifact.
  *
  * @param archive - The bytes of the zip archive.
@@ -202,30 +218,39 @@ function entryData(
  * Decompresses deflate data, and stops as soon as the content is larger than
  * the limit.
  *
- * @returns The content, or `null` if it is larger than the limit or the data
- * ends before the content does.
+ * @returns The content, or `null` if it is larger than the limit, the data
+ * ends before the content does, or more than
+ * {@link MAX_INPUT_WITHOUT_CONTENT} bytes of the data give no content.
  * @throws The error of fflate for damaged data.
  */
 function inflate(data: Uint8Array, limit: number): Uint8Array | null {
   const chunks: Uint8Array[] = [];
   let size = 0;
-  let complete = false;
+  // fflate reports as final the push that is marked final, not the end of the
+  // deflate stream.
+  let lastPushed = false;
   const inflater = new Inflate((chunk, final) => {
     size += chunk.length;
     if (size <= limit) {
       chunks.push(chunk);
     }
-    complete = final;
+    lastPushed = final;
   });
+  let withoutContent = 0;
   for (
     let position = 0;
-    position < data.length && size <= limit && !complete;
+    position < data.length && size <= limit && !lastPushed;
     position += INFLATE_CHUNK_SIZE
   ) {
-    const next = position + INFLATE_CHUNK_SIZE;
-    inflater.push(data.subarray(position, next), next >= data.length);
+    const chunk = data.subarray(position, position + INFLATE_CHUNK_SIZE);
+    const sizeBefore = size;
+    inflater.push(chunk, position + chunk.length >= data.length);
+    withoutContent = size === sizeBefore ? withoutContent + chunk.length : 0;
+    if (withoutContent > MAX_INPUT_WITHOUT_CONTENT) {
+      return null;
+    }
   }
-  if (size > limit || !complete) {
+  if (size > limit || !lastPushed) {
     return null;
   }
   const content = new Uint8Array(size);
