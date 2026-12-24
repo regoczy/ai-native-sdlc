@@ -1,0 +1,146 @@
+# The production deploy workflow (specs/001-delivery-metrics/contracts/deployment-record.md,
+# "Obligations of the deploy workflow"). A human starts it, and a human approves the deploy
+# job in the protected production environment (constitution, workflow step 5 "Release").
+# Its successful runs that workflow_dispatch started on main are the deployments that the
+# collector counts; each publishes the artifact deployment-record.
+# Third-party actions are pinned to a full commit SHA; the comment names the release.
+#
+# A human must set up the following in the repository settings:
+# - Environments: the environment production with a required reviewer, and deployment
+#   branches limited to main, so that no other branch reaches production.
+#
+# The deploy step is a placeholder until task T118 of specs/001-delivery-metrics/tasks.md
+# replaces it. It fails every run, so no run can count as a deployment before a real
+# deployment exists.
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      type:
+        description: Planned deployment, or unplanned deployment that resolves an incident
+        required: true
+        type: choice
+        options:
+          - planned
+          - unplanned
+      resolves-incident:
+        description: The open incident issue that an unplanned deployment resolves, such as #142; empty for a planned deployment
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  # Obligation 2: the inputs and the run attempt are checked before the deploy job waits
+  # for approval, so that a reviewer never approves a run that breaks a rule.
+  validate-inputs:
+    name: Check the deploy inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # The check reads one issue to see that it is an open incident.
+    permissions:
+      contents: read
+      issues: read
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      # Corepack is not shipped with Node.js 26: install the pnpm version pinned in packageManager.
+      - name: Install pnpm
+        run: npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1].split('+')[0]")"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Obligation 3: the inputs reach the command through environment variables.
+      # GitHub Actions sets GITHUB_RUN_ATTEMPT, GITHUB_REPOSITORY, and GITHUB_API_URL.
+      - name: Check the deploy inputs
+        env:
+          DEPLOY_TYPE: ${{ inputs.type }}
+          DEPLOY_RESOLVES_INCIDENT: ${{ inputs.resolves-incident }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: pnpm nx run repo-ci:validate-deploy-inputs
+
+  deploy:
+    name: Deploy to production
+    needs: validate-inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+
+    permissions:
+      contents: read
+
+    steps:
+      # "Re-run failed jobs" starts this job again without the job above, so the rule of
+      # obligation 2 that a run is never re-run is checked here too: a new run is started
+      # instead, so that a run number always identifies one deployment.
+      - name: Refuse a re-run
+        if: github.run_attempt != '1'
+        run: |
+          echo "::error title=Re-run refused::A deploy run is not re-run. Start a new run of the deploy workflow."
+          exit 1
+
+      # Obligation 4: the run summary shows the deployment ID.
+      - name: Show the deployment ID
+        run: |
+          echo "Deployment ID: \`deploy-${GITHUB_RUN_NUMBER}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      # Corepack is not shipped with Node.js 26: install the pnpm version pinned in packageManager.
+      - name: Install pnpm
+        run: npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1].split('+')[0]")"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Built before the deploy step, so that the record is written directly after it:
+      # the time of the record is the time at which the deploy step finished.
+      - name: Build the commands of repo-ci
+        run: pnpm nx run repo-ci:build
+
+      # The placeholder that task T118 replaces. It deploys nothing and fails the run.
+      - name: Deploy
+        run: |
+          echo "::error title=No deploy step yet::The deploy step is not built yet (task T118 of specs/001-delivery-metrics/tasks.md). This run deploys nothing and does not count as a deployment."
+          exit 1
+
+      # Obligation 5: the record is generated and validated by repo-ci with the shared
+      # schema; an invalid record fails the run. Obligation 3: the inputs reach the
+      # command through environment variables. GitHub Actions sets GITHUB_RUN_NUMBER,
+      # GITHUB_RUN_ID, and GITHUB_SHA.
+      - name: Write the deployment record
+        env:
+          DEPLOY_TYPE: ${{ inputs.type }}
+          DEPLOY_RESOLVES_INCIDENT: ${{ inputs.resolves-incident }}
+        run: pnpm nx run repo-ci:deployment-record
+
+      # Exactly one file, deployment-record.json, at the root of the artifact.
+      - name: Upload the deployment record
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deployment-record
+          path: dist/deployment-record/deployment-record.json
+          if-no-files-found: error
+          retention-days: 90
