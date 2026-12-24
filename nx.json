@@ -36,6 +36,9 @@
     },
     "test": {
       "cache": true,
+      "outputs": [
+        "{workspaceRoot}/dist/test-reports/vitest/{projectName}.json"
+      ],
       "inputs": [
         "default",
         "^production",

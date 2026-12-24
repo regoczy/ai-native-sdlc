@@ -15,7 +15,15 @@
       "command": "vitest run",
       "options": {
         "cwd": "{projectRoot}"
-      }
+      },
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/specs/*/spec.md",
+        {
+          "externalDependencies": ["vitest"]
+        }
+      ]
     },
     "build": {
       "command": "vite build",
@@ -32,6 +40,18 @@
       "options": {
         "cwd": "{projectRoot}"
       }
+    },
+    "deployment-record": {
+      "command": "node --enable-source-maps tools/repo-ci/dist/deployment-record.cjs",
+      "dependsOn": ["build"]
+    },
+    "traceability-report": {
+      "command": "node --enable-source-maps tools/repo-ci/dist/traceability-report.cjs",
+      "dependsOn": ["build"]
+    },
+    "validate-deploy-inputs": {
+      "command": "node --enable-source-maps tools/repo-ci/dist/validate-deploy-inputs.cjs",
+      "dependsOn": ["build"]
     }
   }
 }

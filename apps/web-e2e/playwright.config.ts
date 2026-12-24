@@ -15,7 +15,13 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
   retries: 0,
-  reporter: process.env['CI'] ? 'line' : 'list',
+  reporter: [
+    [process.env['CI'] ? 'line' : 'list'],
+    // The JSON report that the traceability report reads
+    // (contracts/traceability-report.md, "How the producer builds it"). A
+    // relative path starts at the directory of this file.
+    ['json', { outputFile: '../../dist/test-reports/playwright/report.json' }],
+  ],
   use: {
     baseURL,
     trace: 'on-first-retry',

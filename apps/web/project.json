@@ -55,6 +55,7 @@
         "buildTarget": "web:build:development",
         "tsConfig": "apps/web/tsconfig.spec.json",
         "runner": "vitest",
+        "runnerConfig": "apps/web/vitest-base.config.mts",
         "watch": false
       }
     }
