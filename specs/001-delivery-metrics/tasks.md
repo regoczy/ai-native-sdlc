@@ -34,13 +34,14 @@ These rules apply to every task:
 
 ## Batches
 
-From T091 on, the tasks reach `main` in batches ([ADR-0010](../../docs/adr/0010-batch-level-human-review.md)). A batch is a set of tasks that one pull request brings to `main`. It is not a user story: User Story 3 reaches `main` in the pull requests of T072 to T090 and in the first two batches below, and the tasks of the third batch belong to no user story.
+From T091 on, the tasks reach `main` in batches ([ADR-0010](../../docs/adr/0010-batch-level-human-review.md)). A batch is a set of tasks that one pull request brings to `main`. It is not a user story: User Story 3 reaches `main` in the pull requests of T072 to T090 and in the first two batches below, and the tasks of the other two batches belong to no user story.
 
 | Batch | Branch | Tasks, in this order | Content |
 |---|---|---|---|
 | Freshness | `batch/001-us3-freshness` | T091, T100, T101, T102 | The freshness display and the staleness warning, with the tests of `001/US3-AS1` and `001/US3-AS2` |
 | Maintainer | `batch/001-us3-maintainer` | T092, T093, T094, T095, T096, T097, T098, T099, T103, T104, T105 | The sign-in, the session, the guard, the manual refresh, the audit records, and the maintainer page, with the tests of `001/US3-AS3` and `001/US3-AS4` and the test of the page |
 | Producer commands | `batch/001-producer-commands` | T106, T107, T109, T110 | The commands of `tools/repo-ci` that the workflows of phase 6 run: the scenario extraction and the traceability report, the deployment record, and the deploy input check, with their unit tests |
+| Release packaging | `batch/001-release-packaging` | T115, T116, T117, T119 | The application as it runs in production: the API that serves the page, with its tests, the image, the Compose stack, and the production setup guide |
 
 - **The tasks of a batch run one after the other**, in the order of the table, also those marked [P]. The order of the table keeps the dependencies of [Order within the phases](#order-within-the-phases).
 - **The freshness batch runs first.** It is the smaller one, and it is the first batch of workflow `v3`.
@@ -49,7 +50,10 @@ From T091 on, the tasks reach `main` in batches ([ADR-0010](../../docs/adr/0010-
 - **Five tasks of phase 6 are in no batch: T108, T111, T112, T113, and T114.** Each changes a file under `.github/`. T108, T111, and T114 change a workflow file, and a change of a workflow file does not go into a batch. T112 and T113 add a template, and the orchestrator merges a task pull request that changes a file under `.github/` only after the maintainer has approved it, so a batch would save no human review for them ([AGENTS.md](../../AGENTS.md), "Working in a batch"). Each of the five goes to `main` in a pull request of its own.
 - **The order of phase 6**: T112 and T113, then the producer commands batch, then T108 and T111, then T114. T112 and T113 need no other task; they go first so that `main` does not move for them while the batch is open. T108 runs the command of T107, and T111 runs the commands of T109 and T110, so both start after the batch pull request is merged. T114 changes the workflow file of T108 and starts after it.
 - **Phase 6 keeps its phase review.** More than one pull request into `main` closes its checkpoint: the batch and the pull requests of the five tasks outside it. The producer commands batch closes no checkpoint (ADR-0010, "Phase review").
-- **The tasks of phases 7 and 8 are in no batch yet.** A batch is added to the table before its first task starts. A task that stays outside a batch goes to `main` in a pull request of its own.
+- **Three tasks of phase 7 are in no batch: T118, T120, and T121.** T118 changes a workflow file, and a change of a workflow file does not go into a batch: it goes to `main` in a pull request of its own. T120 and T121 are validation tasks. Each opens a pull request only if something must change, and that pull request goes to `main` on its own. T121 is the first deployment, which a human approves.
+- **The order of phase 7**: the release packaging batch, then T118, then T120, then T121. In the batch, T119 comes last, because it describes the variables of the environment file that the Compose file of T117 reads. T118 builds the image of T116, so it starts after the batch pull request is merged. T120 validates the checkout that T121 deploys, so it runs after T118 is merged.
+- **Phase 7 keeps its phase review.** More than one pull request into `main` closes its checkpoint: the batch, the pull request of T118, and the pull requests that T120 and T121 open. The release packaging batch closes no checkpoint (ADR-0010, "Phase review").
+- **The tasks of phase 8 are in no batch yet.** A batch is added to the table before its first task starts. A task that stays outside a batch goes to `main` in a pull request of its own.
 
 ## Preconditions
 
@@ -315,6 +319,8 @@ T106, T107, T109, and T110 belong to the producer commands batch. T108 and T111 
 ## Phase 7: Release (plan phase F)
 
 **Purpose**: The dashboard runs in production and shows real data only. Needs phases 3 to 6.
+
+T115, T116, T117, and T119 belong to the release packaging batch. T118, T120, and T121 are in no batch: T118 changes a workflow file, and T120 and T121 are validation tasks ([Batches](#batches)).
 
 - [ ] T115 Serve the Angular build from the API with `@nestjs/serve-static` in `apps/api/src/app.module.ts`: the page and `/api` share one origin, unknown paths outside `/api` return the page, and the response headers of `helmet` allow the page to load its own scripts and styles only (research.md R14, R20)
 - [ ] T116 Add the multi-stage `Dockerfile` and `.dockerignore` at the repository root: the Angular build is copied into the NestJS image, the base image pins the Node.js version, the container runs as a non-root user, and the image contains neither the seed tool nor any `.env` file (research.md R20)
