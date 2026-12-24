@@ -28,6 +28,7 @@ The dashboard is public at `https://sdlc.regoczy.dev`. The address is configurat
 ### The deploy job connects to the server itself
 
 - The deploy job of [deploy.yml](../../.github/workflows/deploy.yml) builds the image, pushes it, and then calls the deploy command of the server over SSH with the digest of the image it pushed. It sends no event to another repository.
+- For the stack of this application, the deploy command is stricter than for the other applications. It refuses a call without a digest. After the pull it compares the digest of the pulled image of the application with the digest it was given, and it starts the stack only when the two are equal. After the start it compares the digest of the running image, as it does for every stack.
 - The deploy step succeeds only when the command reports that the stack runs that digest. The deployment record is written directly after it.
 - After the record is uploaded, a last step reads `GET /api/health` at the public address and writes the outcome into the run summary. Every outcome that is not the answer `200` gives a warning: another status, no answer in time, and an error of the name, of the connection, or of the certificate. No outcome of this step fails the run. The server runs the new image at that point, so the deployment has happened, and a deployment that breaks production must count as one: the maintainer opens an incident that names it ([repository-conventions.md](../../specs/001-delivery-metrics/contracts/repository-conventions.md), "Incident").
 - The key is a key of its own for this repository. On the server it is bound to the deploy command, and the command accepts from it the stack of this application only. It cannot open a shell and cannot redeploy another application.
@@ -38,18 +39,20 @@ The dashboard is public at `https://sdlc.regoczy.dev`. The address is configurat
 
 - Every deployment pushes the image with two tags: the full commit SHA, and `production`.
 - The stack on the server follows `production`. The commit tag stays in the registry and names the image of each deployment.
+- The tag says where the server finds the image, and it decides nothing. Every workflow run of this repository that may write packages can move `production`, so every account with write access can, and without the approval of the `production` environment. The server therefore starts an image only when its digest is the one that the approved job sent.
 - The digest that the deploy command compares is the proof that the server runs the image of this run.
 
 ### A run that fails
 
-The tag `production` moves before the server is asked, because the server pulls what the tag names. A run can therefore fail at two points, and they differ:
+The tag `production` moves before the server is asked, because the server pulls what the tag names. A run can therefore fail at three points, and they differ:
 
 - **Before the tag moves** (the build or the push fails): nothing has changed. The server runs the image of the last deployment, and `production` names it.
-- **After the tag has moved** (the connection, the pull, the start, or the digest check fails): the state of the server is not known from the run. It may run the old image or the new one, and `production` names the new one. The run is not a deployment: it has no record, and the collector ignores a run that failed.
+- **After the tag has moved and before the stack starts** (the connection, the pull, or the comparison of the pulled image fails): the server has started nothing and runs the image of the last deployment. Only the tag has changed: `production` names an image that does not run.
+- **At the start of the stack** (the start fails, or the running image has another digest): the state of the server is not known from the run. It may run the old image, the new one, or none.
 
-The rule for the second case: the maintainer starts a new run before other work, and no failed run is the last run. A failed run is not run again (deployment-record.md, obligation 2). The new run deploys `main`, which holds the commit of the failed run, so every change of that commit gets its deployment with the new run. The run summary of the failed run says which of the two cases it is.
+In the second and the third case the run is not a deployment: it has no record, and the collector ignores a run that failed. The rule for both: the maintainer starts a new run before other work, and no failed run is the last run. A failed run is not run again (deployment-record.md, obligation 2). The new run deploys `main`, which holds the commit of the failed run, so every change of that commit gets its deployment with the new run. The run summary of the failed run says which of the three cases it is.
 
-Two limits remain, and this decision does not remove them:
+Two limits remain for the third case, and this decision does not remove them:
 
 - Between the two runs, production may run an image that no deployment ID names. The lead time of its changes ends with the new run, so the dashboard shows it longer than it was, never shorter.
 - An incident in that time has no stored deployment to name. The collector warns (`incident_unknown_deployment`) and leaves it out of the change fail rate and of the recovery time. The contracts have this limit for every deploy step that can fail after it has changed the server; `TODO-27` holds it.
@@ -71,4 +74,6 @@ Two limits remain, and this decision does not remove them:
 - `deploy/compose.yml` (task T117) is the source of the stack. It takes the names that belong to the proxy of the server from the environment file, so that the server runs it unchanged.
 - The deploy command pulls every image of the stack at every deployment. An image of the database that is named by a tag could move and restart the database. The Compose file names it by digest.
 - The server must be able to pull the image: the package in GHCR is public, or the server has a login that can read it. The setup guide names both ways.
-- A key that leaks can start the current `production` image of this application again and nothing else. The maintainer replaces it on the server and in the environment.
+- Neither the key nor write access alone brings another image to production. With the key alone, a caller can only start the image that `production` already names, and must know its digest. With write access alone, an account can move `production`, and the server does not follow the tag: it pulls only when the deploy command is called, and it starts only the digest of the caller. Someone who has both can deploy any image. Write access is the trust boundary ([ADR-0011](0011-write-access-trust-boundary.md)), and the key is read only after the approval of the maintainer.
+- When the key leaks, the maintainer replaces it on the server and in the environment.
+- The stricter deploy command is a change of the infrastructure repository, like the key. The first deployment (task T121) needs both.
