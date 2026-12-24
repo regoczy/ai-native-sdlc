@@ -34,19 +34,19 @@ This review changed no file of the code and no entry of `TODO.yaml`. It ran the 
 
 | ID | Title | Severity | Proposed disposition | Decision |
 |---|---|---|---|---|
-| 001/PH6-1 | The `Fixes-change` check is not a required status check, so it stops no merge | medium | fix | open |
-| 001/PH6-2 | The description of the deploy input `resolves-incident` is cut off at the `#` of its example | low | fix | open |
-| 001/PH6-3 | A missing test report of one project does not fail the traceability report, although two documents say so | low | fix | open |
-| 001/PH6-4 | What a re-run of a deploy run does is described wrongly in two places, and not at all for a run that had succeeded | low | fix | open |
-| 001/PH6-5 | A refused pull of the database image fails a CI run on main, and that commit gets no traceability report | low | todo | open |
-| 001/PH6-6 | No test holds the incident form and the parser of the collector together, and the test helpers describe another form | low | fix | open |
-| 001/PH6-7 | A Vitest test that is expected to fail covers a scenario, a Playwright test of that kind does not, and the contract names neither | low | fix | open |
-| 001/PH6-8 | Several tests of the producer commands pass when the behavior in their title is removed | low | fix | open |
-| 001/PH6-9 | Two commands define the form of a repository name a second time | low | fix | open |
-| 001/PH6-10 | Two TSDoc comments say what the code does not do | low | fix | open |
-| 001/PH6-11 | The `Fixes-change` line of #36 stands in backticks, so the collector reads no link, and the check passes such a line without a word | low | fix | open |
-| 001/PH6-12 | AGENTS.md says that `main` takes only a branch that is up to date; 12 of the 27 pull requests were merged behind `main` | low | fix | open |
-| 001/PH6-13 | The review guide of the batch pull request #202 says that no finding was answered with a reason; one was | low | fix | open |
+| 001/PH6-1 | The `Fixes-change` check is not a required status check, so it stops no merge | medium | fix | fix |
+| 001/PH6-2 | The description of the deploy input `resolves-incident` is cut off at the `#` of its example | low | fix | fix |
+| 001/PH6-3 | A missing test report of one project does not fail the traceability report, although two documents say so | low | fix | fix |
+| 001/PH6-4 | What a re-run of a deploy run does is described wrongly in two places, and not at all for a run that had succeeded | low | fix | fix |
+| 001/PH6-5 | A refused pull of the database image fails a CI run on main, and that commit gets no traceability report | low | todo | fix |
+| 001/PH6-6 | No test holds the incident form and the parser of the collector together, and the test helpers describe another form | low | fix | fix |
+| 001/PH6-7 | A Vitest test that is expected to fail covers a scenario, a Playwright test of that kind does not, and the contract names neither | low | fix | fix |
+| 001/PH6-8 | Several tests of the producer commands pass when the behavior in their title is removed | low | fix | fix |
+| 001/PH6-9 | Two commands define the form of a repository name a second time | low | fix | fix |
+| 001/PH6-10 | Two TSDoc comments say what the code does not do | low | fix | fix |
+| 001/PH6-11 | The `Fixes-change` line of #36 stands in backticks, so the collector reads no link, and the check passes such a line without a word | low | fix | fix |
+| 001/PH6-12 | AGENTS.md says that `main` takes only a branch that is up to date; 12 of the 27 pull requests were merged behind `main` | low | fix | fix |
+| 001/PH6-13 | The review guide of the batch pull request #202 says that no finding was answered with a reason; one was | low | fix | fix |
 
 13 findings: 0 high, 1 medium, 12 low.
 
@@ -54,7 +54,7 @@ A finding ID has the form `001/PH6-1`: spec 001, the review that closes the chec
 
 No finding is wrong behavior of the application. The producers and the collector fit: the traceability report that the CI workflow built on main was read by the collector in a real collection run, and the deployment record that the command writes passes the reader, the schema, and the checks of the fetcher of deployments (see [Claims of the phase 6 checkpoint](#claims-of-the-phase-6-checkpoint)). The findings are about a gate that is not enforced (001/PH6-1), about texts that a human reads (001/PH6-2, 001/PH6-4, 001/PH6-10), about what the tests and the documents prove (001/PH6-3, 001/PH6-6 to 001/PH6-9), about the CI infrastructure (001/PH6-5), and about how the pull requests of this repository are read as data (001/PH6-11 to 001/PH6-13).
 
-The maintainer has not decided the dispositions yet. The column "Decision" and the section [Hand-over to the fixing session](#hand-over-to-the-fixing-session) hold the proposal of this review.
+The maintainer decided on 2026-12-24: all 13 findings are fixed now, also 001/PH6-5, for which this review had proposed `todo`. The maintainer also decided that TODO-26, TODO-23, TODO-24, and TODO-16 are fixed at this checkpoint; see [Entries of TODO.yaml at this checkpoint](#entries-of-todoyaml-at-this-checkpoint). The section [Hand-over to the fixing session](#hand-over-to-the-fixing-session) lists the pull requests. For 001/PH6-8, 001/PH6-11, 001/PH6-12, and 001/PH6-13 the decision is "fix"; each of them leaves one choice to the maintainer, which is still open. The finding says what this review recommends.
 
 Security findings reported to the maintainer: 2. They are not described here. Three notes on hardening that are no weakness today were told to the maintainer in the same way.
 
@@ -71,6 +71,7 @@ Security findings reported to the maintainer: 2. They are not described here. Th
   The command itself is sound. Run against the real repository, it refused a line that names an open pull request, a closed one, one merged into a batch branch, a number that the repository does not have, and the pull request itself, and it accepted one merged into `main`. It reads the description with the parser of the collector, so both read the same lines: a probe with 57 hard inputs found no difference.
 - **How to verify**: `gh api repos/<owner>/<repo>/rules/branches/batch/001-x --jq '.[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context'` lists eight names. For `main`, the maintainer reads the list in the branch protection.
 - **Proposed disposition**: fix. The check exists so that a wrong line cannot reach the follow-up fix rate.
+- **Decision**: fix.
 - **Fix direction**: The maintainer adds "Fixes-change check" to both lists; only a human changes these settings. The header of `security.yml` gets the third job name, in the shared pull request for the texts of workflow files (see the hand-over). The description has the line `Fixes-change: #206`.
 
 ### 001/PH6-2: The description of the deploy input `resolves-incident` is cut off at the `#` of its example
@@ -82,6 +83,7 @@ Security findings reported to the maintainer: 2. They are not described here. Th
 - **Finding**: The value of `description` is a plain YAML scalar, and in a plain scalar a space followed by `#` starts a comment. The description that the form "Run workflow" shows is "The open incident issue that an unplanned deployment resolves, such as". The form of the reference and the rule for a planned deployment are lost, in the one place where the person who deploys reads them. The file is valid YAML, so no gate reports it.
 - **How to verify**: Parse the file with a YAML library and print `on.workflow_dispatch.inputs.resolves-incident.description`. Done in this review with `yaml` 1.10.3. The form on GitHub was not opened.
 - **Proposed disposition**: fix. It is one pair of quotes.
+- **Decision**: fix.
 - **Fix direction**: Quote the value. The change goes into the shared pull request for the texts of workflow files, with the line `Fixes-change: #205`.
 
 ### 001/PH6-3: A missing test report of one project does not fail the traceability report, although two documents say so
@@ -93,6 +95,7 @@ Security findings reported to the maintainer: 2. They are not described here. Th
 - **Finding**: The command reads every `.json` file that it finds in `dist/test-reports/vitest/`. It has no list of the reports it expects, and the upload step of the workflow fails only when the directory holds no file at all. Six Vitest configurations repeat the reporter line, and nothing checks that every project with tests has it. When one project writes no report, for example a new project without the line, the command and the job pass, the report is valid, and the collector accepts it. The scenarios that only this project covers then count as not covered. The error goes one way only: the coverage is too low, never too high.
 - **How to verify**: After `pnpm nx run-many -t test` and `pnpm nx e2e web-e2e`, copy `dist/test-reports/vitest/` without `api.json` and run `pnpm nx run repo-ci:traceability-report -- --vitest=<the copy> --output=<a scratch file>`. Run in this review with the reports of the CI run 51584340519: exit code 0 and "13 of 18 scenarios covered" instead of 15; the two scenarios of the maintainer endpoints are missing.
 - **Proposed disposition**: fix. The value is published, and the next project with tests can lower it without a failing check.
+- **Decision**: fix.
 - **Fix direction**: Make the command know which reports it expects, so that a missing one fails: for example one file path for each project with tests in place of the directory, as a path that names a file already fails when the file is missing. Say in quickstart.md what a new project with tests must add. A test proves that a missing report of one project fails the command. The description has the line `Fixes-change: #202`.
 
 ### 001/PH6-4: What a re-run of a deploy run does is described wrongly in two places, and not at all for a run that had succeeded
@@ -108,6 +111,7 @@ Security findings reported to the maintainer: 2. They are not described here. Th
   A re-run of all jobs of a run that had succeeded makes attempt 2 fail in the first job, and the run is then a failed run. The collector lists only successful runs. A deployment that it stored before the re-run stays. One that it has not stored yet, because the re-run came within one collection interval, is never stored, and one that it stored without a valid record is not repaired any more. The contract says that a deployment "is not re-run", and no document says what a re-run does to a deployment that already happened.
 - **How to verify**: Read the four locations.
 - **Proposed disposition**: fix. It changes documents and one comment, before the first real deployment (T121).
+- **Decision**: fix.
 - **Fix direction**: Correct the comment of the workflow (in the shared pull request for the texts of workflow files, with the line `Fixes-change: #205`) and the sentence of R11. Add one sentence to obligation 2 of the contract: a re-run turns a successful deploy run into a failed one, which the collector does not read, so a deploy run that succeeded is never re-run. The two documents go into the shared pull request for documents.
 
 ### 001/PH6-5: A refused pull of the database image fails a CI run on main, and that commit gets no traceability report
@@ -121,7 +125,8 @@ Security findings reported to the maintainer: 2. They are not described here. Th
   The collector takes the latest successful run, so it keeps the report of an older commit and gives no warning; the page shows the commit of the snapshot. A re-run of the failed job repairs a run only while the test reports of the other test job exist, which is one day.
 - **How to verify**: `gh run view 51616414534 --json jobs --jq '.jobs[] | "\(.name): \(.conclusion)"'` and `gh run view 51616414534 --log-failed`.
 - **Proposed disposition**: todo. The cause is outside the code of a task, and the failure heals with the next run. The sentence of the comment is corrected in the shared pull request for the texts of workflow files.
-- **Fix direction**: An entry in `TODO.yaml` (type `improvement`, area `ci`) with the trigger "the next run on main that fails at 'Initialize containers', or T120 at the latest". Directions to check: a pull that is authenticated, or a copy of the image in a registry whose limit the runners do not share. The comment says what holds: a run on main is never cancelled, and a commit gets its report when both test jobs pass. The maintainer can run the failed job of 51616414534 again until 2026-12-25 15:38 UTC, when the Playwright report of that run expires.
+- **Decision**: fix. The maintainer did not take the proposal `todo`: the failure is fixed now, and no entry of `TODO.yaml` is added for it.
+- **Fix direction**: Two changes. The comment says what holds: a run on main is never cancelled, and a commit gets its report when both test jobs pass. It goes into the shared pull request for the texts of workflow files. The pull of the image gets a pull request of its own, because it changes how a job gets its database. This is the second registry that refuses the shared runners: the image moved here from Docker Hub on 2026-12-17 for the same reason (commit `63c53b3`). So the fixing session first reads the logs of the four failed runs and finds out what the limit counts, and then chooses among the directions: a pull that is authenticated; a copy of the image in a registry whose limit the runners do not share, for example the package registry of this repository, read with the token of the job; or a step that starts the database and falls back to the second public registry when the first one refuses. A direction that needs a new secret or a new package starts with the maintainer, who creates both. No direction retries the tests or makes a job pass without its database: that would weaken a gate. The pull request has no `Fixes-change:` line: the cause is a limit of the registry and no change of the repository. The maintainer can run the failed job of 51616414534 again until 2026-12-25 15:38 UTC, when the Playwright report of that run expires.
 
 ### 001/PH6-6: No test holds the incident form and the parser of the collector together, and the test helpers describe another form
 
@@ -132,6 +137,7 @@ Security findings reported to the maintainer: 2. They are not described here. Th
 - **Finding**: The form has one note and one required input with the label "Caused by deployment". The helpers of phase 5 build a body with the headings "What happened" and "Notes", which the form does not have. The parser reads the real form: the case of a field that is the last section of the body covers it. But the label of the form and the heading that the parser looks for are held together by nothing. A renamed label, or a removed entry of `labels`, turns every incident into one without a deployment, or into no incident, and every test still passes. The pull request template has the test that the form lacks.
 - **How to verify**: `grep -rn "ISSUE_TEMPLATE" --include=*.ts apps libs tools` finds nothing. Read the form next to `formBody`.
 - **Proposed disposition**: fix. It is one test and two comments.
+- **Decision**: fix.
 - **Fix direction**: A test of the incident parser that reads `.github/ISSUE_TEMPLATE/incident.yml`, as the test of the template reads its file: the form has the label `incident`, and a body rendered from the label of its required field (`### <label>`, an empty line, the value) gives the deployment. Bring the two helpers to the fields that the form has, or say in their comments that the extra sections stand for text that a person adds later. The pull request implements no spec ID. The line `Fixes-change: #196` is open to judgement: #196 did what its task asked.
 
 ### 001/PH6-7: A Vitest test that is expected to fail covers a scenario, a Playwright test of that kind does not, and the contract names neither
@@ -143,6 +149,7 @@ Security findings reported to the maintainer: 2. They are not described here. Th
 - **Finding**: The Playwright reader counts a test only when it is expected to pass. The Vitest reader counts every test with the status `passed`, and Vitest 5.1.2 writes `passed` for a test marked with `it.fails` whose body throws. Such a test, with a scenario ID in its name, covers the scenario although it states that the behavior does not work. The JSON report of Vitest does not say that a test was marked this way, so the reader cannot tell. No test of the repository is marked so today.
 - **How to verify**: `grep -rnE "\b(it|test)\.fails\(" --include=*.spec.ts apps libs tools` finds nothing. In this review a scratch project outside the repository ran one such test with the Vitest of the repository and its JSON reporter: the entry has the status `passed`.
 - **Proposed disposition**: fix, in the shared pull request for documents.
+- **Decision**: fix.
 - **Fix direction**: One sentence in the contract for both runners: a test that is expected to fail covers nothing; the Vitest report cannot show the mark, so a test that names a scenario ID is never marked as expected to fail. The TSDoc of `readPassedVitestTests` names the limit. No code changes. The line `Fixes-change: #202` is open to judgement.
 
 ### 001/PH6-8: Several tests of the producer commands pass when the behavior in their title is removed
@@ -168,6 +175,7 @@ Security findings reported to the maintainer: 2. They are not described here. Th
   In `check-fixes-change.spec.ts` no case holds the time limit of a request; `validate-inputs.spec.ts` has that case for the same code. The entry points (`main.ts`) of the commands have no test: that a refused line gives the exit code 1 was run by hand in this review.
 - **How to verify**: Make one of the changes of the table and run `pnpm nx test repo-ci`. For the two directories, run the built command with `--specs=<a directory with 001-a and 001-b>`.
 - **Proposed disposition**: fix. The tests are the only check of a parser that reads Markdown by hand.
+- **Decision**: fix. The choice for two spec directories with one prefix is not made yet; the maintainer makes it before pull request 5 of the hand-over starts. This review recommends that the command fails: a scenario ID starts with the number of its spec, so two directories with one number give IDs that name no single spec.
 - **Fix direction**: One test case for each row of the table, and one for the time limit of the check. For two spec directories with one prefix, either the command fails, with one sentence in the contract, or the title of the test says what it proves; the maintainer chooses. The pull request implements no spec ID. The lines `Fixes-change: #202` and `Fixes-change: #206` are open to judgement.
 
 ### 001/PH6-9: Two commands define the form of a repository name a second time
@@ -179,6 +187,7 @@ Security findings reported to the maintainer: 2. They are not described here. Th
 - **Finding**: Both commands check `GITHUB_REPOSITORY` with `/^([^/\s]+)\/([^/\s]+)$/` before they build a URL of the GitHub API from it. `libs/contracts` exports `repositoryNameSchema` for this value, and the configuration of the API uses it. The pattern of the commands accepts values that the schema refuses, for example `../x`. GitHub Actions sets the variable, so nothing follows from it today.
 - **How to verify**: Read the three locations.
 - **Proposed disposition**: fix. It is two imports, and both commands send a token to the URL that they build.
+- **Decision**: fix.
 - **Fix direction**: Validate the variable with `repositoryNameSchema` in both commands, with one test case each for a value that only the old pattern accepts. The pull request implements no spec ID. The lines `Fixes-change: #202` and `Fixes-change: #206` are open to judgement.
 
 ### 001/PH6-10: Two TSDoc comments say what the code does not do
@@ -190,6 +199,7 @@ Security findings reported to the maintainer: 2. They are not described here. Th
 - **Finding**: The entry point of the check says: "The log names the numbers of the lines, never other text of the description." The command prints only the numbers. The runner prints the environment of the step, so the log of the job holds the whole description under `PR_DESCRIPTION`. The description is public, so nothing leaks; the sentence is wrong about the log. The comment of `serializeTraceabilityReport` starts with "Writes a validated report as JSON." The function returns the text and checks its size; `runTraceabilityReport` writes the file.
 - **How to verify**: `gh run view <a run of a pull request> --log | grep -n -A3 "PR_DESCRIPTION"`. Read the function.
 - **Proposed disposition**: fix, in the shared pull request for documents.
+- **Decision**: fix.
 - **Fix direction**: The first sentence speaks of the output of the command. The second says that the function turns the report into its JSON text. The line `Fixes-change: #206` belongs to the first.
 
 ### 001/PH6-11: The `Fixes-change` line of #36 stands in backticks, so the collector reads no link, and the check passes such a line without a word
@@ -203,6 +213,7 @@ Security findings reported to the maintainer: 2. They are not described here. Th
   The check accepts this kind of line without a word: a line in backticks, in a list item, in a quote, with a space before it, or without the `#` prints "The description has no Fixes-change line with a number." and passes. The contract says that a line with no number is ignored, so the check follows it.
 - **How to verify**: `gh pr view 36 --json body --jq .body | grep -n "Fixes-change"`.
 - **Proposed disposition**: fix. The collector reads a description again in every run while the change is in the horizon, so the line can still be corrected.
+- **Decision**: fix: the line of #36 is corrected. Whether the check fails a near miss is not decided yet. This review recommends no change of the contract: an ordinary sentence of a description names the word too ("has no `Fixes-change:` line"), so such a rule would refuse honest descriptions, and the next phase review runs the parser over the descriptions again.
 - **Fix direction**: The description of #36 gets the line without the backticks. It was not checked whether an edit of the description of a merged pull request starts the workflows; if it starts an AI review, the review counts as a second review of the same commit. Whether the check fails a line that holds the word `Fixes-change` and does not match the pattern is a change of the contract first; the maintainer decides whether it is worth one.
 
 ### 001/PH6-12: AGENTS.md says that `main` takes only a branch that is up to date; 12 of the 27 pull requests were merged behind `main`
@@ -216,6 +227,7 @@ Security findings reported to the maintainer: 2. They are not described here. Th
   The batch pull request #202 and the five pull requests of tasks outside the batch were up to date.
 - **How to verify**: For each merge commit `M` of `git log --first-parent 9c06b82..909c587`: `git merge-base --is-ancestor M^1 M^2`.
 - **Proposed disposition**: fix. The maintainer chooses the direction.
+- **Decision**: fix. The direction is not chosen yet; the maintainer chooses it before pull request 7 of the hand-over starts. This review recommends the sentence: with the setting, every merge into `main` makes every other open pull request wait for a new merge of `main`, a new run of the gates, and a new AI review of a commit that changes nothing, as #179 shows.
 - **Fix direction**: Either the maintainer turns on the setting that requires a branch to be up to date before a merge, or the sentence of AGENTS.md says what holds, for example that it is a rule for a batch pull request only. A change of AGENTS.md is approved by the maintainer on GitHub like every change of that file.
 
 ### 001/PH6-13: The review guide of the batch pull request #202 says that no finding was answered with a reason; one was
@@ -229,20 +241,21 @@ Security findings reported to the maintainer: 2. They are not described here. Th
   AGENTS.md has no rule for this case. For a fix, the orchestrator updates the description and merges the fix directly after it, so that one review reads both. An answer without a fix has no merge. An edit of the description alone starts a second review of the same commit, and where reviews are counted by commit, the new review takes the place of the review that raised the finding.
 - **How to verify**: `gh pr view 202 --json body --jq .body | grep -n "answered with a reason"`, and the review comments of #202: `gh api repos/<owner>/<repo>/pulls/202/comments`.
 - **Proposed disposition**: fix. The guide is what the human reads in place of every task pull request.
+- **Decision**: fix. The rule is not chosen yet; the maintainer chooses it before pull request 7 of the hand-over starts. This review recommends the rule that the fix direction names.
 - **Fix direction**: One sentence in AGENTS.md, "The batch pull request", that says what the orchestrator does when a finding on the batch pull request is answered with a reason and nothing is merged: for example, it names the finding to the maintainer in the session and does not edit the description. The maintainer chooses the rule. The description of #202 is not edited now, for the reason above.
 
 ## Entries of TODO.yaml at this checkpoint
 
 These entries are known and are not findings. One `bug` entry is open: TODO-26. A `bug` entry does not outlive its phase (AGENTS.md, "Out-of-scope findings"), so it is fixed before this checkpoint is passed, or the maintainer sets it to `wontfix`.
 
-The column "Proposed" is the proposal of this review; the maintainer decides.
+The column "Chosen" is the decision of the maintainer of 2026-12-24. It equals the proposal of this review, except for TODO-16, where the proposal was "decide now".
 
-| Entry | Type | State at the reviewed commit | Proposed | Reason |
+| Entry | Type | State at the reviewed commit | Chosen | Reason |
 |---|---|---|---|---|
 | TODO-26: the web unit tests fail to start their Vitest workers when lint, type check, and the api tests run in parallel | bug | Logged in #207. In the run of this review all 20 tasks passed, and Nx reported `web:test` as a flaky task. | fix now | A `bug` entry does not outlive its phase. |
-| TODO-23: the unit tests of the web project that check a time in UTC pass with a formatter in local time on a machine in UTC | improvement | Its trigger, "the next change to the test target of the web project", was reached in #203, which gave the target the `runnerConfig` that the notes of the entry name as the way to the fix. #203 did not handle the entry. | fix now | The trigger is reached, and the configuration file that the fix needs exists now. It can share the work on the web test target with TODO-26, in a pull request of its own. |
+| TODO-23: the unit tests of the web project that check a time in UTC pass with a formatter in local time on a machine in UTC | improvement | Its trigger, "the next change to the test target of the web project", was reached in #203, which gave the target the `runnerConfig` that the notes of the entry name as the way to the fix. #203 did not handle the entry. | fix now | The trigger is reached, and the configuration file that the fix needs exists now. It changes the same test target as the fix of TODO-26, in a pull request of its own. |
 | TODO-24: the cached api tests do not see a change of the files they read outside the project | improvement | Its trigger, "the next change to the test target of the api project", was reached in #203, which changed the Vitest configuration of the project and the `test` defaults of `nx.json`. #203 did not handle the entry. | fix now | The trigger is reached. `tools/repo-ci` shows the form of the fix: its test target names `specs/*/spec.md` as an input. |
-| TODO-16: the AI reviewer in CI has no private channel for a weakness in code on main | improvement | Unchanged. Its trigger is "before the first task of phase 7". | decide now | The trigger is reached with this checkpoint. It needs an ADR, so it starts with a decision of the maintainer. |
+| TODO-16: the AI reviewer in CI has no private channel for a weakness in code on main | improvement | Unchanged. Its trigger is "before the first task of phase 7". | fix now | The trigger is reached with this checkpoint. The fix starts with an ADR, and the decision that the ADR records is the maintainer's: where the reviewer in CI tells a weakness in code on main. |
 | TODO-17: an account with write access can read the secrets of the AI review | improvement | Unchanged. T118 adds a secret of the environment `production`, not of the repository, so the trigger is not reached. | not now | — |
 | TODO-22: the summary of a failed GitHub request does not say which request failed | improvement | Unchanged; its trigger is T121. The two real runs of this review succeeded. | not now | — |
 | TODO-20: the dashboard queries use the deprecated array form of `orderBy` | improvement | Unchanged. The warning was printed in the API log of this review. | not now | — |
@@ -252,7 +265,7 @@ TODO-14 and TODO-25 were fixed in the phase (#192, #207).
 
 ## Hand-over to the fixing session
 
-The security findings that were reported to the maintainer are fixed first and before other work (AGENTS.md, "Questions"); they are not part of this hand-over. The pull request of this report is merged before the pull requests below, because they work from it. The table is the proposal of this review: it holds for the dispositions that the maintainer confirms.
+The security findings that were reported to the maintainer are fixed first and before other work (AGENTS.md, "Questions"); they are not part of this hand-over. The pull request of this report is merged before the pull requests below, because they work from it. The table follows the decisions of the maintainer of 2026-12-24.
 
 | Pull request | Fixes | Content | Markers in the description |
 |---|---|---|---|
@@ -263,19 +276,23 @@ The security findings that were reported to the maintainer are fixed first and b
 | 5 | 001/PH6-8 | The test cases of the table, the time limit of the check, and the choice for two spec directories with one prefix | `Fixes-change: #202`, `Fixes-change: #206`, open to judgement |
 | 6 | 001/PH6-9 | `repositoryNameSchema` in both commands | `Fixes-change: #202`, `Fixes-change: #206`, open to judgement |
 | 7 | 001/PH6-12, 001/PH6-13 | The sentences of AGENTS.md that the maintainer chooses, if the direction is a change of the document | none |
-| 8 | TODO-26, and TODO-23 if the maintainer agrees | The start of the Vitest workers of the web tests, with `offscope resolve`; an entry is fixed in a pull request of its own | No `Fixes-change:` line while the cause is not known |
-| 9 | TODO-24 | The two files as inputs of the api test target, with `offscope resolve TODO-24` | none |
+| 8 | TODO-26 | The start of the Vitest workers of the web tests, with `offscope resolve TODO-26` | No `Fixes-change:` line while the cause is not known |
+| 9 | TODO-23 | The web unit tests that check a time in UTC fail with a formatter in local time, on every machine; `offscope resolve TODO-23` | none |
+| 10 | TODO-24 | The two files as inputs of the api test target, with `offscope resolve TODO-24` | none |
+| 11 | 001/PH6-5 | The pull of the database image in both test jobs of `ci.yml`, in the direction that the fixing session chooses with the maintainer | none |
+| 12 | TODO-16 | The ADR on a private channel for a weakness that the reviewer in CI finds in code on main, with the changes of AGENTS.md and of the review workflow that follow from it; `offscope resolve TODO-16` | none |
 
-Without a pull request, by the maintainer: the two lists of required status checks (001/PH6-1), the description of #36 (001/PH6-11), the setting of 001/PH6-12 if that is the direction, the decision on TODO-16, and a new run of the failed job of run 51616414534 (001/PH6-5).
+Without a pull request, by the maintainer: the two lists of required status checks (001/PH6-1), the description of #36 (001/PH6-11), the setting of 001/PH6-12 if that is the direction, the decision that the ADR of TODO-16 records, and a new run of the failed job of run 51616414534 (001/PH6-5).
 
 For every pull request:
 
 - The description names the ID of the finding or of the entry. No pull request of the table restores a behavior that the spec describes, so each says that it implements no spec ID, and it writes no text in the form of one (AGENTS.md, "Pull requests").
 - The `Fixes-change:` lines decide which changes the follow-up fix rate counts as fixed. They are the proposal of this review; the maintainer may strike a line. A problem that a task of the batch introduced gets the number of the batch pull request, #202.
 - The phase is closed, so the fixes are in no batch: each goes to `main` in a pull request of its own, which a human reviews.
-- Pull request 1 changes workflow files. The credential of the agent account cannot push it (AGENTS.md, "Roles"), so the maintainer pushes that branch. It is the shared pull request for the texts of workflow files: it changes comments and one description, and no step, trigger, or permission.
+- Pull requests 1 and 11 change workflow files, and pull request 12 may. The credential of the agent account cannot push such a branch (AGENTS.md, "Roles"), so the maintainer pushes it. Pull request 1 is the shared pull request for the texts of workflow files: it changes comments and one description, and no step, trigger, or permission.
 - Pull request 2 is the shared pull request for the fixes of the review that change only comments and documents (AGENTS.md, "Phase review"). Two of its sentences change a contract; the human who approves it approves them.
-- If 001/PH6-5 gets the disposition `todo`, its entry is added in the pull request of this report.
+- Pull requests 8, 9, 10, and 12 delete an entry of `TODO.yaml`; one that merges after another is rebased. An entry is fixed in a pull request of its own, so pull requests 8 and 9 stay apart although they change the same test target.
+- No finding has the disposition `todo`, so the pull request of this report adds no entry to `TODO.yaml`.
 
 After these pull requests and the fixes of the security findings are merged, and after the maintainer has changed the two lists of 001/PH6-1, the checkpoint of phase 6 has no open item of this review.
 
