@@ -31,7 +31,7 @@ A public reference repository that demonstrates an AI-native software developmen
 - **Write access is the trust boundary**: an account that can push a branch can read the secrets that GitHub Actions stores for the repository. The kit states this limit and the conditions under which it is designed away ([ADR-0011](adr/0011-write-access-trust-boundary.md)).
 - **Traceability IDs**: PRs reference `001/US2`, `001/FR-003`; tests are named with scenario IDs such as `001/US1-AS3`.
 - **Source data access**: a dedicated GitHub App with read-only permissions limited to this repository (not a personal access token).
-- **Hosting**: Docker Compose behind Traefik on the existing netcup VPS; images in GHCR.
+- **Hosting**: Docker Compose behind Traefik on the existing netcup VPS; images in GHCR. The dashboard is public at `https://sdlc.regoczy.dev`. The deploy job updates the server itself, with a key that can redeploy this application only ([ADR-0012](adr/0012-deploy-path.md)).
 - **Requirement IDs are now stable**: add new requirements at the end of the list; never renumber.
 
 ## Timeline
@@ -75,4 +75,4 @@ Questions that spec 002 must answer:
 
 ## Open items
 
-- Repository name, product name, and domain or subdomain for the public dashboard.
+- Repository name and product name for the public dashboard.

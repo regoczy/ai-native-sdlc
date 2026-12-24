@@ -122,7 +122,7 @@ A run has an overall time limit of 10 minutes. A `running` row left by a crashed
 
 **Decision**: `GITHUB_REPOSITORY` (`owner/name`), `PRODUCT_NAME`, and `PUBLIC_BASE_URL` are environment configuration, validated at startup. The front end receives the product and repository names in the API response, so the container image is the same for every environment.
 
-**Rationale**: The names are an open item in the project brief. Nothing in the build may depend on them.
+**Rationale**: The names are an open item in the project brief. Nothing in the build may depend on them. The address was decided on 2026-12-24: `https://sdlc.regoczy.dev` ([ADR-0012](../../docs/adr/0012-deploy-path.md)). It stays configuration.
 
 ### R7. Seed and fixture data
 
@@ -351,12 +351,15 @@ User Story 3 scenarios that need a GitHub response (manual refresh, source unava
 
 ### R20. Deployment of the application
 
-**Decision**: One image (`app`) built in a multi-stage Dockerfile: the Angular build is copied into the NestJS image. Compose runs `app` and `db` on an internal network; only `app` is attached to Traefik. Migrations run at application start, before the HTTP server and the scheduler. Secrets (GitHub App private key, OAuth client secret, session secret, database password) come from an environment file on the VPS that is not in the repository. Logs are JSON; request headers and environment values are never logged. Traefik applies a rate limit to `/api/auth/*` and `/api/admin/*`.
+**Decision**: One image (`app`) built in a multi-stage Dockerfile: the Angular build is copied into the NestJS image. Compose runs `app` and `db` on an internal network; only `app` is attached to Traefik. Migrations run at application start, before the HTTP server and the scheduler. Secrets (GitHub App private key, OAuth client secret, session secret, database password) come from an environment file on the VPS that is not in the repository. Logs are JSON; request headers and environment values are never logged. Traefik applies a rate limit to `/api/auth/*` and `/api/admin/*`. The deploy job builds the image in CI, pushes it to GHCR with the full commit SHA and with the tag `production`, and calls the deploy command of the server over SSH with the digest of that image; the stack on the server follows `production`, and the step succeeds only when the server runs that digest and `/api/health` answers `200` at the public address ([ADR-0012](../../docs/adr/0012-deploy-path.md)). The Compose file takes the image of `app`, the host name, and the names of the Traefik network, entry point, and certificate resolver from the environment file. The image of `db` is named by digest.
 
 **Rationale**:
 
 - One origin for page and API: no CORS, simple cookie rules.
 - The database is not reachable from outside the Compose network.
 - The rate limit bounds how fast an anonymous client can create audit records for refused attempts. Requests stopped by the proxy never reach the application and appear in the proxy's access log instead; SC-007 applies to attempts the application refuses. The spec states this under Assumptions ("Rate limit on sign-in and administrative requests"), and the production setup guide says how to enable the access log.
+- A successful run of the deploy workflow is a deployment for the dashboard (contracts/deployment-record.md), so the deploy step ends only when the server runs the image of the run.
+- The server is shared and has rules of its own: no image is built on it, and a key of CI is bound to one deploy command. The Compose file runs there unchanged, because the names that belong to the proxy of the server are configuration.
+- The deploy command pulls every image of the stack. An image of `db` that is named by a tag could move and restart the database at a deployment.
 
-**Alternatives considered**: *Separate web server container for the front end* (one more image and routing rules); *separate database roles for migration and runtime* (little gain for a database that holds only public data and audit records).
+**Alternatives considered**: *Separate web server container for the front end* (one more image and routing rules); *separate database roles for migration and runtime* (little gain for a database that holds only public data and audit records); *an event to the infrastructure repository that manages the server, which then deploys* (the run would end before the server has changed; ADR-0012).
