@@ -1,4 +1,5 @@
 # Lint, type check, and tests for every pull request and every push to main.
+# On a push to main, the traceability report of the tests of that commit too.
 # Third-party actions are pinned to a full commit SHA; the comment names the release.
 name: CI
 
@@ -59,6 +60,17 @@ jobs:
 
       - name: Lint, type check, test
         run: pnpm nx run-many -t lint typecheck test
+
+      # The JSON reports of the Vitest runs, one file per Nx project, for the
+      # traceability report job below.
+      - name: Keep the Vitest reports
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports-vitest
+          path: dist/test-reports/vitest/
+          if-no-files-found: error
+          retention-days: 1
 
       # The log of out-of-scope findings (ADR-0007): valid, no reused ID, next_id not lowered.
       - name: Check TODO.yaml
@@ -124,3 +136,66 @@ jobs:
 
       - name: End-to-end tests
         run: pnpm nx e2e web-e2e
+
+      # The JSON report of the Playwright run, for the traceability report job below.
+      - name: Keep the Playwright report
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports-playwright
+          path: dist/test-reports/playwright/
+          if-no-files-found: error
+          retention-days: 1
+
+  # The source of scenario coverage (FR-013, contracts/traceability-report.md):
+  # the acceptance scenarios of the specs and the passed tests of the jobs above.
+  # It runs only when both test jobs passed, so the report describes a commit of
+  # main whose tests all passed.
+  traceability-report:
+    name: Traceability report
+    if: github.event_name == 'push'
+    needs: [checks, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      # Corepack is not shipped with Node.js 26: install the pnpm version pinned in packageManager.
+      - name: Install pnpm
+        run: npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1].split('+')[0]")"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Take the Vitest reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-reports-vitest
+          path: dist/test-reports/vitest/
+
+      - name: Take the Playwright report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-reports-playwright
+          path: dist/test-reports/playwright/
+
+      # The commit of the report is GITHUB_SHA, the commit of this run.
+      - name: Build the traceability report
+        run: pnpm nx run repo-ci:traceability-report
+
+      # Exactly one file, traceability-report.json, at the root of the artifact.
+      - name: Upload the traceability report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: traceability-report
+          path: dist/traceability-report/traceability-report.json
+          if-no-files-found: error
