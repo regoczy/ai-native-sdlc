@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 27
+next_id: 28
 todos:
   - id: TODO-8
     title: The trend of deployment frequency reads as a zigzag because daily counts are drawn as a line
@@ -313,4 +313,28 @@ todos:
       tests of the api). A direction to check: a longer worker start timeout or
       fewer parallel workers in the runnerConfig of the unit-test builder; check
       that the option reaches the pool of Vitest that the builder starts.
+    logged: 2026-12-24
+  - id: TODO-27
+    title: A deploy run that fails after it has changed the server is invisible to the metrics
+    type: improvement
+    status: open
+    severity: low
+    area: api
+    files:
+      - specs/001-delivery-metrics/contracts/deployment-record.md
+      - specs/001-delivery-metrics/contracts/repository-conventions.md
+    finding: >-
+      The collector stores only the successful runs of the deploy workflow. A
+      run that fails after the server has started the new image leaves
+      production on an image that no deployment ID names. An incident in that
+      time cannot name its cause: it gets the warning
+      incident_unknown_deployment and is left out of the change fail rate and of
+      the recovery time.
+    trigger: >-
+      The first deploy run that fails after the tag production has moved, or the
+      phase review of phase 7 at the latest.
+    notes: >-
+      Noticed in the review of ADR-0012 (PR209-R1-1). ADR-0012, "A run that
+      fails", holds the rule until then: a new run before other work. A change
+      here is a change of the spec and of the contracts first.
     logged: 2026-12-24
