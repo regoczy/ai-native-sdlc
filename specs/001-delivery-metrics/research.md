@@ -190,7 +190,8 @@ The deployment time is `deployedAt` from the deployment record, or the run's las
 
 **Decision**: The deploy workflow writes `deployment-record.json` after the deploy step succeeds and uploads it as the artifact `deployment-record` (90-day retention). The collector downloads it once per new deployment and validates it. Format: [contracts/deployment-record.md](./contracts/deployment-record.md).
 
-- The first job validates the inputs before the approval step: `type` is a choice input; `unplanned` needs `resolves-incident`, which must name an open issue labelled `incident`.
+- The first job validates the inputs before the approval step: `type` is a choice input; `unplanned` needs `resolves-incident`, which must name an open incident.
+- An incident is an issue labelled `incident` whose author GitHub names an owner, a member, or a collaborator of the repository in the field `author_association` of the issue ([contracts/repository-conventions.md, "Incident"](./contracts/repository-conventions.md#incident)). The input check of the deploy workflow and the collector apply the same rule.
 - The deploy job fails immediately if `github.run_attempt` is greater than 1, so a run number identifies exactly one deployment.
 - A successful run with a missing or invalid record is stored with `record_status` `missing` or `invalid`. It counts for deployment frequency, lead time, and change fail rate, is excluded from deployment rework rate, and produces a data-quality warning.
 - The record is read within an hour of the deployment and then lives in the database, so artifact expiry does not affect history.
@@ -200,6 +201,9 @@ The deployment time is `deployedAt` from the deployment record, or the run's las
 - `workflow_dispatch` inputs are not part of the workflow run resource, so the collector cannot read them.
 - An artifact needs only `Actions: read`, which the collector already needs for the traceability report. The same download and validation code serves both.
 - A JSON document can be validated strictly and can carry the deployed commit and the exact deployment time.
+- The change fail rate, the failed deployment recovery time, and the number of open incidents describe how the delivery system of the repository fails and recovers. Its owners, members, and collaborators deploy and run it, so an incident is a failure that one of them reports. The human findings of R18 follow the same rule.
+- GitHub gives every issue the field `author_association` in the response that the collector and the input check already read, so the rule needs no further request and no setting, and nothing about the author is stored.
+- The association is the current one when the issue is read, not the one at the time the issue was opened, as for the human findings of R18. A run deletes a stored incident that it reads and that is no longer an incident ([data-model.md, `incident`](./data-model.md#incident) says which stored incidents a run reads), and a labelled issue whose author becomes an owner, a member, or a collaborator is an incident from the next run that reads it. The published definitions of the change fail rate and the failed deployment recovery time state this limitation.
 
 **Alternatives considered**:
 

@@ -143,7 +143,7 @@ A deployment of an older commit (a rollback) has no rows.
 
 ### `incident`
 
-One row per issue labelled `incident`.
+One row per incident ([repository-conventions.md, "Incident"](./contracts/repository-conventions.md#incident)).
 
 | Column | Type | Null | Description |
 |---|---|---|---|
@@ -152,11 +152,11 @@ One row per issue labelled `incident`.
 | `closed_at` | timestamptz | yes | Resolution time. Null while the issue is open. |
 | `caused_by_run_number` | integer | yes | Parsed from the "Caused by deployment" field. Null if the field is missing or unreadable. |
 
-An issue that loses the `incident` label is deleted on the next run: removing the label updates the issue, so the list of issues of the run holds it without the label. An incident whose issue GitHub no longer returns is deleted too ([repository-conventions.md, "Incident"](./contracts/repository-conventions.md#incident)). The list holds the issues updated in the collection horizon, counted back from the start of the run, so it does not prove that an issue is gone. An issue created in the horizon was also updated in it, but it can still be missing: a page of the list skips an issue when an issue before it is deleted or transferred while the list is read. A stored incident that is missing from the list is therefore handled by when it was opened and whether it is open:
+An issue that loses the `incident` label is deleted on the next run: removing the label updates the issue, so the list of issues of the run holds it without the label. A stored incident whose issue a run reads and that is no longer an incident because of its author is deleted too. A change of the author's association does not update the issue, so the list holds such an issue only if it was updated in the horizon for another reason; the table below says when a run reads it otherwise. An incident whose issue GitHub no longer returns is deleted too ([repository-conventions.md, "Incident"](./contracts/repository-conventions.md#incident)). The list holds the issues updated in the collection horizon, counted back from the start of the run, so it does not prove that an issue is gone. An issue created in the horizon was also updated in it, but it can still be missing: a page of the list skips an issue when an issue before it is deleted or transferred while the list is read. A stored incident that is missing from the list is therefore handled by when it was opened and whether it is open:
 
 | Stored incident missing from the list | Effect |
 |---|---|
-| Opened in the horizon, or open | Requested from GitHub by its number. Deleted if GitHub no longer returns the issue; otherwise written like an issue of the list. |
+| Opened in the horizon, or open | Requested from GitHub by its number. Deleted if GitHub no longer returns the issue; otherwise handled like an issue of the list: written if it is an incident, deleted if it is not. |
 | Opened before the horizon, and closed | Kept as it is. It counts for a metric only through a link to a deployment of the horizon, and checking it would cost one request for every incident ever stored. |
 
 ### `acceptance_scenario`
@@ -226,7 +226,7 @@ Rows are only inserted, never updated or deleted. This table is never joined wit
 Inside the one transaction ([research.md R2](./research.md#r2-collector-placement-overlap-protection-atomic-runs)):
 
 1. For each merged pull request in the horizon: upsert `change` by `pr_number`; delete and re-insert its `ai_review_round`, `review_finding`, and `change_fix_link` rows.
-2. Upsert `incident` by `issue_number`; delete incidents in the horizon that no longer carry the label, and incidents whose issue GitHub no longer returns ([`incident`](#incident)).
+2. Upsert `incident` by `issue_number`; delete the stored incidents whose issue the run reads and that are no longer incidents, and incidents whose issue GitHub no longer returns ([`incident`](#incident)).
 3. Insert new `deployment` rows with their `deployment_commit` rows; update deployments whose record was `missing` or `invalid` and is now readable. No deployment is deleted ([`deployment`](#deployment)).
 4. Replace `acceptance_scenario` and update `traceability_snapshot` if a newer report was read.
 5. Set `first_deployment_run_number` for every change that has none, using `deployment_commit`.
