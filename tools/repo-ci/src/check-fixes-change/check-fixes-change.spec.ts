@@ -312,6 +312,29 @@ describe('checkFixesChange', () => {
     );
   });
 
+  it('fails when GitHub does not answer within the time limit', async () => {
+    const hanging = ((_input: string | URL | Request, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(init.signal?.reason),
+        );
+      })) as typeof fetch;
+
+    const error = await checkFixesChange({
+      environment: { ...ENVIRONMENT, PR_DESCRIPTION: 'Fixes-change: #12' },
+      fetch: hanging,
+      timeLimitMs: 10,
+    }).then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain(
+      'The request for pull request #12 to GitHub failed',
+    );
+  });
+
   it('fails when the number of the pull request is not set or malformed', async () => {
     for (const value of [undefined, '', 'abc', '0', '-3', '1.5']) {
       const error = await failure('', NO_REQUEST, {

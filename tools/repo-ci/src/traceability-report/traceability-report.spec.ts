@@ -87,6 +87,70 @@ function playwrightReport(tests: { title: string; status: string }[]): object {
   };
 }
 
+/**
+ * The largest file the collector reads, in bytes.
+ *
+ * @remarks
+ * contracts/traceability-report.md, "Where it appears": 1 MB. The collector
+ * counts the bytes of the decompressed file, so the producer counts UTF-8
+ * bytes too. The value is written out here, not taken from
+ * {@link MAX_REPORT_BYTES}, so that a change of that constant fails a test.
+ */
+const COLLECTOR_LIMIT_BYTES = 1024 * 1024;
+
+/** The size of a report as {@link serializeTraceabilityReport} writes it. */
+function jsonBytes(report: TraceabilityReport): number {
+  return Buffer.byteLength(`${JSON.stringify(report, null, 2)}\n`, 'utf8');
+}
+
+/**
+ * Builds a valid report whose JSON file has exactly the given size in bytes.
+ *
+ * @remarks
+ * Every scenario but the last has two test names of 300 characters `é`, each
+ * of two bytes in UTF-8. The test names of the last scenario are ASCII and
+ * fill the rest byte by byte.
+ */
+function reportOfBytes(bytes: number): TraceabilityReport {
+  const report: TraceabilityReport = {
+    schemaVersion: 1,
+    commitSha: COMMIT,
+    generatedAt: GENERATED_AT.toISOString(),
+    scenarios: [],
+    unknownScenarioIds: [],
+  };
+  const wide = 'é'.repeat(300);
+  // Leave room for the last scenario, so that its names fill a gap of
+  // several hundred bytes.
+  while (jsonBytes(report) < bytes - 2000) {
+    // Numbers of four digits sort in character code order as the schema
+    // asks.
+    const index = 1000 + report.scenarios.length;
+    report.scenarios.push({
+      id: scenarioId('001', 1, index),
+      spec: '001',
+      tests: [wide, wide],
+    });
+  }
+  const last = {
+    id: scenarioId('001', 2, 1),
+    spec: '001',
+    tests: [] as string[],
+  };
+  report.scenarios.push(last);
+  for (let count = 1; count <= 50; count += 1) {
+    last.tests = Array.from({ length: count }, () => '');
+    const missing = bytes - jsonBytes(report);
+    if (missing >= 0 && missing <= 300 * count) {
+      last.tests = last.tests.map((_, index) =>
+        'a'.repeat(Math.min(300, Math.max(0, missing - 300 * index))),
+      );
+      return traceabilityReportSchema.parse(report);
+    }
+  }
+  throw new Error(`No report of ${bytes} bytes could be built.`);
+}
+
 describe('buildTraceabilityReport', () => {
   it('lists every scenario sorted by ID with the passed tests that cover it', () => {
     const us1as1 = scenarioId('001', 1, 1);
@@ -246,6 +310,22 @@ describe('serializeTraceabilityReport', () => {
 
     expect(() => serializeTraceabilityReport(report)).toThrow(
       new RegExp(`the limit is ${MAX_REPORT_BYTES}\\.$`),
+    );
+  });
+
+  it('writes a file of exactly 1 MB in UTF-8 bytes and refuses one byte more', () => {
+    const atLimit = serializeTraceabilityReport(
+      reportOfBytes(COLLECTOR_LIMIT_BYTES),
+    );
+    expect(Buffer.byteLength(atLimit, 'utf8')).toBe(COLLECTOR_LIMIT_BYTES);
+    // The non-ASCII names make the file shorter in UTF-16 code units than in
+    // bytes, so a limit that counted characters would not refuse it.
+    expect(atLimit.length).toBeLessThan(COLLECTOR_LIMIT_BYTES);
+
+    expect(() =>
+      serializeTraceabilityReport(reportOfBytes(COLLECTOR_LIMIT_BYTES + 1)),
+    ).toThrow(
+      `The traceability report is ${COLLECTOR_LIMIT_BYTES + 1} bytes; the limit is ${COLLECTOR_LIMIT_BYTES}.`,
     );
   });
 });
