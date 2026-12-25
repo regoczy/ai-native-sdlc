@@ -116,35 +116,6 @@ todos:
       as an asset of the build with a link element, or a link element with an
       empty data URL if the product has no icon yet.
     logged: 2026-12-18
-  - id: TODO-16
-    title: The AI reviewer in CI has no private channel for a weakness in code on main
-    type: improvement
-    status: open
-    severity: medium
-    area: tooling
-    files:
-      - .github/workflows/ai-review.yml
-      - AGENTS.md
-    finding: >-
-      The review, the job log, and the artifacts of the AI review workflow are
-      public. When the reviewer notices a security weakness in code that is
-      already on main, outside the diff of the pull request, it can only publish
-      it or stay silent. AGENTS.md says that such a weakness is reported to the
-      maintainer and not written into a public place, but gives the reviewer in
-      CI no way to do so. Workflow v2 has the same gap.
-    trigger: >-
-      Before the first task of phase 7 (Release) of spec 001: from the release
-      on, a weakness on main is a weakness of a deployed system.
-    notes: >-
-      Named in ADR-0010, "Security findings", case 3. Direction: a private
-      channel such as a draft security advisory, which needs a token with a
-      write permission for the reviewer and therefore an ADR of its own. Until
-      then the reviewer reports only that such a finding exists. The transcript
-      artifact of the review still records what the reviewer read and searched
-      for and its reasoning up to the point where it noticed the weakness, so
-      the rule of AGENTS.md limits what is published and does not make it
-      private (PR145-R2-1). The channel has to cover the transcript too.
-    logged: 2026-12-19
   - id: TODO-17
     title: An account with write access can read the secrets of the AI review
     type: improvement

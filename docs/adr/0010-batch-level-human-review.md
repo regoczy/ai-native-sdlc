@@ -88,7 +88,7 @@ The maintainer reviews the batch against the spec, the acceptance tests, and the
 
 1. **A weakness in the diff of a task or batch pull request.** The code is not on `main` and not deployed. The finding is written on the pull request like any other, as today, and merge condition 3 applies.
 2. **A weakness in code on `main` that a coding agent or the orchestrator notices.** It is not written into a pull request, a comment, a commit message, or `TODO.yaml`. The coding agent tells the orchestrator, and the orchestrator tells the maintainer in its session, which is not public. The weakness is fixed before other work (AGENTS.md, "Out-of-scope findings").
-3. **A weakness in code on `main` that the AI reviewer in CI notices outside the diff.** The reviewer has no private channel: its review, the job log, and the artifacts are public. This ADR does not solve it, and `v2` has the same gap. Until it is solved, the reviewer reports only that such a finding exists, without the location and the details, and the maintainer has a local session look for it. Nothing is deployed before the release phase of spec 001, so the decision is due before that phase; `TODO-16` holds it.
+3. **A weakness in code on `main` that the AI reviewer in CI notices outside the diff.** Its review, the job log, and the artifacts are public. The reviewer reports only that such a finding exists, without the location and the details, and the maintainer has a local session look for it. [ADR-0013](0013-withheld-security-finding.md) makes this the permanent rule and encrypts the transcript of such a review. Until ADR-0013, this case said that the reviewer has no private channel, that this ADR does not solve it, that `v2` has the same gap, and that the decision is due before the release phase of spec 001, held by `TODO-16`.
 
 ### Markers and metrics
 
@@ -126,7 +126,7 @@ After the first batch pull request, a change of spec 001 decides how the review 
 - **Always a whole phase.** Phase 5 of spec 001 has 34 tasks, which is too much for one review. `tasks.md` sets the size of a batch.
 - **Claude Opus 5.5 for the batch review too.** The batch review is the last automated review before the human, and its reviewer should not be the model that wrote and reviewed the tasks. ADR-0009 rejected Fable 5.2 for the review of every task: it cost about five times as much and found nothing more on one task. The batch review runs once for a batch and not once for a task, on a diff of several tasks, and in the calibration of ADR-0009 Fable read the most of the code and the specs around the diff.
 - **The orchestrator fixes small findings itself.** The session that merges would then also be an author.
-- **A private channel for the AI reviewer now**, for example a draft security advisory. The reviewer would need a token with a write permission (Principle IV). That deserves a decision of its own, and nothing is deployed yet.
+- **A private channel for the AI reviewer now**, for example a draft security advisory. The reviewer would need a token with a write permission (Principle IV). That deserves a decision of its own, and nothing is deployed yet. [ADR-0013](0013-withheld-security-finding.md) is that decision.
 
 ## Consequences
 
