@@ -8,12 +8,19 @@ export interface WorkflowRunFixture {
   readonly head_sha: string;
   readonly created_at: string;
   readonly updated_at: string;
+  /** The event that started the run. */
+  readonly event: string;
+  /** The branch of the run. */
+  readonly head_branch: string;
+  /** The repository of the commit of the run. */
+  readonly head_repository: { readonly full_name: string };
   /** The account that started the run; the collector must not return it. */
   readonly actor: { readonly id: number; readonly login: string };
 }
 
 /**
- * A successful run of the deploy workflow on 2026-12-10.
+ * A successful run of the deploy workflow on 2026-12-10, started with
+ * `workflow_dispatch` on `main` of the repository `owner/name`.
  *
  * @param runNumber - The run number; the ID of the run is 9000 plus this
  * number, and the deployed commit is `fixtureSha(runNumber)`.
@@ -29,6 +36,9 @@ export function deployRunFixture(
     head_sha: fixtureSha(runNumber),
     created_at: '2026-12-10T10:00:00Z',
     updated_at: '2026-12-10T10:30:00Z',
+    event: 'workflow_dispatch',
+    head_branch: 'main',
+    head_repository: { full_name: 'owner/name' },
     actor: FIXTURE_ACCOUNTS.person,
     ...overrides,
   };

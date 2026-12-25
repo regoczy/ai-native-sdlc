@@ -128,15 +128,55 @@ describe('fetchDeployments', () => {
   const run59 = deployRunFixture(59);
 
   describe('list of runs', () => {
-    it('asks for the successful runs created in the last 120 days', async () => {
+    it('asks for the successful runs that workflow_dispatch started on main in the last 120 days', async () => {
       const { result, requests } = run({ [RUNS]: runList() });
 
       await expect(result).resolves.toEqual({ added: [], repaired: [] });
       expect(requests).toHaveLength(1);
       expect(Object.fromEntries(requests[0].url.searchParams)).toMatchObject({
+        event: 'workflow_dispatch',
+        branch: 'main',
         status: 'success',
         created: '>=2026-08-20T12:00:00.000Z',
       });
+    });
+
+    it('ignores a run of another event, of another branch, or with a commit of another repository', async () => {
+      const others = [
+        deployRunFixture(60, { event: 'pull_request' }),
+        deployRunFixture(61, { event: 'push' }),
+        deployRunFixture(62, { head_branch: 'release' }),
+        deployRunFixture(63, { head_repository: { full_name: 'fork/name' } }),
+      ];
+      // GitHub may give the name of the tracked repository in another case.
+      const tracked = deployRunFixture(57, {
+        head_repository: { full_name: 'Owner/Name' },
+      });
+      const { result, requests } = run({
+        [RUNS]: runList(...others, tracked),
+        ...recordRoutes(tracked),
+        [HISTORY]: ok([]),
+      });
+
+      const { added, repaired } = await result;
+      expect(added.map(({ row }) => row.run_number)).toEqual([57]);
+      expect(repaired).toEqual([]);
+      const paths = requests.map(({ url }) => url.pathname);
+      for (const other of others) {
+        expect(paths).not.toContain(
+          `${REPO}/actions/runs/${other.id}/artifacts`,
+        );
+      }
+    });
+
+    it('ignores a run of another event also when it is stored without a valid record', async () => {
+      const { result, requests } = run(
+        { [RUNS]: runList(deployRunFixture(57, { event: 'pull_request' })) },
+        [storedDeployment(57, { record_status: 'missing' })],
+      );
+
+      await expect(result).resolves.toEqual({ added: [], repaired: [] });
+      expect(requests).toHaveLength(1);
     });
 
     it('reads every page and returns a run that is on two pages once', async () => {

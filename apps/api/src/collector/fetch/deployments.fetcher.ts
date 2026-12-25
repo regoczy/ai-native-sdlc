@@ -25,6 +25,12 @@ const MAX_INCIDENT_NUMBER = 2_147_483_647;
 /** The largest page GitHub returns. */
 const PAGE_SIZE = 100;
 
+/** The event that starts a deployment (contracts/deployment-record.md, "Obligations of the deploy workflow"). */
+const DEPLOY_EVENT = 'workflow_dispatch';
+
+/** The branch that is deployed. */
+const MAIN_BRANCH = 'main';
+
 /** A row of the table `deployment` as it is read from GitHub. */
 export type DeploymentRow = Insertable<DeploymentTable> & {
   readonly deployed_at: Date;
@@ -94,7 +100,9 @@ type RecordResult =
  * (contracts/deployment-record.md, "Consumer behavior", and research.md R17).
  *
  * @remarks
- * A deployment is a successful run of the deploy workflow. The record is read
+ * A deployment is a successful run of the deploy workflow that
+ * `workflow_dispatch` started on `main` of the tracked repository; every other
+ * run of the workflow file is ignored. The record is read
  * only for the runs that are not stored with a valid record, and the commit
  * set only for the runs that are not stored at all. A record that is missing
  * or invalid is a result, not an error; any other failed request fails the
@@ -131,7 +139,11 @@ export async function fetchDeployments(
   return { added: await addCommits(options, added), repaired };
 }
 
-/** Lists the successful runs of the deploy workflow that were created in the horizon. */
+/**
+ * Lists the deployments of the horizon: the successful runs of the deploy
+ * workflow that `workflow_dispatch` started on `main` of the tracked
+ * repository and that were created in the horizon.
+ */
 async function listSuccessfulRuns({
   client: { octokit, repo },
   workflowFile,
@@ -140,13 +152,24 @@ async function listSuccessfulRuns({
   const runs = await octokit.paginate(octokit.rest.actions.listWorkflowRuns, {
     ...repo,
     workflow_id: workflowFile,
+    event: DEPLOY_EVENT,
+    branch: MAIN_BRANCH,
     status: 'success',
     created: `>=${horizonStart(now).toISOString()}`,
     per_page: PAGE_SIZE,
   });
+  // The filters of the query match the event and the branch by name only, so
+  // every run is checked again, together with the repository of its commit.
+  const trackedRepository = `${repo.owner}/${repo.repo}`.toLowerCase();
+  const deployments = runs.filter(
+    (run) =>
+      run.event === DEPLOY_EVENT &&
+      run.head_branch === MAIN_BRANCH &&
+      run.head_repository.full_name.toLowerCase() === trackedRepository,
+  );
   // By number: a run that succeeds while the list is read moves the others to
   // a later page, where the last one of a page appears again.
-  return [...new Map(runs.map((run) => [run.run_number, run])).values()];
+  return [...new Map(deployments.map((run) => [run.run_number, run])).values()];
 }
 
 /** Downloads and validates the deployment record of a run. */
