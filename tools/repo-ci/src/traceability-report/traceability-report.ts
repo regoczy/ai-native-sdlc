@@ -156,6 +156,8 @@ export function serializeTraceabilityReport(
  *   too large.
  * @throws {@link InvalidTestReportError} If a test report is missing or
  *   cannot be read.
+ * @throws Error If the specs cannot be read, or two spec directories have
+ *   the same number.
  */
 export async function runTraceabilityReport(
   options: TraceabilityReportPaths & { commitSha: string; generatedAt: Date },

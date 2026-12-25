@@ -430,12 +430,13 @@ describe('runTraceabilityReport', () => {
     ).toHaveLength(18);
   });
 
-  it('fails and writes nothing when two specs have the same number (FR-013)', async () => {
+  it('fails and writes nothing when two spec directories have the same number', async () => {
     const inputs = await writeInputs();
+    // Another story than that of 002-other, so that no scenario ID repeats.
     await mkdir(join(inputs.specs, '002-copy'));
     await writeFile(
       join(inputs.specs, '002-copy', 'spec.md'),
-      specMarkdown(1, 1),
+      specMarkdown(2, 1),
     );
     const output = join(dir, 'traceability-report.json');
 
@@ -448,7 +449,9 @@ describe('runTraceabilityReport', () => {
         commitSha: COMMIT,
         generatedAt: GENERATED_AT,
       }),
-    ).rejects.toThrow(InvalidTraceabilityReportError);
+    ).rejects.toThrow(
+      'The spec directories 002-copy and 002-other have the same number 002',
+    );
     await expect(access(output)).rejects.toThrow();
   });
 

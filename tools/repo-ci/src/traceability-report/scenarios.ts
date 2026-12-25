@@ -142,12 +142,16 @@ export function extractScenarioIds(spec: string, content: string): string[] {
  *
  * @remarks
  * A spec is a directory `<NNN>-<name>` with a file `spec.md`. Other entries,
- * and spec directories without `spec.md`, are skipped.
+ * and spec directories without `spec.md`, are skipped. Two spec directories
+ * with a `spec.md` and the same prefix fail (contracts/traceability-report.md,
+ * "How the producer builds it"): a scenario ID starts with the prefix, so
+ * their IDs would name no single spec.
  *
  * @param specsDirectory - Path of the `specs` directory of the repository.
  * @returns The scenario IDs of all specs, in the order of the directory names
  * and of each spec.
- * @throws When the specs directory, or a `spec.md` in it, cannot be read.
+ * @throws When the specs directory, or a `spec.md` in it, cannot be read, or
+ * when two spec directories with a `spec.md` have the same prefix.
  */
 export async function readScenarioIds(
   specsDirectory: string,
@@ -159,15 +163,24 @@ export async function readScenarioIds(
     .sort(compareCodeUnits);
 
   const ids: string[] = [];
+  const directoryBySpec = new Map<string, string>();
   for (const directory of directories) {
     const spec = SPEC_DIRECTORY_PATTERN.exec(directory)?.[1];
     if (spec === undefined) {
       continue;
     }
     const content = await readSpec(join(specsDirectory, directory, 'spec.md'));
-    if (content !== undefined) {
-      ids.push(...extractScenarioIds(spec, content));
+    if (content === undefined) {
+      continue;
     }
+    const other = directoryBySpec.get(spec);
+    if (other !== undefined) {
+      throw new Error(
+        `The spec directories ${other} and ${directory} have the same number ${spec}; each spec needs a number of its own.`,
+      );
+    }
+    directoryBySpec.set(spec, directory);
+    ids.push(...extractScenarioIds(spec, content));
   }
   return ids;
 }

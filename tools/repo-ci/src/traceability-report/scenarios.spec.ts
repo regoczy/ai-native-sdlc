@@ -330,6 +330,28 @@ describe('readScenarioIds', () => {
     });
     await expect(readScenarioIds(specsDirectory)).rejects.toThrow();
   });
+
+  it('fails for two spec directories with the same number and names both', async () => {
+    await writeSpec('001-a', 1);
+    await mkdir(join(specsDirectory, '001-b'));
+    await writeFile(
+      join(specsDirectory, '001-b', 'spec.md'),
+      [
+        '### User Story 2 - Two',
+        '**Acceptance Scenarios**:',
+        '1. **Given** a.',
+      ].join('\n'),
+    );
+    await expect(readScenarioIds(specsDirectory)).rejects.toThrow(
+      'The spec directories 001-a and 001-b have the same number 001',
+    );
+  });
+
+  it('counts only spec directories with a spec.md for the same number', async () => {
+    await writeSpec('001-a', 1);
+    await mkdir(join(specsDirectory, '001-b-draft'));
+    expect(await readScenarioIds(specsDirectory)).toEqual(['001/US1-AS1']);
+  });
 });
 
 describe('findScenarioIdsInTestName', () => {
