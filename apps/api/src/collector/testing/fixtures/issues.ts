@@ -24,7 +24,14 @@ export interface IssueFixture {
 /** The API URL of the tracked repository `owner/name` of the tests. */
 export const FIXTURE_REPOSITORY_URL = 'https://api.github.com/repos/owner/name';
 
-/** The body of an incident as the issue form renders it. */
+/**
+ * The body of an incident: the field "Caused by deployment" with the given value.
+ *
+ * @remarks
+ * The field is rendered as the incident form renders it. The section
+ * "What happened" after it is not a field of the form: it stands for text
+ * that a person adds to the issue later.
+ */
 export function incidentBodyFixture(causedBy: string): string {
   return `### Caused by deployment\n\n${causedBy}\n\n### What happened\n\nFixture incident text`;
 }
