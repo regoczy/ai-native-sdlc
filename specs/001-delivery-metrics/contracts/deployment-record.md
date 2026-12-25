@@ -60,7 +60,7 @@ Unknown fields are ignored.
 2. A first job, before the job that waits for approval in the `production` environment, fails the run if:
    - `type` is `unplanned` and `resolves-incident` is empty, or does not name an open incident ([repository-conventions.md, "Incident"](./repository-conventions.md#incident));
    - `type` is `planned` and `resolves-incident` is not empty;
-   - `github.run_attempt` is greater than 1. A failed or finished deployment is not re-run; a new run is started, so a run number always identifies one deployment.
+   - `github.run_attempt` is greater than 1. A failed or finished deployment is not re-run; a new run is started, so a run number always identifies one deployment. A re-run turns a successful deploy run into a failed one, which the collector does not read ("Consumer behavior"), so a deploy run that succeeded is never re-run.
 3. Inputs are passed to scripts through environment variables, not through inline expressions.
 4. The run summary shows the deployment ID (`deploy-<run number>`).
 5. The record is generated and validated by `tools/repo-ci` with the shared schema; an invalid record fails the run.

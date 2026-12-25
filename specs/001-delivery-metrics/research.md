@@ -192,7 +192,7 @@ The deployment time is `deployedAt` from the deployment record, or the run's las
 
 - The first job validates the inputs before the approval step: `type` is a choice input; `unplanned` needs `resolves-incident`, which must name an open incident.
 - An incident is an issue labelled `incident` whose author GitHub names an owner, a member, or a collaborator of the repository in the field `author_association` of the issue ([contracts/repository-conventions.md, "Incident"](./contracts/repository-conventions.md#incident)). The input check of the deploy workflow and the collector apply the same rule.
-- The deploy job fails immediately if `github.run_attempt` is greater than 1, so a run number identifies exactly one deployment.
+- A re-run fails, so a run number identifies exactly one deployment. A re-run of all jobs fails in the first job, before the approval step, because `github.run_attempt` is greater than 1. A re-run of the failed jobs, or of the deploy job alone, does not run the first job again: the deploy job fails in its first step, after the approval.
 - A successful run with a missing or invalid record is stored with `record_status` `missing` or `invalid`. It counts for deployment frequency, lead time, and change fail rate, is excluded from deployment rework rate, and produces a data-quality warning.
 - The record is read within an hour of the deployment and then lives in the database, so artifact expiry does not affect history.
 

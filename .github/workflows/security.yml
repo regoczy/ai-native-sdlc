@@ -9,11 +9,11 @@
 #   before this workflow existed.
 # - Branch protection of main: make the jobs of this workflow ("Dependency review",
 #   "Secret scan", "CodeQL (javascript-typescript)", "CodeQL (actions)") and the pull
-#   request jobs of ci.yml ("Lint, type check, test", "End-to-end tests") required status
-#   checks, so that no pull request can be merged with a failing gate. A new pull request
-#   job of ci.yml joins this list. A job that runs only on pushes to main is never a
-#   required check: it never reports on a pull request, so the pull request would wait
-#   for it forever.
+#   request jobs of ci.yml ("Lint, type check, test", "Fixes-change check", "End-to-end
+#   tests") required status checks, so that no pull request can be merged with a failing
+#   gate. A new pull request job of ci.yml joins this list. A job that runs only on pushes
+#   to main is never a required check: it never reports on a pull request, so the pull
+#   request would wait for it forever.
 # - Rulesets of main: add the rule "Require code scanning results" for CodeQL. The CodeQL
 #   jobs upload their alerts but do not fail on them; this rule blocks the merge of a
 #   pull request that introduces an alert.
