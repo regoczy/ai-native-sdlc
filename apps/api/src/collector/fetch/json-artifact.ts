@@ -1,6 +1,6 @@
 import { RequestError } from 'octokit';
 import type { z } from 'zod';
-import { readArtifactEntry } from '../artifact.reader';
+import { readArtifactEntry, ZIP_STRUCTURE_ALLOWANCE } from '../artifact.reader';
 import type { GitHubClient } from '../github/github.client';
 
 /** A workflow artifact that holds one JSON document. */
@@ -26,8 +26,10 @@ export type JsonArtifactResult<T> =
  *
  * @remarks
  * The archive is read in memory. An artifact that is absent, expired, or gone
- * at the download is `missing`. Whether the document describes the run is
- * checked by the caller.
+ * at the download is `missing`. An artifact whose archive GitHub lists as
+ * larger than the size limit of the file plus {@link ZIP_STRUCTURE_ALLOWANCE}
+ * is `invalid` and is not downloaded. Whether the document describes the run
+ * is checked by the caller.
  *
  * @param client - The client of the tracked repository.
  * @param runId - The ID of the workflow run.
@@ -48,6 +50,9 @@ export async function fetchJsonArtifact<T>(
   const available = data.artifacts.find(({ expired }) => !expired);
   if (!available) {
     return { status: 'missing' };
+  }
+  if (available.size_in_bytes > artifact.maxBytes + ZIP_STRUCTURE_ALLOWANCE) {
+    return { status: 'invalid' };
   }
   let archive: Uint8Array;
   try {

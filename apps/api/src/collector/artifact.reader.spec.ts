@@ -1,6 +1,12 @@
-import { strFromU8, strToU8, zipSync, type Zippable } from 'fflate';
+import {
+  deflateSync,
+  strFromU8,
+  strToU8,
+  zipSync,
+  type Zippable,
+} from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { readArtifactEntry } from './artifact.reader';
+import { readArtifactEntry, ZIP_STRUCTURE_ALLOWANCE } from './artifact.reader';
 
 const NAME = 'deployment-record.json';
 const LIMIT = 1024;
@@ -48,6 +54,118 @@ function declareSize(archive: Uint8Array, size: number): Uint8Array {
     true,
   );
   return changed;
+}
+
+/**
+ * Writes one fixed-Huffman deflate block: the byte 0, then matches of length
+ * 258 at distance 1.
+ *
+ * @remarks
+ * fflate writes many small blocks, so it cannot build an entry whose content
+ * comes from one block of a few bytes.
+ *
+ * @param matches - The number of matches; the content is 1 + 258 times this.
+ */
+function oneDeflateBlock(matches: number): Uint8Array {
+  const out = new Uint8Array(Math.ceil((3 + 8 + matches * 13 + 7) / 8) + 1);
+  let position = 0;
+  const bit = (value: number) => {
+    if (value) {
+      out[position >> 3] |= 1 << (position & 7);
+    }
+    position += 1;
+  };
+  const code = (value: number, length: number) => {
+    for (let k = length - 1; k >= 0; k -= 1) {
+      bit((value >> k) & 1);
+    }
+  };
+  // The last block, with fixed Huffman codes.
+  bit(1);
+  bit(1);
+  bit(0);
+  code(0b00110000, 8);
+  for (let k = 0; k < matches; k += 1) {
+    code(0b11000101, 8);
+    code(0, 5);
+  }
+  code(0, 7);
+  return out.subarray(0, Math.ceil(position / 8));
+}
+
+/**
+ * Writes deflate data that holds the content in stored blocks of at most
+ * 65,535 bytes.
+ *
+ * @remarks
+ * fflate gives the content of a stored block only when the whole block is
+ * there, so this is the longest stretch of valid data without content.
+ */
+function storedDeflateBlocks(content: Uint8Array): Uint8Array {
+  const blockSize = 65_535;
+  const count = Math.max(1, Math.ceil(content.length / blockSize));
+  const out = new Uint8Array(content.length + count * 5);
+  const view = new DataView(out.buffer);
+  let position = 0;
+  for (let index = 0; index < count; index += 1) {
+    const block = content.subarray(index * blockSize, (index + 1) * blockSize);
+    // BFINAL on the last block, BTYPE 00, then LEN and its complement.
+    out[position] = index === count - 1 ? 1 : 0;
+    view.setUint16(position + 1, block.length, true);
+    view.setUint16(position + 3, ~block.length & 0xffff, true);
+    out.set(block, position + 5);
+    position += 5 + block.length;
+  }
+  return out;
+}
+
+/**
+ * Builds an archive with one entry from its raw data.
+ *
+ * @param name - The name of the entry.
+ * @param data - The data of the entry as it is stored in the archive.
+ * @param declared - The original size that the entry declares.
+ * @param method - The compression method: 8 for deflate, 0 for stored.
+ */
+function zipOf(
+  name: string,
+  data: Uint8Array,
+  declared: number,
+  method: 0 | 8 = 8,
+): Uint8Array {
+  const nameBytes = strToU8(name);
+  const local = new Uint8Array(30 + nameBytes.length + data.length);
+  const localView = new DataView(local.buffer);
+  localView.setUint32(0, 0x04034b50, true);
+  localView.setUint16(4, 20, true);
+  localView.setUint16(8, method, true);
+  localView.setUint32(18, data.length, true);
+  localView.setUint32(22, declared, true);
+  localView.setUint16(26, nameBytes.length, true);
+  local.set(nameBytes, 30);
+  local.set(data, 30 + nameBytes.length);
+  const directory = new Uint8Array(46 + nameBytes.length);
+  const directoryView = new DataView(directory.buffer);
+  directoryView.setUint32(0, 0x02014b50, true);
+  directoryView.setUint16(4, 20, true);
+  directoryView.setUint16(6, 20, true);
+  directoryView.setUint16(10, method, true);
+  directoryView.setUint32(20, data.length, true);
+  directoryView.setUint32(24, declared, true);
+  directoryView.setUint16(28, nameBytes.length, true);
+  directory.set(nameBytes, 46);
+  const end = new Uint8Array(22);
+  const endView = new DataView(end.buffer);
+  endView.setUint32(0, 0x06054b50, true);
+  endView.setUint16(8, 1, true);
+  endView.setUint16(10, 1, true);
+  endView.setUint32(12, directory.length, true);
+  endView.setUint32(16, local.length, true);
+  const archive = new Uint8Array(local.length + directory.length + end.length);
+  archive.set(local, 0);
+  archive.set(directory, local.length);
+  archive.set(end, local.length + directory.length);
+  return archive;
 }
 
 /** Reads the expected entry as text, or returns `null`. */
@@ -122,10 +240,61 @@ describe('readArtifactEntry', () => {
     expect(read(zip({ [NAME]: `${atLimit}x` }, level))).toBeNull();
   });
 
-  it('never returns more than the limit if a compressed entry declares too small a size', () => {
-    const archive = declareSize(zip({ [NAME]: 'x'.repeat(100_000) }), LIMIT);
+  it('returns null if a compressed entry holds more than it declares', () => {
+    expect(
+      read(declareSize(zip({ [NAME]: 'x'.repeat(100_000) }), LIMIT)),
+    ).toBeNull();
+    expect(read(declareSize(zip({ [NAME]: 'xy' }), 1))).toBeNull();
+  });
 
-    expect(read(archive)).toHaveLength(LIMIT);
+  it('returns the bytes of a compressed entry larger than the window of deflate', () => {
+    // Varied content, so that the compressed entry has many blocks.
+    const text = Array.from({ length: 20_000 }, (_, i) => `${i * 7919},`).join(
+      '',
+    );
+
+    expect(read(zip({ [NAME]: text }), text.length)).toBe(text);
+  });
+
+  it('returns null for a small entry of one deflate block that expands far beyond the limit', () => {
+    // 1,300 bytes of compressed data that expand to 200 KB.
+    const archive = zipOf(NAME, oneDeflateBlock(800), LIMIT);
+
+    expect(read(archive)).toBeNull();
+  });
+
+  it('does not decompress an entry whose compressed size is larger than the limit plus the room for the zip structure', () => {
+    // Valid deflate data of 2 bytes, followed by bytes that are never read.
+    const data = (padding: number) => {
+      const compressed = deflateSync(strToU8('ok'));
+      const padded = new Uint8Array(compressed.length + padding);
+      padded.set(compressed);
+      return padded;
+    };
+    const room = LIMIT + ZIP_STRUCTURE_ALLOWANCE;
+
+    expect(read(zipOf(NAME, data(room - 4), 2))).toBe('ok');
+    expect(read(zipOf(NAME, data(room), 2))).toBeNull();
+  });
+
+  it('returns null if more data than a stored block can hold back follows the end of the deflate stream', () => {
+    const compressed = deflateSync(strToU8('ok'));
+    const data = new Uint8Array(compressed.length + 80 * 1024);
+    data.set(compressed);
+
+    expect(read(zipOf(NAME, data, 2), 128 * 1024)).toBeNull();
+  });
+
+  it('returns the content of deflate data made of full stored blocks', () => {
+    const content = Uint8Array.from({ length: 2 * 65_535 }, (_, i) => i % 251);
+
+    expect(
+      readArtifactEntry(
+        zipOf(NAME, storedDeflateBlocks(content), content.length),
+        NAME,
+        content.length,
+      ),
+    ).toEqual(content);
   });
 
   it('returns null if a stored entry over the limit declares too small a size', () => {
