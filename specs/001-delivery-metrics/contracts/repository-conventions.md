@@ -72,7 +72,7 @@ A revert that cannot be resolved to a stored change is ignored. The revert of on
 
 ## Incident
 
-- An incident is an issue with the label `incident` (exact, case-sensitive).
+- An incident is an issue with the label `incident` (exact, case-sensitive) to which GitHub gives the `author_association` `OWNER`, `MEMBER`, or `COLLABORATOR`: its author is an owner, a member, or a collaborator of the repository. A labelled issue with any other association, or with none, is not an incident: it is not stored and gives no warning. The association is the one that GitHub gives when the issue is read, and it is not stored.
 - It is created from the issue form `.github/ISSUE_TEMPLATE/incident.yml`, which has a required text field with the label **Caused by deployment**. GitHub renders the field into the issue body as a level-3 heading followed by the value:
 
 ```text
@@ -89,6 +89,7 @@ deploy-57
 | Heading or value missing | Incident stored without a deployment; warning `incident_missing_deployment`; excluded from change fail rate and recovery time |
 | Value names a deployment that is not stored | Warning `incident_unknown_deployment`; excluded from the same metrics |
 | Label removed | The incident is removed on the next collection run |
+| Author no longer an owner, a member, or a collaborator | The incident is removed by the next collection run that reads the issue ([data-model.md, `incident`](../data-model.md#incident) says which stored incidents a run reads) |
 | Issue deleted, or transferred to another repository | The incident is removed on the next collection run, unless it is closed and was opened before the collection horizon; that one is kept ([data-model.md, `incident`](../data-model.md#incident)) |
 | Issue closed or reopened, or its "Caused by deployment" field edited | The incident stays: its end and its deployment are read again from the issue |
 
