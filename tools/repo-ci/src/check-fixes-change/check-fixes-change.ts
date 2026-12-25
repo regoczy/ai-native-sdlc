@@ -1,3 +1,4 @@
+import { repositoryNameSchema } from '@ai-native-sdlc/contracts';
 import { z } from 'zod';
 import {
   parseFixesChange,
@@ -250,7 +251,8 @@ async function readProblem(
  * Builds the API URL of a pull request of the repository.
  *
  * @throws {@link InvalidFixesChangeEnvironmentError} If the repository is not
- *   of the form `<owner>/<name>`, or the API URL is not set or not an `https`
+ *   of the form `<owner>/<name>` that `repositoryNameSchema` of
+ *   `libs/contracts` defines, or the API URL is not set or not an `https`
  *   URL.
  */
 function pullRequestUrl(
@@ -259,8 +261,7 @@ function pullRequestUrl(
 ): string {
   const names = FIXES_CHANGE_ENVIRONMENT_VARIABLES;
   const repository = readRequired(environment, names.repository);
-  const match = /^([^/\s]+)\/([^/\s]+)$/.exec(repository);
-  if (!match) {
+  if (!repositoryNameSchema.safeParse(repository).success) {
     throw new InvalidFixesChangeEnvironmentError(
       `${names.repository} must be of the form <owner>/<name>.`,
     );
@@ -271,7 +272,7 @@ function pullRequestUrl(
       `${names.apiUrl} must be an https URL.`,
     );
   }
-  const [, owner, name] = match;
+  const [owner, name] = repository.split('/');
   return `${apiUrl.replace(/\/+$/, '')}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/pulls/${number}`;
 }
 
