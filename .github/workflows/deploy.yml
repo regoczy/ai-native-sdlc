@@ -34,11 +34,12 @@ permissions:
   contents: read
 
 jobs:
-  # Obligation 2: in a new run, and in a re-run of all jobs, the inputs and the run attempt
-  # are checked before the deploy job waits for approval, so that a reviewer never approves
-  # such a run when it breaks a rule. A re-run of the failed jobs, or of the deploy job
-  # alone, does not run this job again: the step "Refuse a re-run" of the deploy job fails
-  # that run, after the approval.
+  # Obligation 2: the inputs and the run attempt are checked before the deploy job waits
+  # for approval, so that a reviewer never approves a run that breaks a rule. A re-run that
+  # runs this job again fails here, before the approval: a re-run of all jobs, and a re-run
+  # of the failed jobs after this job failed. A re-run of the deploy job alone, or of the
+  # failed jobs after only the deploy job failed, does not run this job again: the step
+  # "Refuse a re-run" of the deploy job fails that run, after the approval.
   validate-inputs:
     name: Check the deploy inputs
     runs-on: ubuntu-latest
@@ -87,11 +88,11 @@ jobs:
       contents: read
 
     steps:
-      # "Re-run failed jobs", or a re-run of this job alone, starts this job again without
-      # the job above, so the rule of obligation 2 that a run is never re-run is checked
-      # here too: a new run is started instead, so that a run number always identifies one
-      # deployment. GitHub asks for the approval before the first step, so this step fails
-      # such a run after the reviewer has approved it.
+      # A re-run of this job alone, or "Re-run failed jobs" after the job above passed,
+      # starts this job again without the job above, so the rule of obligation 2 that a
+      # run is never re-run is checked here too: a new run is started instead, so that a
+      # run number always identifies one deployment. GitHub asks for the approval before
+      # the first step, so this step fails such a run after the reviewer has approved it.
       - name: Refuse a re-run
         if: github.run_attempt != '1'
         run: |
