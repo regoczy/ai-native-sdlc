@@ -156,7 +156,39 @@ export function readPassedPlaywrightTests(report: unknown): string[] {
 }
 
 /**
- * Reads the passed tests of the JSON reports of one test runner.
+ * Reads the passed tests of the Vitest JSON reports of the Nx projects.
+ *
+ * @remarks
+ * Each path is a report file or a directory. A directory holds one report per
+ * Nx project with a test target, named after the project
+ * (`<project>.json`), and the report of each project of `projects` is read,
+ * in the order of the names. Other files of the directory are not read. A
+ * missing report of a project fails the command, so that a project whose
+ * tests wrote no report is never read as a project without tests
+ * (quickstart.md, "Automated checks").
+ *
+ * @param paths - The report files and directories.
+ * @param projects - The Nx projects with a test target.
+ * @returns The full names of the passed tests of all reports, in the order of
+ *   the files.
+ * @throws {@link InvalidTestReportError} If a path does not exist, the report
+ *   of a project is missing from a directory, `projects` is empty for a
+ *   directory, or a report is not JSON or does not have the form of a Vitest
+ *   report.
+ */
+export async function readPassedVitestReports(
+  paths: readonly string[],
+  projects: readonly string[],
+): Promise<string[]> {
+  const files: string[] = [];
+  for (const path of paths) {
+    files.push(...(await listProjectReportFiles(path, projects)));
+  }
+  return readPassedTestsOfFiles('vitest', files);
+}
+
+/**
+ * Reads the passed tests of the Playwright JSON reports.
  *
  * @remarks
  * Each path is a report file or a directory. Of a directory, every file whose
@@ -164,22 +196,32 @@ export function readPassedPlaywrightTests(report: unknown): string[] {
  * are not read. Every path must lead to at least one report, so that a
  * missing report fails the command and is never read as a run without tests.
  *
- * @param runner - The runner that wrote the reports.
  * @param paths - The report files and directories.
  * @returns The full names of the passed tests of all reports, in the order of
  *   the files.
  * @throws {@link InvalidTestReportError} If a path leads to no report, or a
- *   report is not JSON or does not have the form of a report of the runner.
+ *   report is not JSON or does not have the form of a Playwright report.
  */
-export async function readPassedTests(
-  runner: TestRunner,
+export async function readPassedPlaywrightReports(
   paths: readonly string[],
 ): Promise<string[]> {
   const files: string[] = [];
   for (const path of paths) {
-    files.push(...(await listReportFiles(runner, path)));
+    files.push(...(await listReportFiles('playwright', path)));
   }
+  return readPassedTestsOfFiles('playwright', files);
+}
 
+/**
+ * Reads the passed tests of report files of one test runner.
+ *
+ * @throws {@link InvalidTestReportError} If a report is not JSON or does not
+ *   have the form of a report of the runner.
+ */
+async function readPassedTestsOfFiles(
+  runner: TestRunner,
+  files: readonly string[],
+): Promise<string[]> {
   const names: string[] = [];
   for (const file of files) {
     let report: unknown;
@@ -248,6 +290,41 @@ function parseReport<T>(
 }
 
 /**
+ * Lists the Vitest report files of a path: the file itself, or the report of
+ * each project in a directory.
+ *
+ * @throws {@link InvalidTestReportError} If the path does not exist, the
+ *   report of a project is missing, or `projects` is empty for a directory.
+ */
+async function listProjectReportFiles(
+  path: string,
+  projects: readonly string[],
+): Promise<string[]> {
+  if (!(await isDirectory('vitest', path))) {
+    return [path];
+  }
+  if (projects.length === 0) {
+    throw new InvalidTestReportError(
+      `No Nx project has a test target, so the vitest report directory ${path} has no report to read.`,
+    );
+  }
+  const reports = projects
+    .map((project) => ({ project, name: `${project}.json` }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const files: string[] = [];
+  for (const { project, name } of reports) {
+    const file = join(path, name);
+    if (!(await isFile(file))) {
+      throw new InvalidTestReportError(
+        `The vitest report of the Nx project ${project} is missing: ${file} does not exist. Every project with a test target writes its report there (quickstart.md, "Automated checks").`,
+      );
+    }
+    files.push(file);
+  }
+  return files;
+}
+
+/**
  * Lists the report files of a path: the file itself, or the `.json` files of
  * a directory.
  *
@@ -258,18 +335,7 @@ async function listReportFiles(
   runner: TestRunner,
   path: string,
 ): Promise<string[]> {
-  let isDirectory: boolean;
-  try {
-    isDirectory = (await stat(path)).isDirectory();
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      throw new InvalidTestReportError(
-        `The ${runner} report ${path} does not exist.`,
-      );
-    }
-    throw error;
-  }
-  if (!isDirectory) {
+  if (!(await isDirectory(runner, path))) {
     return [path];
   }
   const entries = await readdir(path, { withFileTypes: true });
@@ -284,4 +350,34 @@ async function listReportFiles(
     );
   }
   return files;
+}
+
+/**
+ * Tells whether a report path is a directory.
+ *
+ * @throws {@link InvalidTestReportError} If the path does not exist.
+ */
+async function isDirectory(runner: TestRunner, path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isDirectory();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new InvalidTestReportError(
+        `The ${runner} report ${path} does not exist.`,
+      );
+    }
+    throw error;
+  }
+}
+
+/** Tells whether a file exists at a path; a directory there is not a file. */
+async function isFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return false;
+    }
+    throw error;
+  }
 }

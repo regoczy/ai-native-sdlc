@@ -1,13 +1,18 @@
 import { execFile } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import {
   traceabilityReportSchema,
   type TraceabilityReport,
 } from '@ai-native-sdlc/contracts';
+import { z } from 'zod';
 import { matchTestsToScenarios, readScenarioIds } from './scenarios';
-import { readPassedTests } from './test-reports';
+import {
+  readPassedPlaywrightReports,
+  readPassedVitestReports,
+} from './test-reports';
 
 /**
  * Largest size of `traceability-report.json`, in bytes.
@@ -47,7 +52,10 @@ export const DEFAULT_TRACEABILITY_REPORT_PATHS: TraceabilityReportPaths = {
 export interface TraceabilityReportPaths {
   /** The `specs` directory, with one `<NNN>-<name>/spec.md` per spec. */
   specs: string;
-  /** The Vitest JSON reports: files, or directories of `.json` files. */
+  /**
+   * The Vitest JSON reports: files, or directories with one
+   * `<project>.json` for each Nx project with a test target.
+   */
   vitest: string[];
   /** The Playwright JSON reports: files, or directories of `.json` files. */
   playwright: string[];
@@ -150,7 +158,9 @@ export function serializeTraceabilityReport(
  * Nothing is written when a report cannot be read or the traceability report
  * is invalid.
  *
- * @param options - The paths, the commit, and the time of the report.
+ * @param options - The paths; `testProjects`: the Nx projects with a test
+ *   target, whose Vitest reports a directory of `vitest` must hold
+ *   ({@link readTestProjects}); the commit; and the time of the report.
  * @returns The written report.
  * @throws {@link InvalidTraceabilityReportError} If the report is invalid or
  *   too large.
@@ -158,12 +168,16 @@ export function serializeTraceabilityReport(
  *   cannot be read.
  */
 export async function runTraceabilityReport(
-  options: TraceabilityReportPaths & { commitSha: string; generatedAt: Date },
+  options: TraceabilityReportPaths & {
+    testProjects: readonly string[];
+    commitSha: string;
+    generatedAt: Date;
+  },
 ): Promise<TraceabilityReport> {
   const scenarioIds = await readScenarioIds(options.specs);
   const passedTestNames = [
-    ...(await readPassedTests('vitest', options.vitest)),
-    ...(await readPassedTests('playwright', options.playwright)),
+    ...(await readPassedVitestReports(options.vitest, options.testProjects)),
+    ...(await readPassedPlaywrightReports(options.playwright)),
   ];
   const report = buildTraceabilityReport({
     scenarioIds,
@@ -228,6 +242,41 @@ export function parseTraceabilityReportOptions(
 }
 
 /**
+ * Lists the Nx projects with a test target.
+ *
+ * @remarks
+ * Each of them writes the Vitest report `<project>.json` (quickstart.md,
+ * "Automated checks"), so the list says which reports the command expects. It
+ * comes from Nx, the same source that `nx run-many -t test` runs the tests
+ * from, so a new project with tests is expected without a second list to keep.
+ *
+ * @param listProjects - Returns the output of
+ *   `nx show projects --with-target=test --json`.
+ * @returns The project names, sorted.
+ * @throws Error If the output is not a JSON array of project names.
+ */
+export async function readTestProjects(
+  listProjects: () => Promise<string> = listNxTestProjects,
+): Promise<string[]> {
+  const output = await listProjects();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(output);
+  } catch {
+    throw new Error(
+      'Listing the Nx projects with a test target did not give JSON.',
+    );
+  }
+  const projects = z.array(z.string().min(1)).safeParse(parsed);
+  if (!projects.success) {
+    throw new Error(
+      'Listing the Nx projects with a test target did not give a list of project names.',
+    );
+  }
+  return [...projects.data].sort();
+}
+
+/**
  * Finds the commit the report describes.
  *
  * @param environment - The environment variables; the function reads
@@ -249,5 +298,23 @@ export async function resolveCommitSha(
 /** Reads the commit of `HEAD` of the git repository of the working directory. */
 async function readGitHead(): Promise<string> {
   const { stdout } = await promisify(execFile)('git', ['rev-parse', 'HEAD']);
+  return stdout;
+}
+
+/**
+ * Runs `nx show projects --with-target=test --json` in the working directory,
+ * with the Nx of the workspace.
+ */
+async function listNxTestProjects(): Promise<string> {
+  const nx = createRequire(join(process.cwd(), 'package.json')).resolve(
+    'nx/bin/nx',
+  );
+  const { stdout } = await promisify(execFile)(process.execPath, [
+    nx,
+    'show',
+    'projects',
+    '--with-target=test',
+    '--json',
+  ]);
   return stdout;
 }

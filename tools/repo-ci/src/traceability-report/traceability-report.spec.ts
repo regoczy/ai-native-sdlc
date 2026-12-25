@@ -20,6 +20,7 @@ import {
   InvalidTraceabilityReportError,
   MAX_REPORT_BYTES,
   parseTraceabilityReportOptions,
+  readTestProjects,
   resolveCommitSha,
   runTraceabilityReport,
   serializeTraceabilityReport,
@@ -309,6 +310,7 @@ describe('runTraceabilityReport', () => {
     const report = await runTraceabilityReport({
       specs: inputs.specs,
       vitest: [inputs.vitest],
+      testProjects: ['api'],
       playwright: [inputs.playwright],
       output,
       commitSha: COMMIT,
@@ -339,6 +341,7 @@ describe('runTraceabilityReport', () => {
     const report = await runTraceabilityReport({
       specs: REPOSITORY_SPECS,
       vitest: [inputs.vitest],
+      testProjects: ['api'],
       playwright: [inputs.playwright],
       output,
       commitSha: COMMIT,
@@ -363,12 +366,31 @@ describe('runTraceabilityReport', () => {
       runTraceabilityReport({
         specs: inputs.specs,
         vitest: [inputs.vitest],
+        testProjects: ['api'],
         playwright: [inputs.playwright],
         output,
         commitSha: COMMIT,
         generatedAt: GENERATED_AT,
       }),
     ).rejects.toThrow(InvalidTraceabilityReportError);
+    await expect(access(output)).rejects.toThrow();
+  });
+
+  it('fails and writes nothing when the Vitest report of one project is missing', async () => {
+    const inputs = await writeInputs();
+    const output = join(dir, 'traceability-report.json');
+
+    await expect(
+      runTraceabilityReport({
+        specs: inputs.specs,
+        vitest: [inputs.vitest],
+        testProjects: ['api', 'web'],
+        playwright: [inputs.playwright],
+        output,
+        commitSha: COMMIT,
+        generatedAt: GENERATED_AT,
+      }),
+    ).rejects.toThrow(/The vitest report of the Nx project web is missing/);
     await expect(access(output)).rejects.toThrow();
   });
 
@@ -380,6 +402,7 @@ describe('runTraceabilityReport', () => {
       runTraceabilityReport({
         specs: inputs.specs,
         vitest: [inputs.vitest],
+        testProjects: ['api'],
         playwright: [join(dir, 'missing')],
         output,
         commitSha: COMMIT,
@@ -437,6 +460,29 @@ describe('parseTraceabilityReportOptions', () => {
     expect(() =>
       parseTraceabilityReportOptions(['--specs=a', '--specs=b']),
     ).toThrow(/--specs is given more than once/);
+  });
+});
+
+describe('readTestProjects', () => {
+  it('reads the projects that Nx lists, sorted', async () => {
+    await expect(
+      readTestProjects(() => Promise.resolve('["web","api","repo-ci"]\n')),
+    ).resolves.toEqual(['api', 'repo-ci', 'web']);
+  });
+
+  it('fails when the output is not JSON', async () => {
+    await expect(
+      readTestProjects(() => Promise.resolve('api web')),
+    ).rejects.toThrow(/did not give JSON/);
+  });
+
+  it('fails when the output is not a list of project names', async () => {
+    await expect(
+      readTestProjects(() => Promise.resolve('{"api":true}')),
+    ).rejects.toThrow(/did not give a list of project names/);
+    await expect(
+      readTestProjects(() => Promise.resolve('["api",""]')),
+    ).rejects.toThrow(/did not give a list of project names/);
   });
 });
 
