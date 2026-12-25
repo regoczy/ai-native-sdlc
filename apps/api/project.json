@@ -11,7 +11,17 @@
     },
     "test": {
       "command": "vitest run",
-      "options": { "cwd": "{projectRoot}" }
+      "options": { "cwd": "{projectRoot}" },
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/.env.example",
+        "{workspaceRoot}/.github/pull_request_template.md",
+        "{workspaceRoot}/.github/ISSUE_TEMPLATE/incident.yml",
+        {
+          "externalDependencies": ["vitest"]
+        }
+      ]
     },
     "build": {
       "command": "vite build",
