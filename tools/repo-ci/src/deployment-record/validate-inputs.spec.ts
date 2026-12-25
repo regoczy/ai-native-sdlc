@@ -320,6 +320,9 @@ describe('validateDeployInputs', () => {
         'octo-repo',
         'octo-org/octo-repo/issues',
         'a b/c',
+        // One `/` and no white space, but not a name that libs/contracts
+        // allows.
+        '../x',
       ]) {
         const error = await failure({
           ...UNPLANNED_ENVIRONMENT,

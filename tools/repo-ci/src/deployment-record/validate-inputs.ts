@@ -1,4 +1,7 @@
-import type { DeploymentRecord } from '@ai-native-sdlc/contracts';
+import {
+  type DeploymentRecord,
+  repositoryNameSchema,
+} from '@ai-native-sdlc/contracts';
 import { z } from 'zod';
 import {
   DEPLOYMENT_RECORD_ENVIRONMENT_VARIABLES,
@@ -289,7 +292,8 @@ async function readIsOpenIncident(
  * Builds the API URL of an issue of the repository.
  *
  * @throws {@link InvalidDeployInputsError} If the repository is not of the
- *   form `<owner>/<name>`, or the API URL is not set or not an `https` URL.
+ *   form `<owner>/<name>` that `repositoryNameSchema` of `libs/contracts`
+ *   defines, or the API URL is not set or not an `https` URL.
  */
 function issueUrl(
   issueNumber: number,
@@ -297,8 +301,7 @@ function issueUrl(
 ): string {
   const names = DEPLOY_INPUT_ENVIRONMENT_VARIABLES;
   const repository = readRequired(environment, names.repository);
-  const match = /^([^/\s]+)\/([^/\s]+)$/.exec(repository);
-  if (!match) {
+  if (!repositoryNameSchema.safeParse(repository).success) {
     throw new InvalidDeployInputsError(
       `${names.repository} must be of the form <owner>/<name>.`,
     );
@@ -307,7 +310,7 @@ function issueUrl(
   if (!URL.canParse(apiUrl) || new URL(apiUrl).protocol !== 'https:') {
     throw new InvalidDeployInputsError(`${names.apiUrl} must be an https URL.`);
   }
-  const [, owner, name] = match;
+  const [owner, name] = repository.split('/');
   return `${apiUrl.replace(/\/+$/, '')}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/issues/${issueNumber}`;
 }
 

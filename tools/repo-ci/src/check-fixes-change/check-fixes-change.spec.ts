@@ -332,6 +332,12 @@ describe('checkFixesChange', () => {
         { GITHUB_REPOSITORY: 'octo-repo' },
         'GITHUB_REPOSITORY must be of the form <owner>/<name>.',
       ],
+      // One `/` and no white space, but not a name that libs/contracts
+      // allows.
+      [
+        { GITHUB_REPOSITORY: '../x' },
+        'GITHUB_REPOSITORY must be of the form <owner>/<name>.',
+      ],
       [
         { GITHUB_API_URL: 'http://api.github.com' },
         'GITHUB_API_URL must be an https URL.',
