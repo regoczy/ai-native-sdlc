@@ -144,6 +144,6 @@ After the first batch pull request, a change of spec 001 decides how the review 
   - AI review findings per change and review–fix rounds count only the batch review for a `v3` change. The task reviews, where most findings are expected, are not counted until the spec change named above.
   - The follow-up fix rate falls, because a mismatch between tasks is found before the merge into `main` and not after it.
   - Fewer changes mean that more values fall below the minimum sample size and are flagged (Principle VII).
-- A batch branch lives for hours or days and can fall behind `main`. Taking `main` in costs a task pull request with its review ("Roles"), and `main` requires that the batch branch is up to date before the batch pull request merges.
+- A batch branch lives for hours or days and can fall behind `main`. Taking `main` in costs a task pull request with its review ("Roles"), and the batch branch must be up to date with `main` before the batch pull request merges.
 - GitHub lists at most 250 commits of a pull request, and the collector reads only those ([repository-conventions.md](../../specs/001-delivery-metrics/contracts/repository-conventions.md)). A batch must stay below that.
 - The rule of AGENTS.md that agents never merge a pull request narrows to pull requests into `main`. Agents still never approve.
