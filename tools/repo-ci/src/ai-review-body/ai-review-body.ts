@@ -33,6 +33,16 @@ export const MAX_REVIEW_BODY_CHARACTERS = 65_536;
  */
 export const ROUND_ENVIRONMENT_VARIABLE = 'AI_REVIEW_ROUND';
 
+/**
+ * Name of the flag of the review workflow that marks a withheld security
+ * finding.
+ *
+ * @remarks
+ * It is not a field of the result block
+ * (docs/adr/0013-withheld-security-finding.md).
+ */
+export const WITHHELD_FLAG = 'withheldSecurityFinding';
+
 /** Name of the environment variable that holds the number of the pull request. */
 export const PULL_REQUEST_ENVIRONMENT_VARIABLE = 'AI_REVIEW_PULL_REQUEST';
 
@@ -83,25 +93,33 @@ export class InvalidFindingsError extends Error {
  *
  * @remarks
  * The result block holds only the fields of the contract: the schema strips
- * every other field. This keeps the flag `withheldSecurityFinding`, which the
+ * every other field. This keeps the flag {@link WITHHELD_FLAG}, which the
  * review workflow adds to the findings to decide whether the transcript is
  * encrypted (docs/adr/0013-withheld-security-finding.md), out of the block and
- * out of the visible review.
+ * out of the visible review. The flag is read from the input before the schema
+ * drops it: a review that sets it to `true` must raise at least one finding,
+ * because the finding that says a weakness exists is what reaches the
+ * maintainer. A flag that is `false` or missing changes nothing.
  *
  * @param input - The parsed JSON of the findings file: an object of the form
- *   of `aiReviewResultSchema`.
+ *   of `aiReviewResultSchema`, optionally with the flag.
  * @param idSource - The pull request and the review round. With it, the
  *   visible text of finding `n` starts with the ID
  *   `PR<pull request>-R<round>-<n>`; without it, the findings have no ID. The
  *   result block is the same in both cases.
  * @returns The review body with one result block, and the inline comments.
- * @throws {@link InvalidFindingsError} If the input fails validation or its
- *   block would be larger than {@link MAX_BLOCK_JSON_BYTES}.
+ * @throws {@link InvalidFindingsError} If the input fails validation, if the
+ *   flag is `true` and the list of findings is empty, or if its block would
+ *   be larger than {@link MAX_BLOCK_JSON_BYTES}.
  */
 export function buildAiReview(
   input: unknown,
   idSource?: FindingIdSource,
 ): AiReviewOutput {
+  const withheld =
+    typeof input === 'object' &&
+    input !== null &&
+    (input as Record<string, unknown>)[WITHHELD_FLAG] === true;
   const parsed = aiReviewResultSchema.safeParse(input);
   if (!parsed.success) {
     const rules = parsed.error.issues
@@ -110,6 +128,11 @@ export function buildAiReview(
     throw new InvalidFindingsError(`The findings are invalid: ${rules}`);
   }
   const result = parsed.data;
+  if (withheld && result.findings.length === 0) {
+    throw new InvalidFindingsError(
+      `The findings are invalid: ${WITHHELD_FLAG} is true, and the list of findings is empty. A withheld security finding must be raised as a finding that says only that it exists.`,
+    );
+  }
   const block = renderResultBlock(result);
   const summary = renderSummary(result.findings);
   const ids = result.findings.map((_, index) =>
