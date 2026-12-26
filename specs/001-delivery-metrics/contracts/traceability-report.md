@@ -23,6 +23,7 @@ The report is the source for scenario coverage (FR-013): the share of acceptance
 - The full name of a test is its suite titles and its own title joined with ` > `.
 - A test covers a scenario if its full name contains the scenario ID as a whole token (not followed by another digit).
 - Only tests with the result **passed** are used. Skipped, pending, and failed tests cover nothing.
+- A test that is expected to fail covers nothing, in both runners. The Vitest report cannot show that a test is marked as expected to fail (`it.fails`), so a test that names a scenario ID is never marked as expected to fail.
 
 IDs that look like scenario IDs in test names but match no scenario in any spec are listed in `unknownScenarioIds`.
 

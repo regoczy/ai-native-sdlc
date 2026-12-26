@@ -18,7 +18,8 @@ permissions:
 
 # A newer run of the same pull request replaces the older one: an edit of the
 # description followed by a push runs the jobs once. A run on main is never
-# cancelled, so every commit of main gets its traceability report.
+# cancelled, and a commit of main gets its traceability report when both test
+# jobs pass.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

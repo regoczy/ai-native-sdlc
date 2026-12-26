@@ -123,7 +123,7 @@ export function buildTraceabilityReport(input: {
 }
 
 /**
- * Writes a validated report as JSON.
+ * Turns a validated report into its JSON text.
  *
  * @returns The JSON text of the file.
  * @throws {@link InvalidTraceabilityReportError} If the JSON is larger than

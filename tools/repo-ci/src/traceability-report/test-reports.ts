@@ -110,6 +110,12 @@ const playwrightReportSchema = z.object({
  * name is the titles of the `describe` blocks and the title of the test,
  * joined with {@link TEST_NAME_SEPARATOR}; the file name is not part of it.
  *
+ * Limit: a test that is expected to fail (`it.fails`) covers nothing, but
+ * Vitest writes `passed` for such a test when its body throws, and the report
+ * does not show the mark. Such a test is listed as passed, so the contract
+ * says that a test that names a scenario ID is never marked as expected to
+ * fail.
+ *
  * @param report - The parsed JSON of the report.
  * @returns The full names in the order of the report.
  * @throws {@link InvalidTestReportError} If the report does not have the form

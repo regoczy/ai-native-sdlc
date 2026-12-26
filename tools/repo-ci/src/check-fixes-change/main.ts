@@ -15,8 +15,8 @@ import {
  * `pull-requests: read`. A refused line, a missing variable, or a failed
  * request to GitHub fails the command
  * (specs/001-delivery-metrics/contracts/repository-conventions.md,
- * "Follow-up fix: `Fixes-change`"). The log names the numbers of the lines,
- * never other text of the description.
+ * "Follow-up fix: `Fixes-change`"). The output of the command names the
+ * numbers of the lines, never other text of the description.
  */
 async function run(): Promise<void> {
   const { numbers, problems } = await checkFixesChange({
