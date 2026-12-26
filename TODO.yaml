@@ -260,32 +260,6 @@ todos:
       configuration reaches the workers of Vitest, and prove it by removing
       timeZone 'UTC' from utc-time.ts: both tests must then fail.
     logged: 2026-12-22
-  - id: TODO-24
-    title: The cached api tests do not see a change of the files they read outside the project
-    type: improvement
-    status: open
-    severity: low
-    area: tooling
-    files:
-      - apps/api/project.json
-    finding: >-
-      apps/api/src/config/config.spec.ts reads .env.example, and
-      apps/api/src/collector/parsers/description.parser.spec.ts reads
-      .github/pull_request_template.md. The inputs of the test target (nx.json
-      targetDefaults, namedInputs default) cover only the files of the project
-      and tsconfig.base.json. A change of only one of these two files is
-      therefore served from the local Nx cache, and the tests that check it do
-      not run locally. CI runs every test without a kept cache, so CI still
-      catches it.
-    trigger: >-
-      The next change to the test target of the api project, or the first time a
-      cache keeps a broken template or .env.example from failing locally.
-    notes: >-
-      Add the two files as inputs of the api test target, for example
-      "{workspaceRoot}/.env.example" and
-      "{workspaceRoot}/.github/pull_request_template.md" next to the default
-      inputs. Noticed in the task that added the pull request template.
-    logged: 2026-12-23
   - id: TODO-26
     title: The web unit tests fail to start their Vitest workers when lint, type check and the api tests run in parallel
     type: bug
