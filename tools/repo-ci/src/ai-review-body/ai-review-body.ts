@@ -81,6 +81,13 @@ export class InvalidFindingsError extends Error {
 /**
  * Validates the findings of one review round and builds the review from them.
  *
+ * @remarks
+ * The result block holds only the fields of the contract: the schema strips
+ * every other field. This keeps the flag `withheldSecurityFinding`, which the
+ * review workflow adds to the findings to decide whether the transcript is
+ * encrypted (docs/adr/0013-withheld-security-finding.md), out of the block and
+ * out of the visible review.
+ *
  * @param input - The parsed JSON of the findings file: an object of the form
  *   of `aiReviewResultSchema`.
  * @param idSource - The pull request and the review round. With it, the

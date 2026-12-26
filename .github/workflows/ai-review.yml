@@ -47,6 +47,10 @@
 #   - Secret AI_REVIEWER_APP_PRIVATE_KEY: a private key of the App.
 #   - AI_REVIEWER_ACCOUNT_ID of the collector (quickstart.md) is the numeric ID of the
 #     App's bot account: `gh api "users/<app-slug>[bot]" --jq .id`.
+# - Variable AI_REVIEW_TRANSCRIPT_KEY: the ASCII-armored public key of the maintainer, to
+#   which the transcript of a flagged or unfinished review is encrypted
+#   (docs/adr/0013-withheld-security-finding.md). It is public, so it is a variable and not
+#   a secret. The private key is protected by a passphrase and is on no runner.
 # - Branch protection of main: make both jobs of this workflow ("AI review" and "Submit
 #   the AI review") required status checks, so that no pull request can be merged before
 #   its review is submitted (tasks.md "Slice rules": the AI review comes before the human
@@ -269,6 +273,13 @@ jobs:
             the file; and a `line` of the new version of the file only where the finding
             applies to a line inside the diff. Set `schemaVersion` to 1. A review with no
             findings returns an empty list.
+
+            Set `withheldSecurityFinding` to true when the review raises the finding of
+            AGENTS.md, "Reviewing a pull request", that says only that a security weakness
+            exists in code that is already on main, outside the change. Set it to false
+            otherwise. The flag is not part of the review: the workflow strips it from the
+            result block and uses it to encrypt the transcript of this review, which is
+            otherwise published (docs/adr/0013-withheld-security-finding.md).
           # The model and the effort are set, not the defaults of the action: Opus 5.5 at
           # high effort reads the code and the specs around the diff, where the default model
           # read only the diff (docs/adr/0009-ai-review-model.md). The step "Select the
@@ -285,7 +296,9 @@ jobs:
           # permission checks against Grep or Glob rules, so the denials are Read rules only.
           # The JSON schema holds the limits of contracts/ai-review-result.md "Fields", so
           # the answer is shaped to pass; the repo-ci command still validates it with the
-          # schema of libs/contracts, which stays the source of the format.
+          # schema of libs/contracts, which stays the source of the format. The flag
+          # withheldSecurityFinding is not a field of the contract: the schema of libs/contracts
+          # strips unknown fields, so the command leaves it out of the result block.
           claude_args: >-
             --model ${{ steps.reviewer.outputs.model }}
             --effort high
@@ -293,19 +306,76 @@ jobs:
             --add-dir ${{ runner.temp }}/ai-review
             --allowedTools "Read,Glob,Grep"
             --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Read(./.git/**)"
-            --json-schema '{"type":"object","properties":{"schemaVersion":{"const":1},"findings":{"type":"array","maxItems":200,"items":{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":200},"severity":{"enum":["high","medium","low"]},"path":{"type":"string","maxLength":500},"line":{"type":"integer","minimum":1}},"required":["title"]}}},"required":["schemaVersion","findings"]}'
+            --json-schema '{"type":"object","properties":{"schemaVersion":{"const":1},"findings":{"type":"array","maxItems":200,"items":{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":200},"severity":{"enum":["high","medium","low"]},"path":{"type":"string","maxLength":500},"line":{"type":"integer","minimum":1}},"required":["title"]}},"withheldSecurityFinding":{"type":"boolean"}},"required":["schemaVersion","findings","withheldSecurityFinding"]}'
 
       # Audit trail (constitution, Principle VI): the transcript of the review, which the
       # action keeps out of the log. It shows which files the reviewer read and how many
       # turns it took, so that the depth of a review can be checked after the fact. It holds
-      # what the reviewer read: files of the checkout and the files of ai-review, which are
-      # public text of the pull request. The run attempt keeps the name unique on a re-run.
-      - name: Upload the review transcript
+      # what the reviewer read, searched for, and reasoned, also about a security weakness
+      # in code on main that the review itself does not describe
+      # (docs/adr/0013-withheld-security-finding.md). The artifact is public, so the
+      # transcript is uploaded in plain text only when the review finished and its flag
+      # withheldSecurityFinding is false. Every other transcript, of a flagged review, of a
+      # review that failed, was cancelled, or returned no flag, is encrypted with gpg to the
+      # public key of the maintainer in the variable AI_REVIEW_TRANSCRIPT_KEY. Without the
+      # key, or if the encryption fails, nothing is uploaded and the step fails the job: the
+      # submit job is then skipped, no review is submitted, and the failed required check
+      # "AI review" keeps the pull request from being merged. The public key reaches the
+      # step through an environment variable, and gpg imports it into a keyring that
+      # exists for this step only.
+      - name: Prepare the review transcript
+        id: transcript
         if: always()
+        env:
+          OUTCOME: ${{ steps.claude.outcome }}
+          STRUCTURED_OUTPUT: ${{ steps.claude.outputs.structured_output }}
+          TRANSCRIPT_KEY: ${{ vars.AI_REVIEW_TRANSCRIPT_KEY }}
+        run: |
+          transcript="$RUNNER_TEMP/claude-execution-output.json"
+          upload="$RUNNER_TEMP/ai-review-transcript"
+          mkdir -p "$upload"
+          if [ ! -f "$transcript" ]; then
+            echo "::warning::The review wrote no transcript."
+            exit 0
+          fi
+          flag=$(printf '%s' "$STRUCTURED_OUTPUT" \
+            | jq -r 'if type == "object" and .withheldSecurityFinding == false then "false" else "other" end' \
+              2> /dev/null || true)
+          if [ "$OUTCOME" = success ] && [ "$flag" = false ]; then
+            cp "$transcript" "$upload/claude-execution-output.json"
+            echo "Review transcript: plain text." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ -z "$TRANSCRIPT_KEY" ]; then
+            echo "::error::The transcript must be encrypted, and the variable AI_REVIEW_TRANSCRIPT_KEY is not set. The transcript is not uploaded."
+            exit 1
+          fi
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          printf '%s\n' "$TRANSCRIPT_KEY" | gpg --batch --quiet --import
+          if [ -n "$(gpg --batch --with-colons --list-secret-keys)" ]; then
+            echo "::error::The variable AI_REVIEW_TRANSCRIPT_KEY holds a private key. The transcript is not uploaded."
+            exit 1
+          fi
+          recipients=$(gpg --batch --with-colons --list-keys \
+            | awk -F: '$1 == "pub" { primary = 1; next } $1 == "fpr" && primary { print $10; primary = 0 }')
+          if [ "$(printf '%s\n' "$recipients" | grep -c .)" -ne 1 ]; then
+            echo "::error::The variable AI_REVIEW_TRANSCRIPT_KEY must hold exactly one public key. The transcript is not uploaded."
+            exit 1
+          fi
+          gpg --batch --yes --trust-model always --recipient "$recipients" \
+            --output "$GNUPGHOME/transcript.gpg" --encrypt "$transcript"
+          mv "$GNUPGHOME/transcript.gpg" "$upload/claude-execution-output.json.gpg"
+          echo "Review transcript: encrypted to the key of the maintainer." >> "$GITHUB_STEP_SUMMARY"
+
+      # The run attempt keeps the name unique on a re-run. The folder holds either the
+      # plain transcript or the encrypted one, never both.
+      - name: Upload the review transcript
+        if: always() && steps.transcript.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ai-review-transcript-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/claude-execution-output.json
+          path: ${{ runner.temp }}/ai-review-transcript/
           if-no-files-found: warn
 
   submit:
