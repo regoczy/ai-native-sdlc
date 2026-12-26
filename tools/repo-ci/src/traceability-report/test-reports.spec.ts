@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   InvalidTestReportError,
+  readPassedPlaywrightReports,
   readPassedPlaywrightTests,
-  readPassedTests,
+  readPassedVitestReports,
   readPassedVitestTests,
 } from './test-reports';
 
@@ -240,7 +241,7 @@ describe('readPassedPlaywrightTests', () => {
   });
 });
 
-describe('readPassedTests', () => {
+describe('readPassedVitestReports and readPassedPlaywrightReports', () => {
   let dir: string;
 
   beforeEach(async () => {
@@ -251,7 +252,7 @@ describe('readPassedTests', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  it('reads every .json file of a directory in the order of the names', async () => {
+  it('reads the Vitest report of each project of a directory in the order of the names', async () => {
     const reports = join(dir, 'vitest');
     await mkdir(join(reports, 'nested'), { recursive: true });
     await writeFile(
@@ -262,19 +263,87 @@ describe('readPassedTests', () => {
       join(reports, 'api.json'),
       JSON.stringify(vitestReport(vitestTest([], 'from api', 'passed'))),
     );
+    await writeFile(
+      join(reports, 'removed-project.json'),
+      JSON.stringify(vitestReport(vitestTest([], 'stale', 'passed'))),
+    );
     await writeFile(join(reports, 'notes.txt'), 'not a report');
     await writeFile(
       join(reports, 'nested', 'metrics.json'),
       JSON.stringify(vitestReport(vitestTest([], 'nested', 'passed'))),
     );
 
-    await expect(readPassedTests('vitest', [reports])).resolves.toEqual([
-      'from api',
-      'from web',
+    await expect(
+      readPassedVitestReports([reports], ['web', 'api']),
+    ).resolves.toEqual(['from api', 'from web']);
+  });
+
+  it('fails when the Vitest report of one project is missing, and names the project', async () => {
+    const reports = join(dir, 'vitest');
+    await mkdir(reports);
+    await writeFile(
+      join(reports, 'web.json'),
+      JSON.stringify(vitestReport(vitestTest([], 'from web', 'passed'))),
+    );
+
+    await expect(
+      readPassedVitestReports([reports], ['api', 'web']),
+    ).rejects.toThrow(
+      /The vitest report of the Nx project api is missing: .*api\.json does not exist/,
+    );
+  });
+
+  it('fails for a directory of Vitest reports when no project has a test target', async () => {
+    await writeFile(
+      join(dir, 'api.json'),
+      JSON.stringify(vitestReport(vitestTest([], 'from api', 'passed'))),
+    );
+
+    await expect(readPassedVitestReports([dir], [])).rejects.toThrow(
+      /No Nx project has a test target/,
+    );
+  });
+
+  it('reads a Vitest report file that is given by its path', async () => {
+    const file = join(dir, 'any-name.json');
+    await writeFile(
+      file,
+      JSON.stringify(vitestReport(vitestTest([], 'from a file', 'passed'))),
+    );
+
+    await expect(readPassedVitestReports([file], ['api'])).resolves.toEqual([
+      'from a file',
     ]);
   });
 
-  it('reads report files and directories together', async () => {
+  it('reads every .json file of a directory of Playwright reports in the order of the names', async () => {
+    const reports = join(dir, 'playwright');
+    await mkdir(join(reports, 'nested'), { recursive: true });
+    for (const [name, title] of [
+      ['shard-2.json', 'from shard 2'],
+      ['shard-1.json', 'from shard 1'],
+      [join('nested', 'shard-0.json'), 'nested'],
+    ]) {
+      await writeFile(
+        join(reports, name),
+        JSON.stringify(
+          playwrightReport(
+            playwrightSuite('a.spec.ts', [
+              playwrightSpec(title, playwrightTest(['passed'])),
+            ]),
+          ),
+        ),
+      );
+    }
+    await writeFile(join(reports, 'notes.txt'), 'not a report');
+
+    await expect(readPassedPlaywrightReports([reports])).resolves.toEqual([
+      'from shard 1',
+      'from shard 2',
+    ]);
+  });
+
+  it('reads Playwright report files and directories together', async () => {
     const file = join(dir, 'playwright.json');
     await writeFile(
       file,
@@ -300,20 +369,23 @@ describe('readPassedTests', () => {
     );
 
     await expect(
-      readPassedTests('playwright', [file, directory]),
+      readPassedPlaywrightReports([file, directory]),
     ).resolves.toEqual(['end to end', 'from a shard']);
   });
 
   it('fails when a report does not exist', async () => {
     await expect(
-      readPassedTests('playwright', [join(dir, 'missing.json')]),
+      readPassedPlaywrightReports([join(dir, 'missing.json')]),
     ).rejects.toThrow(/The playwright report .*missing\.json does not exist/);
+    await expect(
+      readPassedVitestReports([join(dir, 'missing.json')], ['api']),
+    ).rejects.toThrow(/The vitest report .*missing\.json does not exist/);
   });
 
-  it('fails when a report directory holds no .json file', async () => {
+  it('fails when a directory of Playwright reports holds no .json file', async () => {
     await writeFile(join(dir, 'notes.txt'), 'not a report');
 
-    await expect(readPassedTests('vitest', [dir])).rejects.toThrow(
+    await expect(readPassedPlaywrightReports([dir])).rejects.toThrow(
       /holds no \.json file/,
     );
   });
@@ -322,7 +394,7 @@ describe('readPassedTests', () => {
     const file = join(dir, 'broken.json');
     await writeFile(file, '{ "testResults": [');
 
-    await expect(readPassedTests('vitest', [file])).rejects.toThrow(
+    await expect(readPassedVitestReports([file], ['api'])).rejects.toThrow(
       /The vitest report .*broken\.json is not valid JSON/,
     );
   });
@@ -331,7 +403,7 @@ describe('readPassedTests', () => {
     const file = join(dir, 'vitest.json');
     await writeFile(file, JSON.stringify(vitestReport()));
 
-    await expect(readPassedTests('playwright', [file])).rejects.toThrow(
+    await expect(readPassedPlaywrightReports([file])).rejects.toThrow(
       /vitest\.json: Not a Playwright JSON report/,
     );
   });

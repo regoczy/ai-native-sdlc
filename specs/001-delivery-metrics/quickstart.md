@@ -58,7 +58,9 @@ pnpm nx e2e web-e2e                        # Playwright against the seeded data
 pnpm nx run repo-ci:traceability-report    # writes traceability-report.json from the test reports
 ```
 
-Every test run writes a JSON report under `dist/test-reports/`: one file per Nx project under `vitest/`, and `playwright/report.json`. The traceability report reads them, so it runs after both test commands. A missing report fails it, and a run of only some tests replaces the report of its project with those tests. The report is written to `dist/traceability-report/traceability-report.json`.
+Every test run writes a JSON report under `dist/test-reports/`: one file per Nx project under `vitest/`, and `playwright/report.json`. The traceability report reads them, so it runs after both test commands. It asks Nx for the projects with a `test` target and expects `vitest/<project>.json` of each. A missing report fails it, and a run of only some tests replaces the report of its project with those tests. The report is written to `dist/traceability-report/traceability-report.json`.
+
+A new project with tests has a `test` target, and its Vitest configuration adds a `json` reporter next to the default reporters that writes `dist/test-reports/vitest/<project>.json` in the workspace root, as the configurations of the other projects do. The `test` defaults of `nx.json` already name this file as the output of the target. Without the reporter, its report is missing and the traceability report fails.
 
 Expected: all pass; the traceability report lists every acceptance scenario of spec 001 that is implemented so far with at least one test.
 
