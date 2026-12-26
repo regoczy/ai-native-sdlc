@@ -125,6 +125,16 @@ describe('extractScenarioIds', () => {
     expect(extractScenarioIds('001', content)).toEqual(['001/US3-AS1']);
   });
 
+  it.each([1, 2])('ends the story at a heading of level %i', (level) => {
+    const content = [
+      '### User Story 1 - First',
+      `${'#'.repeat(level)} Next section`,
+      '**Acceptance Scenarios**:',
+      '1. After the story ended.',
+    ].join('\n');
+    expect(extractScenarioIds('001', content)).toEqual([]);
+  });
+
   it('skips lines inside a fenced code block', () => {
     const content = [
       '```markdown',
@@ -183,6 +193,47 @@ describe('extractScenarioIds', () => {
       '**Acceptance Scenarios**:',
       '1. **Given** a, **When** b, **Then** c.',
     ].join('\n');
+    expect(extractScenarioIds('001', content)).toEqual(['001/US1-AS1']);
+  });
+
+  it('does not close a code block with a fence of the other character', () => {
+    const content = [
+      '```',
+      '~~~',
+      '### User Story 9 - An example',
+      '**Acceptance Scenarios**:',
+      '1. **Given** a, **When** b, **Then** c.',
+      '```',
+      '### User Story 1 - First',
+      '**Acceptance Scenarios**:',
+      '1. **Given** a, **When** b, **Then** c.',
+    ].join('\n');
+    expect(extractScenarioIds('001', content)).toEqual(['001/US1-AS1']);
+  });
+
+  it('closes a code block with a fence that is longer than its opening fence', () => {
+    const content = [
+      '~~~',
+      'code',
+      '~~~~~',
+      '### User Story 1 - First',
+      '**Acceptance Scenarios**:',
+      '1. **Given** a, **When** b, **Then** c.',
+    ].join('\n');
+    expect(extractScenarioIds('001', content)).toEqual(['001/US1-AS1']);
+  });
+
+  it('reads the fences of a code block with Windows line endings', () => {
+    const content = [
+      '```markdown',
+      '### User Story 9 - An example',
+      '**Acceptance Scenarios**:',
+      '1. **Given** a, **When** b, **Then** c.',
+      '```',
+      '### User Story 1 - First',
+      '**Acceptance Scenarios**:',
+      '1. **Given** a, **When** b, **Then** c.',
+    ].join('\r\n');
     expect(extractScenarioIds('001', content)).toEqual(['001/US1-AS1']);
   });
 
@@ -258,10 +309,48 @@ describe('readScenarioIds', () => {
     expect(await readScenarioIds(specsDirectory)).toEqual(['003/US1-AS1']);
   });
 
+  it('skips a directory whose three-digit prefix no hyphen follows', async () => {
+    await writeSpec('003-third', 1);
+    await writeSpec('0040-four-digits', 1);
+    await writeSpec('005_underscore', 1);
+    expect(await readScenarioIds(specsDirectory)).toEqual(['003/US1-AS1']);
+  });
+
   it('fails when the specs directory cannot be read', async () => {
     await expect(
       readScenarioIds(join(specsDirectory, 'missing')),
     ).rejects.toThrow();
+  });
+
+  it('fails when a spec.md exists but cannot be read', async () => {
+    await writeSpec('001-first', 1);
+    // A directory in the place of the file: it exists, and reading it fails.
+    await mkdir(join(specsDirectory, '002-unreadable', 'spec.md'), {
+      recursive: true,
+    });
+    await expect(readScenarioIds(specsDirectory)).rejects.toThrow();
+  });
+
+  it('fails for two spec directories with the same number and names both', async () => {
+    await writeSpec('001-a', 1);
+    await mkdir(join(specsDirectory, '001-b'));
+    await writeFile(
+      join(specsDirectory, '001-b', 'spec.md'),
+      [
+        '### User Story 2 - Two',
+        '**Acceptance Scenarios**:',
+        '1. **Given** a.',
+      ].join('\n'),
+    );
+    await expect(readScenarioIds(specsDirectory)).rejects.toThrow(
+      'The spec directories 001-a and 001-b have the same number 001',
+    );
+  });
+
+  it('counts only spec directories with a spec.md for the same number', async () => {
+    await writeSpec('001-a', 1);
+    await mkdir(join(specsDirectory, '001-b-draft'));
+    expect(await readScenarioIds(specsDirectory)).toEqual(['001/US1-AS1']);
   });
 });
 

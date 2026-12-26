@@ -15,6 +15,7 @@ The report is the source for scenario coverage (FR-013): the share of acceptance
 **Scenarios** come from every `specs/<NNN>-<name>/spec.md`:
 
 - `<NNN>` is the three-digit prefix of the directory name.
+- Two such files whose directories have the same prefix, such as `001-a` and `001-b`, fail the producer, and no report is written: a scenario ID starts with the prefix, so their IDs would name no single spec.
 - A heading `### User Story <N> - …` starts user story `N`.
 - Under the line `**Acceptance Scenarios**:` of that story, each item of the numbered list is one scenario. Item `K` has the ID `<NNN>/US<N>-AS<K>`.
 
