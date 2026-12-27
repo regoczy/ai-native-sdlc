@@ -21,7 +21,7 @@ import { TEST_CONFIG } from './config/testing';
 import { DB } from './db/db.module';
 import { MIGRATIONS, MigrationError } from './db/migrate';
 import { createTestDatabase, type TestDatabase } from './db/testing';
-import { reportFailedStart, startApplication } from './start';
+import { reportFailedStart, startApplication, stopOnSignal } from './start';
 
 /** All migrations of the application, in the order Kysely applies them. */
 const ALL_MIGRATIONS = Object.keys(MIGRATIONS).sort();
@@ -178,6 +178,82 @@ describe('startApplication', () => {
 
     expect(listeningAddress(app)).toBe('127.0.0.1');
     await request(app.getHttpServer()).get('/api/health').expect(200);
+  });
+
+  describe('with a stop signal', () => {
+    /**
+     * Starts the application with the collector switched on, registers the
+     * handlers of the stop signals without adding them to the test process,
+     * and replaces the end of the process.
+     */
+    async function startedApp() {
+      const { app } = await createApp(
+        await emptyDatabase(),
+        undefined,
+        COLLECTOR_ENABLED,
+      );
+      const once = vi.spyOn(process, 'once').mockReturnValue(process);
+      stopOnSignal(app);
+      const handlers = new Map(
+        once.mock.calls.map(([signal, handler]) => [
+          String(signal),
+          handler as () => void,
+        ]),
+      );
+      once.mockRestore();
+      await startApplication(app, 0);
+
+      const exit = vi
+        .spyOn(process, 'exit')
+        .mockImplementation(() => undefined as never);
+      const stderr = vi
+        .spyOn(process.stderr, 'write')
+        .mockImplementation(() => true);
+      vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+      return { app, exit, handlers, stderr };
+    }
+
+    it.each(['SIGTERM', 'SIGINT'])(
+      'closes the application and ends the process with exit code 0 on %s',
+      async (signal) => {
+        const { app, exit, handlers, stderr } = await startedApp();
+        const registry = app.get(SchedulerRegistry);
+        expect(registry.getTimeouts()).toEqual(['collection-run']);
+
+        handlers.get(signal)?.();
+
+        await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
+        expect(exit).toHaveBeenCalledTimes(1);
+        expect(isListening(app)).toBe(false);
+        expect(registry.getTimeouts()).toEqual([]);
+        // The connection pool is ended.
+        await expect(sql`select 1`.execute(app.get(DB))).rejects.toThrow();
+        expect(stderr).not.toHaveBeenCalled();
+      },
+    );
+
+    it('logs a failure to close without its message and ends the process with exit code 1 (FR-023)', async () => {
+      const { app, exit, handlers, stderr } = await startedApp();
+      vi.spyOn(app, 'close').mockRejectedValueOnce(
+        Object.assign(new Error('a message with a credential'), {
+          code: 'ECLOSE',
+        }),
+      );
+
+      handlers.get('SIGTERM')?.();
+
+      await vi.waitFor(() => expect(exit).toHaveBeenCalled());
+      expect(exit.mock.calls[0]).toEqual([1]);
+      expect(stderr).toHaveBeenCalledTimes(1);
+      const output = String(stderr.mock.calls[0][0]);
+      expect(JSON.parse(output)).toMatchObject({
+        level: 'fatal',
+        context: 'Bootstrap',
+        message:
+          'The application could not be closed after a stop signal: Error (code ECLOSE)',
+      });
+      expect(output).not.toContain('a message with a credential');
+    });
   });
 
   describe('with a migration that fails', () => {

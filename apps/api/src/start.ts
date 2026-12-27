@@ -6,6 +6,50 @@ import { DB } from './db/db.module';
 import { migrateToLatest } from './db/migrate';
 import { createLogger, toLoggableError } from './http/logger';
 
+/** The signals that ask the process to stop: `docker stop`, and Ctrl+C. */
+const STOP_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
+
+/**
+ * Closes the application and ends the process when it gets a stop signal.
+ *
+ * @remarks
+ * In a container the application is the process with ID 1, and Linux ignores
+ * a signal for that process when it has no handler. Without this, Docker would
+ * wait for its grace period and then kill the process.
+ *
+ * Closing the application clears the timers of the scheduler, and it waits for
+ * the open requests and database transactions. The process then ends with exit
+ * code 0. It does not wait for the rest of a collection run in progress: a
+ * stop ends the run like a crash (ADR-0001). A failure to close is logged like
+ * a failed start, and the exit code is 1.
+ *
+ * `enableShutdownHooks` of NestJS is not used, because it logs the message of
+ * a failure to close, which can hold a credential (FR-023).
+ *
+ * @param app - The application, created and not yet started, so that a signal
+ * during the migrations stops it too.
+ */
+export function stopOnSignal(app: INestApplication): void {
+  for (const signal of STOP_SIGNALS) {
+    process.once(signal, () => void stopApplication(app, signal));
+  }
+}
+
+/** Closes the application and ends the process (see {@link stopOnSignal}). */
+async function stopApplication(
+  app: INestApplication,
+  signal: NodeJS.Signals,
+): Promise<void> {
+  createLogger().log(`The application stops: ${signal}`, 'Bootstrap');
+  try {
+    await app.close();
+  } catch (error) {
+    logFatal('The application could not be closed after a stop signal', error);
+    process.exit(1);
+  }
+  process.exit(0);
+}
+
 /**
  * Starts a created application: migrates the database, then initializes the
  * modules and listens.
@@ -89,7 +133,8 @@ export async function reportFailedStart(
 }
 
 /**
- * Logs an error of the start as one JSON record of the level `fatal`.
+ * Logs an error of the start or the stop as one JSON record of the level
+ * `fatal`.
  *
  * @param message - What failed, written by the API.
  * @param error - The error; only what {@link toLoggableError} keeps is logged.
