@@ -251,31 +251,6 @@ todos:
       on any message in the console. The e2e target then depends on `web:build`;
       no workflow file has to change.
     logged: 2026-12-27
-  - id: TODO-30
-    title: No check of a pull request builds the image
-    type: improvement
-    status: open
-    severity: medium
-    area: ci
-    files:
-      - .github/workflows/ci.yml
-      - Dockerfile
-      - .dockerignore
-    finding: >-
-      ci.yml does not build the Dockerfile (T116). A change that breaks the
-      image passes every gate and is found only by the deploy run, for example a
-      new version in .node-version without the same version in the Dockerfile, a
-      new root file that a build needs and .dockerignore leaves out, or a
-      package that the API loads but that is a development dependency.
-    trigger: >-
-      T118 at the latest, which builds the image in a workflow for the first
-      time.
-    notes: >-
-      A job that builds the image, starts it with made-up values and a database,
-      and requests /api/health and /. It can share its steps with TODO-28, which
-      asks for a browser test of the production build of the page. It changes a
-      workflow file, so it is no task of the release packaging batch.
-    logged: 2026-12-27
   - id: TODO-31
     title: Nothing reports a newer base image for the Dockerfile or a newer database image
     type: improvement

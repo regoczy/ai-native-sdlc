@@ -197,7 +197,7 @@ tools/
 
 .github/
 ├── workflows/
-│   ├── ci.yml                    # Created by this feature: lint, type check, tests, traceability report artifact on main, Fixes-change check on PRs
+│   ├── ci.yml                    # Created by this feature: lint, type check, tests, build and start of the production image, traceability report artifact on main, Fixes-change check on PRs
 │   ├── security.yml              # Dependency review, secret scanning, CodeQL
 │   ├── ai-review.yml             # AI review of every pull request revision, with the result block
 │   └── deploy.yml                # Created by this feature: input validation, re-run guard, image build, deploy step, deployment record artifact, health check
