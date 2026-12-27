@@ -186,6 +186,13 @@ It gets the name of the stack and the digest of the image that the run has pushe
 
 It ends with the exit code 0 only when the server runs that digest, and with another code in every other case. The deploy step relies on it: a run that succeeds counts as a deployment.
 
+Two other codes have a fixed meaning, because the summary of a failed run says whether the server has started anything:
+
+- **2**: it refused the call and touched nothing.
+- **4**: the pull failed or brought another image, and it started nothing.
+
+With every other code, the summary says that the state of the server is not known.
+
 The user who runs the command needs access to Docker and to the environment file.
 
 ### Its key
@@ -277,15 +284,16 @@ The deploy job pushes the image to the GitHub Container Registry (GHCR). The pac
 - [ ] The deploy command knows the stack and refuses a call without a digest (step 7).
 - [ ] The environment `production` has its three rules, the secret, and the five variables (step 8).
 - [ ] The server has a login for GHCR, if the package stays private.
+- [ ] The repository can read the package with the copy of the Node.js image ("The run" below).
 
 ### The run
 
-The deploy step is the subject of task T118 of [tasks.md](../specs/001-delivery-metrics/tasks.md). Until it is merged, every run fails at the deploy step and changes nothing.
+The build takes the Node.js image from a copy in GHCR and not from Docker Hub, which can refuse the shared runners of GitHub ([ADR-0014](../docs/adr/0014-ci-database-image-in-ghcr.md)). The repository needs read access to the package with the copy, under "Manage Actions access" in the settings of the package. If you run the kit in a repository of your own, make your own copy with the same digest and change `BASE_IMAGE_COPIES` in the [deploy workflow](../.github/workflows/deploy.yml).
 
 1. Open "Actions", "Deploy", "Run workflow". Choose the branch `main` and the type `planned`, and leave the incident empty.
-2. Approve the run when it waits for the environment `production`.
+2. Approve the run when it waits for the environment `production`. Look at its commit first: a run that waited while a newer one was deployed brings the older commit back. Reject it, unless you want that.
 3. The run builds the image, pushes it with the commit SHA and with `production` as tags, and calls the deploy command. The server pulls the image and starts the stack. The application creates its tables when it starts.
-4. Read the summary of the run. It shows the deployment ID, which an incident names later, and the outcome of the check of `/api/health`. This check only warns: a run can be green while the application does not answer.
+4. Read the summary of the run. It shows the deployment ID, which an incident names later, and the outcome of the check of `/api/health`, which waits up to two minutes for the application to start. This check only warns: a run can be green while the application does not answer.
 
 Never re-run a failed run: start a new one, before other work. The summary says how far the failed run came, and [ADR-0012](../docs/adr/0012-deploy-path.md#a-run-that-fails) says what that means for the server.
 

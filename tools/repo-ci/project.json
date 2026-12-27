@@ -45,6 +45,14 @@
       "command": "node --enable-source-maps tools/repo-ci/dist/check-fixes-change.cjs",
       "dependsOn": ["build"]
     },
+    "check-health": {
+      "command": "node --enable-source-maps tools/repo-ci/dist/check-health.cjs",
+      "dependsOn": ["build"]
+    },
+    "deploy-progress": {
+      "command": "node --enable-source-maps tools/repo-ci/dist/deploy-progress.cjs",
+      "dependsOn": ["build"]
+    },
     "deployment-record": {
       "command": "node --enable-source-maps tools/repo-ci/dist/deployment-record.cjs",
       "dependsOn": ["build"]

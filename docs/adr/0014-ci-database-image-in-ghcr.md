@@ -22,6 +22,14 @@ The maintainer decided on 2026-12-26.
 - **Named by digest.** Both jobs name the image as `ghcr.io/regoczy/postgres:18-alpine@sha256:<digest>`. Docker pulls the digest and ignores the tag; the tag stays only so that a reader sees the version. A tag that moves in the package cannot change what CI runs.
 - **Read with the token of the job.** The service container has `credentials` with `${{ github.actor }}` and `${{ secrets.GITHUB_TOKEN }}`, the form of the GitHub documentation for an image in GHCR. The two jobs get the permission `packages: read` next to `contents: read`, in a `permissions` block of their own; the other jobs keep the read-only default of the workflow. The repository has read access to the package under "Manage Actions access", which the maintainer set. No new secret, account, or action is needed.
 
+### The base image of the application
+
+The maintainer decided on 2026-12-27 that the deploy job gets the Node.js image the same way. The job builds the application image on a shared runner, so an anonymous pull from Docker Hub can stop a deployment.
+
+- The package `ghcr.io/regoczy/node` holds a copy of the Docker Official Image that the `Dockerfile` names, with the same tag and the same digest. It is private, and this repository has read access under "Manage Actions access".
+- The `Dockerfile` keeps the name of the official image, so that everyone can build it. The deploy job reads the name and the digest from the `Dockerfile` and replaces the image with the copy (`docker buildx build --build-context`). The digest is written in one place only.
+- The permission `packages: write`, which the job has to push the application image, includes the read access.
+
 ## Alternatives considered
 
 - **An authenticated pull from ECR Public.** The limit of an authenticated pull counts for an AWS account and not for the address. It needs an AWS account for this repository, a role that the workflow assumes with OIDC, and a step that gets a registry token. That token lasts 12 hours and exists only after a step has run, but `services.<id>.credentials` takes values before the first step, so the database would have to be started by hand in a step.
@@ -32,6 +40,7 @@ The maintainer decided on 2026-12-26.
 ## Consequences
 
 - A new version of the image is a decision, not a drift. The maintainer copies the new digest of the official image into the package with `crane copy postgres:18-alpine ghcr.io/regoczy/postgres:18-alpine` (or names the new digest), and a pull request changes the digest in both jobs of `ci.yml`. Its CI is the test of the new image.
+- A new version of Node.js needs its copy before the next deployment: `crane copy node:<tag>@<digest> ghcr.io/regoczy/node:<tag>`. Without it the build fails before the tag `production` moves, and production does not change.
 - Anyone can check that the copy is the official image: `crane digest postgres:18-alpine` (or `docker buildx imagetools inspect postgres:18-alpine`) prints the index digest of the official image, and the digest in `ci.yml` must be the same, as long as the tag has not moved. An older digest can be checked against the history of the tag in the Docker Official Images repository (`docker-library/repo-info`). A pull by digest also verifies the content: Docker refuses an image whose content does not match the digest.
 - A job without `packages: read`, or a repository that loses the access under "Manage Actions access", fails in "Initialize containers" with a refused pull. The failure is visible and stops the run; it never makes a job pass.
 - **Pull requests from forks.** The GitHub documentation says that the token of a pull request from a fork gets read access to the parent repository, and that forks of a public repository with access to a private package may be able to read that package. Whether the pull works for a fork has not been tried: this repository takes no pull requests from forks in practice. If it does not work, the test jobs of such a pull request fail at the pull, as above, and the maintainer decides then. The package holds only a copy of a public image, so a fork that can read it learns nothing.
