@@ -29,11 +29,12 @@ const UNPLANNED_ENVIRONMENT: Readonly<Record<string, string>> = {
 /** The API URL of issue 142 of the repository of the tests. */
 const ISSUE_URL = 'https://api.github.com/repos/octo-org/octo-repo/issues/142';
 
-/** An open issue labelled `incident`, as GitHub returns it. */
+/** An open incident, opened by the owner of the repository, as GitHub returns it. */
 const OPEN_INCIDENT = {
   number: 142,
   state: 'open',
   labels: [{ name: 'bug' }, { name: INCIDENT_LABEL }],
+  author_association: 'OWNER',
 };
 
 /** A request that the fake `fetch` received. */
@@ -137,16 +138,19 @@ describe('validateDeployInputs', () => {
   });
 
   describe('unplanned deployment', () => {
-    it('passes for an open issue labelled incident', async () => {
-      const github = fakeFetch(200, OPEN_INCIDENT);
-      await expect(
-        validateDeployInputs({
-          environment: UNPLANNED_ENVIRONMENT,
-          fetch: github.fetch,
-        }),
-      ).resolves.toEqual({ type: 'unplanned', resolvesIncident: 142 });
-      expect(github.requests).toHaveLength(1);
-    });
+    it.each(['OWNER', 'MEMBER', 'COLLABORATOR'])(
+      'passes for an open issue labelled incident whose author has the association %s',
+      async (author_association) => {
+        const github = fakeFetch(200, { ...OPEN_INCIDENT, author_association });
+        await expect(
+          validateDeployInputs({
+            environment: UNPLANNED_ENVIRONMENT,
+            fetch: github.fetch,
+          }),
+        ).resolves.toEqual({ type: 'unplanned', resolvesIncident: 142 });
+        expect(github.requests).toHaveLength(1);
+      },
+    );
 
     it('reads the issue with the token and follows no redirect', async () => {
       const github = fakeFetch(200, OPEN_INCIDENT);
@@ -222,6 +226,25 @@ describe('validateDeployInputs', () => {
           },
         },
       ],
+      ...[
+        'CONTRIBUTOR',
+        'FIRST_TIME_CONTRIBUTOR',
+        'FIRST_TIMER',
+        'MANNEQUIN',
+        'NONE',
+        'owner',
+      ].map((author_association): [string, object] => [
+        `an issue whose author has the association ${author_association}`,
+        { ...OPEN_INCIDENT, author_association },
+      ]),
+      [
+        'an issue without an association',
+        { ...OPEN_INCIDENT, author_association: undefined },
+      ],
+      [
+        'an issue whose association is null',
+        { ...OPEN_INCIDENT, author_association: null },
+      ],
     ])('fails for %s', async (_case, issue) => {
       const error = await failure(
         UNPLANNED_ENVIRONMENT,
@@ -229,7 +252,7 @@ describe('validateDeployInputs', () => {
       );
       expect(error).toBeInstanceOf(InvalidDeployInputsError);
       expect(error.message).toBe(
-        'DEPLOY_RESOLVES_INCIDENT does not name an open issue labelled incident of the repository.',
+        'DEPLOY_RESOLVES_INCIDENT does not name an open incident of the repository: an open issue labelled incident whose author is an owner, a member, or a collaborator of the repository.',
       );
     });
 
@@ -246,7 +269,7 @@ describe('validateDeployInputs', () => {
         );
         expect(error).toBeInstanceOf(InvalidDeployInputsError);
         expect(error.message).toContain(
-          'DEPLOY_RESOLVES_INCIDENT does not name an open issue',
+          'DEPLOY_RESOLVES_INCIDENT does not name an open incident',
         );
       },
     );
