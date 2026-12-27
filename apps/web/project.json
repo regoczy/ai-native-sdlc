@@ -20,6 +20,7 @@
       "configurations": {
         "production": {
           "outputHashing": "all",
+          "optimization": { "styles": { "inlineCritical": false } },
           "budgets": [
             {
               "type": "initial",

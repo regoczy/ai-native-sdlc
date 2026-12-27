@@ -16,6 +16,7 @@
         "default",
         "^production",
         "{workspaceRoot}/.env.example",
+        "{workspaceRoot}/apps/web/project.json",
         "{workspaceRoot}/.github/pull_request_template.md",
         "{workspaceRoot}/.github/ISSUE_TEMPLATE/incident.yml",
         {
