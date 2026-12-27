@@ -302,7 +302,7 @@ todos:
       workflow file, so it is no task of the release packaging batch.
     logged: 2026-12-27
   - id: TODO-31
-    title: Nothing reports a newer base image for the Dockerfile
+    title: Nothing reports a newer base image for the Dockerfile or a newer database image
     type: improvement
     status: open
     severity: low
@@ -310,11 +310,14 @@ todos:
     files:
       - Dockerfile
       - .node-version
+      - deploy/compose.yml
+      - .github/workflows/ci.yml
     finding: >-
       The Dockerfile (T116) pins the base image to a digest, so security updates
       of Debian and of Node.js reach production only when someone changes the
       digest. The repository has no configuration for automated dependency
       updates, and the security scans of security.yml do not look at the image.
+      The same holds for the digest of PostgreSQL in deploy/compose.yml (T117).
     trigger: >-
       The automated dependency updates of the CI/CD work (plan.md, "Structure
       Decision"), or the first security release of Node.js 26 after the first
@@ -322,5 +325,6 @@ todos:
     notes: >-
       Dependabot and Renovate both update a tag together with its digest. A new
       version of Node.js must change .node-version in the same pull request,
-      because the build compares the two.
+      because the build compares the two. The digest of PostgreSQL is the same
+      in deploy/compose.yml and in ci.yml, and one pull request changes both.
     logged: 2026-12-27

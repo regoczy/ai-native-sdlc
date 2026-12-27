@@ -1,0 +1,180 @@
+# The production stack: the application and its database, behind the Traefik of
+# the server (research.md R20 of spec 001, ADR-0012). The server runs this file
+# unchanged.
+#
+#   docker compose up -d
+#
+# Everything that belongs to one server, and every secret, comes from an
+# environment file that is not in the repository: the file .env next to this
+# file, or the file that --env-file names. Compose reads it only to fill in the
+# variables below, so each container gets the values listed under its
+# `environment` and no other. A required variable that is missing or empty
+# stops Compose with its name before a container starts.
+#
+# The name of the stack is the project name of Compose: the name of the folder
+# of this file, or the value of `-p` or COMPOSE_PROJECT_NAME. This file sets
+# none, because the name belongs to the server.
+
+services:
+  app:
+    # With the tag `production`, which every deployment moves (ADR-0012).
+    image: ${APP_IMAGE:?}
+    # The name of the stack: the deploy command of the server reads the digest
+    # of the running image from the container with this name (ADR-0012).
+    container_name: ${COMPOSE_PROJECT_NAME}
+    # The application does not wait for its database: it ends when it cannot
+    # reach it. Compose waits for the health check of `db`. After a restart of
+    # the server Docker starts both at once, and the restart policy starts the
+    # application again until the database answers.
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      # The password is not part of the URL, where some characters would need
+      # an encoding: the PostgreSQL client reads it from PGPASSWORD.
+      DATABASE_URL: postgres://metrics@${COMPOSE_PROJECT_NAME}-db:5432/metrics
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PRODUCT_NAME: ${PRODUCT_NAME:?}
+      GITHUB_REPOSITORY: ${GITHUB_REPOSITORY:?}
+      # From the host name of the router below, so that the two cannot differ.
+      PUBLIC_BASE_URL: https://${APP_HOST:?}
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      MAINTAINER_GITHUB_USER_IDS: ${MAINTAINER_GITHUB_USER_IDS:?}
+      GITHUB_OAUTH_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:?}
+      GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:?}
+      COLLECTOR_ENABLED: ${COLLECTOR_ENABLED:?}
+      # Optional. The application counts an empty value as missing and then
+      # uses its own default.
+      COLLECT_INTERVAL_MINUTES: ${COLLECT_INTERVAL_MINUTES:-}
+      # Required here also while the collector is switched off, so that no
+      # value is missing when it is switched on.
+      GITHUB_APP_ID: ${GITHUB_APP_ID:?}
+      GITHUB_APP_INSTALLATION_ID: ${GITHUB_APP_INSTALLATION_ID:?}
+      GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:?}
+      AGENT_ACCOUNT_ID: ${AGENT_ACCOUNT_ID:?}
+      AI_REVIEWER_ACCOUNT_ID: ${AI_REVIEWER_ACCOUNT_ID:?}
+      DEPLOY_WORKFLOW_FILE: ${DEPLOY_WORKFLOW_FILE:?}
+      CI_WORKFLOW_FILE: ${CI_WORKFLOW_FILE:?}
+    networks:
+      - internal
+      # Also the way of the application to the GitHub API: the network
+      # `internal` has no way out.
+      - traefik
+    labels:
+      - traefik.enable=true
+      # The application is on two networks, and Traefik reaches only this one.
+      - traefik.docker.network=${TRAEFIK_NETWORK:?}
+      # Traefik shares one set of names between all applications, so every name
+      # starts with the name of the stack.
+      - traefik.http.services.${COMPOSE_PROJECT_NAME}.loadbalancer.server.port=3000
+      # The page and the public API.
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}.rule=Host(`${APP_HOST:?}`)
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}.entrypoints=${TRAEFIK_ENTRYPOINT:?}
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:?}
+      # The sign-in and the administrative endpoints, with the rate limit. The
+      # rule is the longer one, so Traefik tries it first. Case does not matter
+      # in the routes of the API, so it does not matter here either: PathPrefix
+      # would let /API/auth/login pass around the limit. ($$ is one $.)
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}-limited.rule=Host(`${APP_HOST:?}`) && PathRegexp(`(?i)^/api/(auth|admin)(/|$$)`)
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}-limited.entrypoints=${TRAEFIK_ENTRYPOINT:?}
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}-limited.tls.certresolver=${TRAEFIK_CERT_RESOLVER:?}
+      - traefik.http.routers.${COMPOSE_PROJECT_NAME}-limited.middlewares=${COMPOSE_PROJECT_NAME}-limit
+      # For each client: 20 requests at once, then one every 3 seconds. A
+      # sign-in with the maintainer page after it takes 5 requests, and a
+      # manual refresh takes 2. The limit bounds the audit records that one
+      # client can cause to about 29,000 a day.
+      - traefik.http.middlewares.${COMPOSE_PROJECT_NAME}-limit.ratelimit.average=20
+      - traefik.http.middlewares.${COMPOSE_PROJECT_NAME}-limit.ratelimit.period=1m
+      - traefik.http.middlewares.${COMPOSE_PROJECT_NAME}-limit.ratelimit.burst=20
+      # A client is the address that connects to Traefik; the header
+      # X-Forwarded-For is not read, because a client can write anything into
+      # it. This assumes that no other proxy stands in front of Traefik: all
+      # clients would then share one limit. One client often has a whole /64
+      # network of IPv6 addresses, which counts as one address.
+      - traefik.http.middlewares.${COMPOSE_PROJECT_NAME}-limit.ratelimit.sourcecriterion.ipstrategy.ipv6subnet=64
+    healthcheck:
+      # The image has no curl. Traefik sends no request to a container whose
+      # health check has not passed yet, so the first checks come quickly.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    # The server is shared, so one application cannot take its memory. Measured:
+    # 60 MiB when idle, and below 170 MiB with 50 requests at a time. A
+    # collection run holds the history of the repository and was not measured.
+    # Node.js limits its heap to about half of this value.
+    mem_limit: 512m
+    # The application writes no file and needs no privilege.
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  db:
+    # The Docker Official Image, with the digest that CI tests with (ADR-0014).
+    # Every deployment pulls all images of the stack: Docker pulls the digest
+    # and ignores the tag, so a tag that moves cannot restart the database on
+    # another image (ADR-0012). The tag tells a reader the version.
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: metrics
+      # Read only when the volume is empty: a later change of the variable does
+      # not change the password of the database.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: metrics
+    networks:
+      internal:
+        # The name the application uses. The plain name `db` could also be a
+        # service of another application on the network of Traefik.
+        aliases:
+          - ${COMPOSE_PROJECT_NAME}-db
+    volumes:
+      # The image keeps the data in a folder of its version below this one.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: while the image creates the database for the first time, its
+      # server answers on the socket only, and it stops once more afterwards.
+      test:
+        [
+          'CMD',
+          'pg_isready',
+          '-h',
+          '127.0.0.1',
+          '-U',
+          'metrics',
+          '-d',
+          'metrics',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 2s
+    # Measured below 60 MiB with the same requests. PostgreSQL may take 128 MiB
+    # for its shared buffers, and memory for each of up to ten connections.
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  # No way out and no way in: only the containers of this stack are on it.
+  internal:
+    internal: true
+  # The network that Traefik shares with the applications of the server. It
+  # exists before this stack.
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK:?}
+
+volumes:
+  db-data:
