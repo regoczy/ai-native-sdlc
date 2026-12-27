@@ -64,6 +64,8 @@ A new project with tests has a `test` target, and its Vitest configuration adds 
 
 Expected: all pass; the traceability report lists every acceptance scenario of spec 001 that is implemented so far with at least one test.
 
+The checks assume that no other heavy disk work runs on the same drive, such as another `pnpm install` or a second test run in another worktree. Under such load the web unit tests can fail to start their workers within the fixed 60-second limit of Vitest ("Timeout waiting for worker to respond"). This is not a failure of the code: run the checks again when the drive is idle.
+
 ## Validation scenarios
 
 The expected numbers for the golden dataset are hand-calculated and documented next to it (`tools/seed/golden/README.md`). "Matches" below means exactly equal to that document (SC-002).
