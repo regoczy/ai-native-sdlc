@@ -14,9 +14,13 @@
 # - Packages: read access of this repository to the package with the copy of the Node.js
 #   image, under "Manage Actions access" of the package (ADR-0014).
 #
-# No concurrency group holds back a second approved run. Two runs that overlap cannot
-# start a wrong image: the server takes one call at a time, and it starts only the digest
-# that the call names. A run whose tag the other run has moved on fails there.
+# No concurrency group holds back a second approved run. When two runs overlap, the server
+# takes one call at a time and starts only the digest that the call names, so it never
+# starts an image that no approved run has sent. A run whose tag the other run has moved on
+# fails there. The order of the runs is not checked, and a group would not check it either:
+# a run that is approved after a newer one deploys its older commit. Whoever approves a run
+# looks at its commit and rejects a run that a newer deployment has overtaken, unless the
+# older commit is wanted.
 name: Deploy
 
 on:
@@ -205,6 +209,12 @@ jobs:
         run: |
           docker buildx imagetools create --prefer-index=false \
             --tag "$IMAGE_NAME:production" "$IMAGE_NAME@$IMAGE_DIGEST"
+
+      # The login stores the token, which can write packages, in a file. No later step
+      # needs it.
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io
 
       # The deploy command of the server ends with 0 only when the server runs the digest
       # (deploy/README.md, step 7). LocalCommand runs on the runner once the connection
