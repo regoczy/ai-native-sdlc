@@ -29,13 +29,24 @@ jobs:
     name: Lint, type check, test
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      # The service container below pulls the database image from GHCR.
+      packages: read
 
     services:
       # The database for integration tests, with the values of deploy/compose.dev.yml.
-      # The image is the Docker Official Image from its mirror on Amazon ECR Public:
-      # anonymous pulls from Docker Hub fail on the shared runners with rate limits.
+      # The image is a copy of the Docker Official Image postgres:18-alpine in
+      # GHCR, which this repository may read, named by the digest of the
+      # official image and pulled with the token of the job (ADR-0014). Docker Hub and
+      # Amazon ECR Public count anonymous pulls per address, and the shared runners
+      # share their addresses, so both refused them. Docker pulls the digest; the
+      # tag is only for the reader.
       db:
-        image: public.ecr.aws/docker/library/postgres:18-alpine
+        image: ghcr.io/regoczy/postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           POSTGRES_USER: metrics
           POSTGRES_PASSWORD: metrics
@@ -135,13 +146,20 @@ jobs:
     name: End-to-end tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      # The service container below pulls the database image from GHCR.
+      packages: read
 
     services:
       # The database of the API and the seed loader, with the values of
-      # deploy/compose.dev.yml. The image comes from the ECR Public mirror, as in
-      # the job above.
+      # deploy/compose.dev.yml. The image is the copy in GHCR, as in the job
+      # above (ADR-0014).
       db:
-        image: public.ecr.aws/docker/library/postgres:18-alpine
+        image: ghcr.io/regoczy/postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           POSTGRES_USER: metrics
           POSTGRES_PASSWORD: metrics
