@@ -1,0 +1,24 @@
+# The build context of the Dockerfile. Everything is left out, and only what
+# the two builds read is let in, so that a new file at the root (a local
+# environment file, a report, a folder of a tool) never reaches the image by
+# accident.
+*
+
+!.node-version
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!nx.json
+!tsconfig.base.json
+!apps/api
+!apps/web
+!libs
+
+# Never from a folder that is let in above. The last matching line wins, so
+# these lines stay below the others.
+**/.env*
+**/*.env
+**/node_modules
+**/dist
+**/coverage
+**/*.spec.ts

@@ -176,7 +176,7 @@ apps/
 │       ├── admin/                # Manual refresh, run list, audit list
 │       ├── audit/                # Audit record writer
 │       ├── health/
-│       └── http/                 # Error filter and JSON logger
+│       └── http/                 # Error filter, JSON logger, and serving of the page
 ├── web/                          # Angular dashboard (built into the api image)
 │   └── src/app/
 │       ├── dashboard/            # Public page: window selector, metric cards, comparison
@@ -204,10 +204,14 @@ tools/
 └── pull_request_template.md      # Spec references and the Fixes-change line
 
 deploy/
+├── README.md                     # Production setup guide
 ├── compose.yml                   # Production: app + db, Traefik labels, configuration from environment
 └── compose.dev.yml               # Local development and CI: db only
 
 docs/adr/                         # ADR-0001 to ADR-0005
+
+Dockerfile                        # Production image: the API with the built page
+.dockerignore                     # Lets only the files that the image build needs into the build context
 ```
 
 **Structure Decision**: Nx monorepo as required by the constitution, with two applications, two libraries, and two tool projects. `apps/api` is the only deployable: it runs the collector as a scheduled module and serves the built `apps/web` bundle, so the dashboard and the API share one origin and one container. `libs/metrics` has no I/O and no framework dependency, which keeps every metric testable against a hand calculation. `libs/contracts` is the single source of truth for every format that crosses a boundary (workflow to collector, API to browser). `tools/repo-ci` holds the producer side of the workflow contracts so that producer and consumer validate against the same schema.

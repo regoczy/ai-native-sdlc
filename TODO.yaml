@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 28
+next_id: 32
 todos:
   - id: TODO-8
     title: The trend of deployment frequency reads as a zigzag because daily counts are drawn as a line
@@ -223,3 +223,108 @@ todos:
       fails", holds the rule until then: a new run before other work. A change
       here is a change of the spec and of the contracts first.
     logged: 2026-12-24
+  - id: TODO-28
+    title: No automated test opens the production build of the page in a browser
+    type: improvement
+    status: open
+    severity: medium
+    area: web
+    files:
+      - apps/web-e2e/playwright.config.ts
+      - apps/web-e2e/project.json
+    finding: >-
+      The end-to-end tests open the page on the web dev server, which sends no
+      content security policy and builds the page for development. In production
+      the API serves the production build with a policy that allows only scripts
+      and styles of the same origin. A change that needs an inline style or
+      script, such as a component with `styles`, passes every gate and is
+      blocked by the browser only in production. The integration tests of the
+      API check the headers and the routing with a stand-in for the build, not
+      the real build.
+    trigger: >-
+      The first component with styles of its own, or T120 at the latest, which
+      runs the validation scenarios before the first deployment.
+    notes: >-
+      Noticed in T115, where the real build was checked by hand in Chromium
+      without a violation. Direction: a small Playwright project that opens the
+      page at the address of the API, loads the dashboard and /admin, and fails
+      on any message in the console. The e2e target then depends on `web:build`;
+      no workflow file has to change.
+    logged: 2026-12-27
+  - id: TODO-29
+    title: The build of the image pulls its base image anonymously from Docker Hub, which has refused the shared runners
+    type: improvement
+    status: open
+    severity: medium
+    area: ci
+    files:
+      - Dockerfile
+      - .github/workflows/deploy.yml
+    finding: >-
+      The Dockerfile (T116) names the official Node.js image on Docker Hub by
+      digest, so that everyone can build it. ADR-0014 records that Docker Hub
+      answered anonymous pulls of the GitHub-hosted runners with 429, and that
+      Amazon ECR Public refuses them too. A deploy job that builds the image can
+      fail at this pull. Such a run fails before the tag moves, so production
+      does not change, but nothing can be deployed until the registry answers.
+    trigger: >-
+      T118, which builds the image in the deploy workflow.
+    notes: >-
+      The Dockerfile needs no change. The way of ADR-0014 is a copy of the base
+      image in GHCR with the same digest, which only the maintainer can create,
+      and "docker buildx build --build-context" replaces the image of the FROM
+      line with the copy. The other way is a login to Docker Hub in the job.
+      Either is a decision of the maintainer.
+    logged: 2026-12-27
+  - id: TODO-30
+    title: No check of a pull request builds the image
+    type: improvement
+    status: open
+    severity: medium
+    area: ci
+    files:
+      - .github/workflows/ci.yml
+      - Dockerfile
+      - .dockerignore
+    finding: >-
+      ci.yml does not build the Dockerfile (T116). A change that breaks the
+      image passes every gate and is found only by the deploy run, for example a
+      new version in .node-version without the same version in the Dockerfile, a
+      new root file that a build needs and .dockerignore leaves out, or a
+      package that the API loads but that is a development dependency.
+    trigger: >-
+      T118 at the latest, which builds the image in a workflow for the first
+      time.
+    notes: >-
+      A job that builds the image, starts it with made-up values and a database,
+      and requests /api/health and /. It can share its steps with TODO-28, which
+      asks for a browser test of the production build of the page. It changes a
+      workflow file, so it is no task of the release packaging batch.
+    logged: 2026-12-27
+  - id: TODO-31
+    title: Nothing reports a newer base image for the Dockerfile or a newer database image
+    type: improvement
+    status: open
+    severity: low
+    area: ci
+    files:
+      - Dockerfile
+      - .node-version
+      - deploy/compose.yml
+      - .github/workflows/ci.yml
+    finding: >-
+      The Dockerfile (T116) pins the base image to a digest, so security updates
+      of Debian and of Node.js reach production only when someone changes the
+      digest. The repository has no configuration for automated dependency
+      updates, and the security scans of security.yml do not look at the image.
+      The same holds for the digest of PostgreSQL in deploy/compose.yml (T117).
+    trigger: >-
+      The automated dependency updates of the CI/CD work (plan.md, "Structure
+      Decision"), or the first security release of Node.js 26 after the first
+      deployment.
+    notes: >-
+      Dependabot and Renovate both update a tag together with its digest. A new
+      version of Node.js must change .node-version in the same pull request,
+      because the build compares the two. The digest of PostgreSQL is the same
+      in deploy/compose.yml and in ci.yml, and one pull request changes both.
+    logged: 2026-12-27
