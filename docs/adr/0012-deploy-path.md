@@ -44,15 +44,16 @@ The dashboard is public at `https://sdlc.regoczy.dev`. The address is configurat
 
 ### A run that fails
 
-The tag `production` moves before the server is asked, because the server pulls what the tag names. A run can therefore fail at three points, and they differ:
+The tag `production` moves before the server is asked, because the server pulls what the tag names. A run can therefore fail at four points, and they differ:
 
 - **Before the tag moves** (the build or the push fails): nothing has changed. The server runs the image of the last deployment, and `production` names it.
 - **After the tag has moved and before the stack starts** (the connection, the pull, or the comparison of the pulled image fails): the server has started nothing and runs the image of the last deployment. Only the tag has changed: `production` names an image that does not run.
 - **At the start of the stack** (the start fails, or the running image has another digest): the state of the server is not known from the run. It may run the old image, the new one, or none.
+- **After the server has confirmed the image** (the deployment record cannot be written or uploaded): the server runs the image of the run.
 
-In the second and the third case the run is not a deployment: it has no record, and the collector ignores a run that failed. The rule for both: the maintainer starts a new run before other work, and no failed run is the last run. A failed run is not run again (deployment-record.md, obligation 2). The new run deploys `main`, which holds the commit of the failed run, so every change of that commit gets its deployment with the new run. The run summary of the failed run says which of the three cases it is.
+In all four cases the run is not a deployment: the collector ignores a run that failed. The rule for the last three: the maintainer starts a new run before other work, and no failed run is the last run. A failed run is not run again (deployment-record.md, obligation 2). The new run deploys `main`, which holds the commit of the failed run, so every change of that commit gets its deployment with the new run. The run summary of the failed run says which of the cases it is.
 
-Two limits remain for the third case, and this decision does not remove them:
+Two limits remain for the last two cases, and this decision does not remove them:
 
 - Between the two runs, production may run an image that no deployment ID names. The lead time of its changes ends with the new run, so the dashboard shows it longer than it was, never shorter.
 - An incident in that time has no stored deployment to name. The collector warns (`incident_unknown_deployment`) and leaves it out of the change fail rate and of the recovery time. The contracts have this limit for every deploy step that can fail after it has changed the server; `TODO-27` holds it.

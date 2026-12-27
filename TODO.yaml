@@ -251,31 +251,6 @@ todos:
       on any message in the console. The e2e target then depends on `web:build`;
       no workflow file has to change.
     logged: 2026-12-27
-  - id: TODO-29
-    title: The build of the image pulls its base image anonymously from Docker Hub, which has refused the shared runners
-    type: improvement
-    status: open
-    severity: medium
-    area: ci
-    files:
-      - Dockerfile
-      - .github/workflows/deploy.yml
-    finding: >-
-      The Dockerfile (T116) names the official Node.js image on Docker Hub by
-      digest, so that everyone can build it. ADR-0014 records that Docker Hub
-      answered anonymous pulls of the GitHub-hosted runners with 429, and that
-      Amazon ECR Public refuses them too. A deploy job that builds the image can
-      fail at this pull. Such a run fails before the tag moves, so production
-      does not change, but nothing can be deployed until the registry answers.
-    trigger: >-
-      T118, which builds the image in the deploy workflow.
-    notes: >-
-      The Dockerfile needs no change. The way of ADR-0014 is a copy of the base
-      image in GHCR with the same digest, which only the maintainer can create,
-      and "docker buildx build --build-context" replaces the image of the FROM
-      line with the copy. The other way is a login to Docker Hub in the job.
-      Either is a decision of the maintainer.
-    logged: 2026-12-27
   - id: TODO-30
     title: No check of a pull request builds the image
     type: improvement

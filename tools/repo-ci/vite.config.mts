@@ -17,6 +17,8 @@ export default defineConfig({
       input: {
         'ai-review-body': 'src/ai-review-body/main.ts',
         'check-fixes-change': 'src/check-fixes-change/main.ts',
+        'check-health': 'src/check-health/main.ts',
+        'deploy-progress': 'src/deploy-progress/main.ts',
         'deployment-record': 'src/deployment-record/main.ts',
         'traceability-report': 'src/traceability-report/main.ts',
         'validate-deploy-inputs':

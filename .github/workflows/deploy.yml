@@ -8,10 +8,15 @@
 # A human must set up the following in the repository settings:
 # - Environments: the environment production with a required reviewer, and deployment
 #   branches limited to main, so that no other branch reaches production.
+# - The secret DEPLOY_SSH_KEY and the variables DEPLOY_SSH_USER, DEPLOY_SSH_HOST,
+#   DEPLOY_SSH_KNOWN_HOSTS, DEPLOY_STACK, and PUBLIC_BASE_URL of that environment
+#   (deploy/README.md, step 8).
+# - Packages: read access of this repository to the package with the copy of the Node.js
+#   image, under "Manage Actions access" of the package (ADR-0014).
 #
-# The deploy step is a placeholder until task T118 of specs/001-delivery-metrics/tasks.md
-# replaces it. It fails every run, so no run can count as a deployment before a real
-# deployment exists.
+# No concurrency group holds back a second approved run. Two runs that overlap cannot
+# start a wrong image: the server takes one call at a time, and it starts only the digest
+# that the call names. A run whose tag the other run has moved on fails there.
 name: Deploy
 
 on:
@@ -81,11 +86,15 @@ jobs:
     name: Deploy to production
     needs: validate-inputs
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Longer than the limits of the build and of the deploy step together, so that the
+    # steps after them can still say how far the run came.
+    timeout-minutes: 60
     environment: production
 
     permissions:
       contents: read
+      # The image is pushed to GHCR, and the copy of the Node.js image is read from it.
+      packages: write
 
     steps:
       # A re-run of this job alone, or "Re-run failed jobs" after the job above passed,
@@ -103,6 +112,26 @@ jobs:
       - name: Show the deployment ID
         run: |
           echo "Deployment ID: \`deploy-${GITHUB_RUN_NUMBER}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # A setting that is missing fails the run here, before anything has changed.
+      - name: Check the settings of the environment
+        env:
+          HAS_DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY != '' }}
+          DEPLOY_SSH_USER: ${{ vars.DEPLOY_SSH_USER }}
+          DEPLOY_SSH_HOST: ${{ vars.DEPLOY_SSH_HOST }}
+          DEPLOY_SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
+          DEPLOY_STACK: ${{ vars.DEPLOY_STACK }}
+          PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
+        run: |
+          missing=()
+          if [ "$HAS_DEPLOY_SSH_KEY" != true ]; then missing+=(DEPLOY_SSH_KEY); fi
+          for name in DEPLOY_SSH_USER DEPLOY_SSH_HOST DEPLOY_SSH_KNOWN_HOSTS DEPLOY_STACK PUBLIC_BASE_URL; do
+            if [ -z "${!name}" ]; then missing+=("$name"); fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error title=Setting missing::The environment production does not have: ${missing[*]} (deploy/README.md, step 8)."
+            exit 1
+          fi
 
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -126,11 +155,100 @@ jobs:
       - name: Build the commands of repo-ci
         run: pnpm nx run repo-ci:build
 
-      # The placeholder that task T118 replaces. It deploys nothing and fails the run.
-      - name: Deploy
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      # The Dockerfile names the Node.js image on Docker Hub, so that everyone can build
+      # it. Docker Hub refuses the shared runners, so --build-context replaces that image
+      # with its copy in GHCR, which has the same digest (ADR-0014).
+      # Without a provenance attestation the pushed image is one manifest, and its digest
+      # is the one that the server reads from the image after the pull.
+      - name: Build the image and push it with the commit SHA
+        id: image
+        timeout-minutes: 20
+        env:
+          BASE_IMAGE_COPIES: ghcr.io/regoczy
         run: |
-          echo "::error title=No deploy step yet::The deploy step is not built yet (task T118 of specs/001-delivery-metrics/tasks.md). This run deploys nothing and does not count as a deployment."
-          exit 1
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          base="$(sed -n 's/^FROM \(node:[^ ]*@sha256:[0-9a-f]*\) AS base$/\1/p' Dockerfile)"
+          if [ -z "$base" ]; then
+            echo "::error title=Base image not found::The Dockerfile has no line that names the Node.js image with a digest as the stage base."
+            exit 1
+          fi
+          docker buildx build \
+            --platform linux/amd64 \
+            --provenance=false \
+            --build-context "$base=docker-image://$BASE_IMAGE_COPIES/$base" \
+            --tag "$image:$GITHUB_SHA" \
+            --metadata-file "$RUNNER_TEMP/image.json" \
+            --push .
+          digest="$(jq -r '."containerimage.digest" // empty' "$RUNNER_TEMP/image.json")"
+          if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error title=No digest::The build did not report the digest of the pushed image."
+            exit 1
+          fi
+          echo "name=$image" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Image: \`$image@$digest\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # A step of its own, so that its outcome says whether the tag has moved. The tag
+      # names the pushed manifest itself: without --prefer-index=false it would name a new
+      # index with another digest, and the server would refuse the image.
+      - name: Move the tag production to the image
+        id: move-tag
+        timeout-minutes: 5
+        env:
+          IMAGE_NAME: ${{ steps.image.outputs.name }}
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          docker buildx imagetools create --prefer-index=false \
+            --tag "$IMAGE_NAME:production" "$IMAGE_NAME@$IMAGE_DIGEST"
+
+      # The deploy command of the server ends with 0 only when the server runs the digest
+      # (deploy/README.md, step 7). LocalCommand runs on the runner once the connection
+      # stands: without its file the command never started. The output is for the step
+      # "Say how far the run came"; a step that is stopped writes none.
+      - name: Deploy
+        id: deploy
+        timeout-minutes: 20
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_SSH_USER: ${{ vars.DEPLOY_SSH_USER }}
+          DEPLOY_SSH_HOST: ${{ vars.DEPLOY_SSH_HOST }}
+          DEPLOY_SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
+          DEPLOY_STACK: ${{ vars.DEPLOY_STACK }}
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          umask 077
+          files="$(mktemp -d "$RUNNER_TEMP/deploy-ssh.XXXXXX")"
+          trap 'rm -rf "$files"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$files/key"
+          printf '%s\n' "$DEPLOY_SSH_KNOWN_HOSTS" > "$files/known_hosts"
+
+          status=0
+          ssh -n -T -F none \
+            -i "$files/key" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$files/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null \
+            -o ConnectTimeout=30 \
+            -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=4 \
+            -o PermitLocalCommand=yes \
+            -o LocalCommand="touch '$files/connected'" \
+            -l "$DEPLOY_SSH_USER" \
+            -- "$DEPLOY_SSH_HOST" "deploy $DEPLOY_STACK $IMAGE_DIGEST" || status=$?
+
+          if [ -e "$files/connected" ]; then result="$status"; else result=not-connected; fi
+          echo "server-result=$result" >> "$GITHUB_OUTPUT"
+          if [ "$status" -ne 0 ]; then
+            echo "::error title=Deployment failed::The server does not confirm that it runs the image of this run (result: $result). The run summary says how far the run came."
+            exit 1
+          fi
 
       # Obligation 5: the record is generated and validated by repo-ci with the shared
       # schema; an invalid record fails the run. Obligation 3: the inputs reach the
@@ -150,3 +268,32 @@ jobs:
           path: dist/deployment-record/deployment-record.json
           if-no-files-found: error
           retention-days: 90
+
+      # ADR-0012, "A run that fails". Before the tag moves, production has not
+      # changed. No command of repo-ci is needed here, because it may not be built yet.
+      - name: Say that production has not changed
+        if: (failure() || cancelled()) && steps.move-tag.outcome == 'skipped'
+        run: |
+          {
+            echo '### This run is not a deployment'
+            echo
+            echo "The tag \`production\` has not moved, and the server was not asked. Production has not changed."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Say how far the run came
+        if: (failure() || cancelled()) && steps.move-tag.outcome != 'skipped'
+        env:
+          TAG_OUTCOME: ${{ steps.move-tag.outcome }}
+          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
+          SERVER_RESULT: ${{ steps.deploy.outputs.server-result }}
+        run: pnpm nx run repo-ci:deploy-progress --output-style=static
+
+      # The last step warns and never fails the run: the server runs the new image, so the
+      # deployment has happened, also when it broke production (ADR-0012). Nx can leave out the
+      # output of a command that succeeded; the static style keeps the line of the warning.
+      - name: Check the health of the application
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
+        run: pnpm nx run repo-ci:check-health --output-style=static

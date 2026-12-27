@@ -191,7 +191,8 @@ libs/
 
 tools/
 ├── repo-ci/                      # Scripts run in GitHub Actions: traceability-report,
-│                                 # deployment-record, check-fixes-change, ai-review-body
+│                                 # deployment-record, check-fixes-change, ai-review-body,
+│                                 # deploy-progress, check-health
 └── seed/                         # Golden dataset loader for local development and E2E
 
 .github/
@@ -199,7 +200,7 @@ tools/
 │   ├── ci.yml                    # Created by this feature: lint, type check, tests, traceability report artifact on main, Fixes-change check on PRs
 │   ├── security.yml              # Dependency review, secret scanning, CodeQL
 │   ├── ai-review.yml             # AI review of every pull request revision, with the result block
-│   └── deploy.yml                # Created by this feature: input validation, re-run guard, deploy step, deployment record artifact
+│   └── deploy.yml                # Created by this feature: input validation, re-run guard, image build, deploy step, deployment record artifact, health check
 ├── ISSUE_TEMPLATE/incident.yml   # Issue form with the required "Caused by deployment" field
 └── pull_request_template.md      # Spec references and the Fixes-change line
 
