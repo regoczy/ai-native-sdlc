@@ -176,7 +176,7 @@ apps/
 │       ├── admin/                # Manual refresh, run list, audit list
 │       ├── audit/                # Audit record writer
 │       ├── health/
-│       └── http/                 # Error filter and JSON logger
+│       └── http/                 # Error filter, JSON logger, and serving of the page
 ├── web/                          # Angular dashboard (built into the api image)
 │   └── src/app/
 │       ├── dashboard/            # Public page: window selector, metric cards, comparison

@@ -3,7 +3,7 @@
 # Add: `offscope add` | Fixed: `offscope resolve <id>` | After hand edits: `offscope check`
 # There is no "done" status: resolving an entry deletes it (git history is the record).
 version: 1
-next_id: 28
+next_id: 29
 todos:
   - id: TODO-8
     title: The trend of deployment frequency reads as a zigzag because daily counts are drawn as a line
@@ -223,3 +223,31 @@ todos:
       fails", holds the rule until then: a new run before other work. A change
       here is a change of the spec and of the contracts first.
     logged: 2026-12-24
+  - id: TODO-28
+    title: No automated test opens the production build of the page in a browser
+    type: improvement
+    status: open
+    severity: medium
+    area: web
+    files:
+      - apps/web-e2e/playwright.config.ts
+      - apps/web-e2e/project.json
+    finding: >-
+      The end-to-end tests open the page on the web dev server, which sends no
+      content security policy and builds the page for development. In production
+      the API serves the production build with a policy that allows only scripts
+      and styles of the same origin. A change that needs an inline style or
+      script, such as a component with `styles`, passes every gate and is
+      blocked by the browser only in production. The integration tests of the
+      API check the headers and the routing with a stand-in for the build, not
+      the real build.
+    trigger: >-
+      The first component with styles of its own, or T120 at the latest, which
+      runs the validation scenarios before the first deployment.
+    notes: >-
+      Noticed in T115, where the real build was checked by hand in Chromium
+      without a violation. Direction: a small Playwright project that opens the
+      page at the address of the API, loads the dashboard and /admin, and fails
+      on any message in the console. The e2e target then depends on `web:build`;
+      no workflow file has to change.
+    logged: 2026-12-27

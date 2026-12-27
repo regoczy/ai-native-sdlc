@@ -1,7 +1,7 @@
 import type { INestApplication, NestApplicationOptions } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
-import helmet from 'helmet';
+import helmet, { type HelmetOptions } from 'helmet';
 import { ErrorFilter } from './http/error.filter';
 
 /**
@@ -17,6 +17,24 @@ export const APP_OPTIONS = {
 } as const satisfies NestApplicationOptions;
 
 /**
+ * The options of `helmet`: its defaults, with a stricter content security
+ * policy for the page that the API serves.
+ *
+ * @remarks
+ * The defaults allow inline styles, and styles and fonts of every HTTPS
+ * origin. The page needs neither: its build puts all scripts and styles into
+ * files of its own (`inlineCritical` is off in `apps/web/project.json`). A
+ * component with `styles` or `styleUrl` would need inline styles, because
+ * Angular adds them as `<style>` elements; the styles of the page are in
+ * `apps/web/src/styles.css`.
+ */
+const HELMET_OPTIONS = {
+  contentSecurityPolicy: {
+    directives: { styleSrc: ["'self'"], fontSrc: ["'self'"] },
+  },
+} as const satisfies HelmetOptions;
+
+/**
  * Applies the settings shared by the running application and the tests.
  *
  * @remarks
@@ -26,7 +44,7 @@ export const APP_OPTIONS = {
  * error shape of contracts/dashboard-api.md (FR-023).
  */
 export function configureApp(app: INestApplication): void {
-  app.use(helmet());
+  app.use(helmet(HELMET_OPTIONS));
   app.use(cookieParser());
   app.useGlobalFilters(new ErrorFilter(app.get(HttpAdapterHost)));
   app.setGlobalPrefix('api');

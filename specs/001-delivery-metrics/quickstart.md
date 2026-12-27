@@ -31,12 +31,23 @@ Local `.env` values that matter:
 
 | Variable | Local value | Meaning |
 |---|---|---|
-| `APP_ENV` | `development` | `production` disables the seed tool |
+| `APP_ENV` | `development` | `production` disables the seed tool, and the API then does not start without a build of the page |
 | `COLLECTOR_ENABLED` | `false` | No scheduled runs and no GitHub credentials needed |
 | `DATABASE_URL` | local Compose database | |
 | `SESSION_SECRET` | a fixed development value | Used by tests to create a maintainer session; refused when `APP_ENV=production`, and when the host of `PUBLIC_BASE_URL` is not `localhost`, `127.0.0.1`, or `[::1]`. With it the API listens only on `127.0.0.1` |
 | `MAINTAINER_GITHUB_USER_IDS`, `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET` | placeholders | Required at startup; nobody can sign in through GitHub with the placeholders |
 | `PRODUCT_NAME`, `GITHUB_REPOSITORY`, `PUBLIC_BASE_URL` | placeholders | Decided before deployment |
+
+## The page served by the API
+
+In production there is no web dev server: the API serves the production build of the page, on the same origin as `/api` ([research.md R20](./research.md#r20-deployment-of-the-application)). To see it locally, build the page before you start the API:
+
+```bash
+pnpm nx build web               # writes apps/web/dist/browser
+pnpm nx serve api               # http://localhost:3000 serves the page and /api
+```
+
+The API looks for `apps/web/dist/browser/index.html`, relative to its own bundle in `apps/api/dist`, when it starts. Without a build it serves only `/api`, which is enough for development. The build does not follow a change of the source; the page at `http://localhost:4200` does.
 
 ## Reading the operational tables
 
