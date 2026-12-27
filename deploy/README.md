@@ -284,6 +284,7 @@ The deploy job pushes the image to the GitHub Container Registry (GHCR). The pac
 - [ ] The deploy command knows the stack and refuses a call without a digest (step 7).
 - [ ] The environment `production` has its three rules, the secret, and the five variables (step 8).
 - [ ] The server has a login for GHCR, if the package stays private.
+- [ ] The repository can read the package with the copy of the Node.js image ("The run" below).
 
 ### The run
 
