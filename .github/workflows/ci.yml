@@ -1,4 +1,6 @@
 # Lint, type check, and tests for every pull request and every push to main.
+# The production image is built and started too, so that a change that breaks it is
+# found before a deployment.
 # On a push to main, the traceability report of the tests of that commit too.
 # On a pull request, the check of its Fixes-change lines too. It reads the
 # description, so the workflow also runs when the description is edited.
@@ -101,6 +103,124 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref || 'main' }}
         run: pnpm exec offscope check --base "origin/$BASE_REF"
+
+  # The image of the Dockerfile builds, starts against an empty database, and serves the
+  # API and the page. Nothing is pushed.
+  image:
+    name: Production image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # The database image and the copy of the Node.js image are pulled from GHCR.
+      packages: read
+
+    services:
+      # The same image as in the job "checks" above (ADR-0014).
+      db:
+        image: ghcr.io/regoczy/postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          POSTGRES_USER: metrics
+          POSTGRES_PASSWORD: metrics
+          POSTGRES_DB: metrics
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U metrics -d metrics"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      # As in deploy.yml: the Node.js image comes from its copy in GHCR, with the name and
+      # the digest of the Dockerfile (ADR-0014). Without the copy of a new version this
+      # step fails, and the deployment would too.
+      - name: Build the image
+        env:
+          BASE_IMAGE_COPIES: ghcr.io/regoczy
+        run: |
+          base="$(sed -n 's/^FROM \(node:[^ ]*@sha256:[0-9a-f]*\) AS base$/\1/p' Dockerfile)"
+          if [ -z "$base" ]; then
+            echo "::error title=Base image not found::The Dockerfile has no line that names the Node.js image with a digest as the stage base."
+            exit 1
+          fi
+          docker buildx build \
+            --platform linux/amd64 \
+            --provenance=false \
+            --build-context "$base=docker-image://$BASE_IMAGE_COPIES/$base" \
+            --tag delivery-metrics:ci \
+            --load .
+
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io
+
+      # Made-up values, and the restrictions of deploy/compose.yml. The collector is off,
+      # so the application calls nothing outside the runner.
+      - name: Start the image
+        run: |
+          docker run --detach --name app --network host \
+            --read-only --cap-drop ALL --security-opt no-new-privileges:true --memory 512m \
+            --env APP_ENV=production \
+            --env COLLECTOR_ENABLED=false \
+            --env DATABASE_URL=postgres://metrics:metrics@localhost:5432/metrics \
+            --env PRODUCT_NAME=CI \
+            --env GITHUB_REPOSITORY=owner/name \
+            --env PUBLIC_BASE_URL=https://dashboard.example \
+            --env SESSION_SECRET="$(openssl rand -hex 32)" \
+            --env MAINTAINER_GITHUB_USER_IDS=9007199254740991 \
+            --env GITHUB_OAUTH_CLIENT_ID=ci-only \
+            --env GITHUB_OAUTH_CLIENT_SECRET=ci-only \
+            delivery-metrics:ci
+
+      # An unknown path gets the page with status 200, so a script counts only with the
+      # content type of a script.
+      - name: Request the API and the page
+        run: |
+          url=http://localhost:3000
+          curl --silent --show-error --fail --output /dev/null \
+            --retry 30 --retry-delay 1 --retry-all-errors --retry-max-time 60 "$url/api/health"
+          page="$(curl --silent --show-error --fail "$url/")"
+          script="$(grep -o 'src="[^"]*\.js"' <<< "$page" | head -n 1 | cut -d '"' -f 2)"
+          if [ -z "$script" ]; then
+            echo "::error title=No page::The answer to / names no script of the page."
+            exit 1
+          fi
+          type="$(curl --silent --show-error --fail --output /dev/null --write-out '%{content_type}' "$url/${script#/}")"
+          case "$type" in
+            *javascript*) echo "The API answers, and the page and its script are served." ;;
+            *)
+              echo "::error title=No script::The script of the page is served as '$type'."
+              exit 1
+              ;;
+          esac
+
+      # The application ends on the signal by itself; Docker would kill it with code 137.
+      - name: Stop the image
+        run: |
+          docker stop --time 20 app
+          code="$(docker inspect app --format '{{.State.ExitCode}}')"
+          if [ "$code" != 0 ]; then
+            echo "::error title=Stop failed::The application ended with exit code $code."
+            exit 1
+          fi
+
+      - name: Show the log of the application
+        if: failure()
+        run: docker logs app
 
   # Every Fixes-change line of the description names a pull request that is
   # merged into the main branch (contracts/repository-conventions.md,
