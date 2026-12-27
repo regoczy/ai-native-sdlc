@@ -1,6 +1,6 @@
 # Production setup
 
-This guide sets up the production system once, from top to bottom: the accounts and settings at GitHub, the server, and the first deployment. Follow the order, because later steps need the results of the earlier ones.
+This guide sets up the production system once, from top to bottom: the accounts and settings at GitHub, the server, and the first deployment. Follow the order, because later steps need the results of the earlier ones. A step with a number, such as step 6, is always the section with that number.
 
 It is written for the maintainer of this repository, whose dashboard is `https://sdlc.regoczy.dev`, and for a team that runs the kit on a server of its own. It holds no value of a server or of an account. A text in angle brackets, such as `<stack>`, stands for a value of yours.
 
@@ -49,7 +49,7 @@ If you use the AI review of this kit, its reviewer is another GitHub App, with o
 
 ## 3. OAuth App for the maintainer sign-in
 
-The dashboard is public. Only the maintainer page needs a sign-in, which uses an OAuth App that is separate from the GitHub App above ([ADR-0002](../docs/adr/0002-maintainer-authentication.md)).
+The dashboard is public. Only the maintainer page needs a sign-in, which uses an OAuth App that is separate from the GitHub App of step 2 ([ADR-0002](../docs/adr/0002-maintainer-authentication.md)).
 
 1. [Create an OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app):
    - Homepage URL: the public address.
@@ -102,7 +102,7 @@ Traefik limits the requests to the sign-in and to the administrative endpoints. 
 
 1. Create a folder for the stack on the server and copy [compose.yml](./compose.yml) from `main` into it, unchanged. A deployment does not send this file: when it changes in the repository, copy it again before you deploy.
 2. Give the stack its name. Compose takes the name of the folder, or the value of `-p` or of `COMPOSE_PROJECT_NAME`. The deploy command and every command by hand must use the same name.
-3. Create the environment file `.env` next to `compose.yml`, readable only by its owner. The owner is the user who runs the deploy command (step 7). Run this and the next commands as that user, in the folder of the stack:
+3. Create the environment file `.env` next to `compose.yml`, readable only by its owner. The owner is the user who runs the deploy command (step 7). Run this command and the commands of items 4 and 6 of this list as that user, in the folder of the stack:
 
    ```bash
    touch .env && chmod 600 .env
@@ -116,9 +116,9 @@ Traefik limits the requests to the sign-in and to the administrative endpoints. 
    printf "GITHUB_APP_PRIVATE_KEY='%s'\n" "$(cat <private key file>)" >> .env
    ```
 
-   Copy the `.pem` file to the server with `scp` for the last command, and delete it afterwards on the server and on your own machine. If the key is lost, generate a new one.
+   Copy the `.pem` file to the server with `scp` before you run the last of these three commands, and delete it afterwards on the server and on your own machine. If the key is lost, generate a new one.
 
-5. Add the other variables of the table with an editor, the client secret of the OAuth App too. Do not write a secret into a command.
+5. Add the other variables of the table under [Variables](#variables) with an editor, the client secret of the OAuth App too. Do not write a secret into a command.
 6. Check the file. The command prints nothing when every required variable has a value, and otherwise the name of a missing one. Without `--quiet` it prints every secret.
 
    ```bash
@@ -140,10 +140,10 @@ Every variable is required, also while the collector is off, except `COLLECT_INT
 | `TRAEFIK_NETWORK`            | The Docker network that Traefik shares with the applications                                                                    | The name of the network                                                                                                                                                        |
 | `TRAEFIK_ENTRYPOINT`         | The entry point of Traefik for HTTPS                                                                                            | Its name in the configuration of Traefik                                                                                                                                       |
 | `TRAEFIK_CERT_RESOLVER`      | The certificate resolver of Traefik                                                                                             | Its name in the configuration of Traefik                                                                                                                                       |
-| `POSTGRES_PASSWORD`          | **Secret.** The password of the database. The database reads it only when its volume is empty ([Changes later](#changes-later)) | Any text. Step 4 generates it                                                                                                                                                  |
+| `POSTGRES_PASSWORD`          | **Secret.** The password of the database. The database reads it only when its volume is empty ([Changes later](#changes-later)) | Any text. Item 4 of step 6 generates it                                                                                                                                        |
 | `PRODUCT_NAME`               | The name that the page shows                                                                                                    | Text                                                                                                                                                                           |
 | `GITHUB_REPOSITORY`          | The tracked repository                                                                                                          | `<owner>/<repository>`                                                                                                                                                         |
-| `SESSION_SECRET`             | **Secret.** The key that signs the session of the maintainer                                                                    | At least 32 bytes. Step 4 generates it                                                                                                                                         |
+| `SESSION_SECRET`             | **Secret.** The key that signs the session of the maintainer                                                                    | At least 32 bytes. Item 4 of step 6 generates it                                                                                                                               |
 | `MAINTAINER_GITHUB_USER_IDS` | The accounts that may sign in as maintainer                                                                                     | Numeric account IDs, separated by commas                                                                                                                                       |
 | `GITHUB_OAUTH_CLIENT_ID`     | The client ID of the OAuth App (step 3)                                                                                         | As GitHub shows it                                                                                                                                                             |
 | `GITHUB_OAUTH_CLIENT_SECRET` | **Secret.** The client secret of the OAuth App (step 3)                                                                         | As GitHub shows it                                                                                                                                                             |
@@ -151,7 +151,7 @@ Every variable is required, also while the collector is off, except `COLLECT_INT
 | `COLLECT_INTERVAL_MINUTES`   | Optional. The time between two collection runs                                                                                  | A whole number of minutes. Without it, 60                                                                                                                                      |
 | `GITHUB_APP_ID`              | The App ID of the GitHub App (step 2)                                                                                           | A number                                                                                                                                                                       |
 | `GITHUB_APP_INSTALLATION_ID` | The ID of its installation (step 2)                                                                                             | A number                                                                                                                                                                       |
-| `GITHUB_APP_PRIVATE_KEY`     | **Secret.** The private key of the GitHub App (step 2)                                                                          | PEM: over several lines in quotes, as step 4 writes it, or on one line with `\n` for each line break                                                                           |
+| `GITHUB_APP_PRIVATE_KEY`     | **Secret.** The private key of the GitHub App (step 2)                                                                          | PEM: over several lines in quotes, as item 4 of step 6 writes it, or on one line with `\n` for each line break                                                                 |
 | `AGENT_ACCOUNT_ID`           | The account that opens the pull requests of the coding agent                                                                    | A numeric account ID                                                                                                                                                           |
 | `AI_REVIEWER_ACCOUNT_ID`     | The account that submits the AI reviews                                                                                         | A numeric account ID. For a GitHub App it is the ID of its bot account, not the App ID                                                                                         |
 | `DEPLOY_WORKFLOW_FILE`       | The production deploy workflow, whose successful runs count as deployments                                                      | A file name in `.github/workflows/`, without a path                                                                                                                            |
