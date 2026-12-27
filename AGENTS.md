@@ -75,10 +75,10 @@ pnpm nx e2e web-e2e                        # Playwright against the seeded data
 - Every commit made with AI assistance ends with the AI-assistance marker as a trailer:
 
   ```text
-  Assisted-by: <agent name>; workflow=v3
+  Assisted-by: <agent name>; workflow=v4
   ```
 
-- The current workflow version is `v3`. The maintainer decides when it changes; do not change it yourself. The ADR of a version says what changed with it: `v2` in [ADR-0009](docs/adr/0009-ai-review-model.md), and `v3` in [ADR-0010](docs/adr/0010-batch-level-human-review.md). The version names the workflow of the repository, so a commit of a pull request that goes into `main` on its own has it too.
+- The current workflow version is `v4`. The maintainer decides when it changes; do not change it yourself. The ADR of a version says what changed with it: `v2` in [ADR-0009](docs/adr/0009-ai-review-model.md), `v3` in [ADR-0010](docs/adr/0010-batch-level-human-review.md), and `v4` in [ADR-0015](docs/adr/0015-coding-model-opus-5-6.md). The version names the workflow of the repository, so a commit of a pull request that goes into `main` on its own has it too.
 
 ### Pull requests
 
@@ -103,10 +103,10 @@ The base branch tells the two pull requests apart. A task that is in no batch, a
 
 ### Roles
 
-- **The orchestrator** is a session that the maintainer starts for one batch, with Claude Opus 5.5. It creates the batch branch, starts one coding agent for each task in the order of `tasks.md`, one after the other, merges a task pull request when its merge conditions hold, opens the batch pull request, and brings questions to the maintainer.
+- **The orchestrator** is a session that the maintainer starts for one batch, with Claude Opus 5.6. It creates the batch branch, starts one coding agent for each task in the order of `tasks.md`, one after the other, merges a task pull request when its merge conditions hold, opens the batch pull request, and brings questions to the maintainer.
 - **No batch starts on an unprotected branch.** Before the orchestrator creates the batch branch, it checks that the rules of the repository require status checks on it: `gh api repos/<owner>/<repo>/rules/branches/<batch branch>` lists the rules for a branch name, also before the branch exists, and the list must hold a rule of the type `required_status_checks`. If it does not, the orchestrator asks the maintainer and starts no coding agent. The ruleset makes GitHub refuse a merge into a batch branch before the CI gates have passed and the AI review is submitted, so that merge condition 1 does not rest on an instruction. Only the maintainer creates it.
 - **The orchestrator writes no code of a task, fixes no finding, and makes no commit.** The session that merges a pull request is not the session that wrote it. Every commit reaches the batch branch through a task pull request: the rules of the branch refuse a direct push. When the batch needs a change of `main`, or `main` conflicts with the batch branch, a coding agent merges `main` into a task branch, and the result goes through a task pull request like every other change. A finding of its review about code that came from `main` is an out-of-scope finding.
-- **A coding agent** is a session with a fresh context that the orchestrator starts for one task, with Claude Opus 5.5. It follows "Working on a task", and its pull request marks the task as done in `tasks.md`. It ends with a report to the orchestrator: the pull request, every finding and how it was fixed or answered, the open questions, and the new entries of `TODO.yaml`. When the round limit is reached (merge condition 4), it stops and reports.
+- **A coding agent** is a session with a fresh context that the orchestrator starts for one task, with Claude Opus 5.6. It follows "Working on a task", and its pull request marks the task as done in `tasks.md`. It ends with a report to the orchestrator: the pull request, every finding and how it was fixed or answered, the open questions, and the new entries of `TODO.yaml`. When the round limit is reached (merge condition 4), it stops and reports.
 - **A coding agent never merges a pull request.** Both sessions act through the agent account, so GitHub cannot tell them apart. The rule is an instruction.
 - **The state of a batch is in the repository and on GitHub**, not in the context of a session: the checkboxes of `tasks.md` on the batch branch, the task pull requests, and their reviews. A new orchestrator session continues a batch from them.
 - **Both sessions act with the credential of the agent account**, never with the credential of the maintainer ([ADR-0011](docs/adr/0011-write-access-trust-boundary.md)). A `gh` command that writes, the merge of a task pull request included, gets the token as the command in "Pull requests" does. A push uses the same token:
