@@ -37,6 +37,16 @@ export const DEPLOY_INPUT_ENVIRONMENT_VARIABLES = {
  */
 export const INCIDENT_LABEL = 'incident';
 
+/**
+ * The associations with the repository whose labelled issue is an incident
+ * (specs/001-delivery-metrics/contracts/repository-conventions.md, "Incident").
+ */
+const INCIDENT_AUTHOR_ASSOCIATIONS: ReadonlySet<string> = new Set([
+  'OWNER',
+  'MEMBER',
+  'COLLABORATOR',
+]);
+
 /** The time limit of the request to GitHub in milliseconds. */
 const DEFAULT_TIME_LIMIT_MS = 10_000;
 
@@ -62,6 +72,7 @@ const issueSchema = z.object({
     z.union([z.string(), z.object({ name: z.string().nullish() })]),
   ),
   pull_request: z.unknown().optional(),
+  author_association: z.string().nullish(),
 });
 
 /**
@@ -93,11 +104,12 @@ export type ValidDeployInputs =
  * greater than 1, for a `type` other than `planned` or `unplanned`, for a
  * `resolves-incident` that is not empty and not of the form `#<issue>`, for a
  * planned deployment with a reference, and for an unplanned deployment
- * without a reference or whose reference does not name an open issue
- * labelled `incident` of the repository. A pull request is not an issue, and
- * an issue that was transferred to another repository, deleted, or that does
- * not exist is not an issue of the repository. Only an unplanned deployment
- * with a reference sends a request to GitHub.
+ * without a reference or whose reference does not name an open incident of the
+ * repository: an open issue labelled `incident` whose author is an owner, a
+ * member, or a collaborator of the repository. A pull request is not an issue,
+ * and an issue that was transferred to another repository, deleted, or that
+ * does not exist is not an issue of the repository. Only an unplanned
+ * deployment with a reference sends a request to GitHub.
  *
  * @param options - `environment`: the environment variables, see
  *   {@link DEPLOY_INPUT_ENVIRONMENT_VARIABLES}; `fetch`: the function of the
@@ -136,7 +148,7 @@ export async function validateDeployInputs(options: {
 
   if (resolvesIncident === null) {
     throw new InvalidDeployInputsError(
-      `An unplanned deployment needs ${names.resolvesIncident}: a reference such as #142 to an open issue labelled ${INCIDENT_LABEL}.`,
+      `An unplanned deployment needs ${names.resolvesIncident}: a reference such as #142 to an open incident.`,
     );
   }
   const isOpenIncident = await readIsOpenIncident(
@@ -147,7 +159,7 @@ export async function validateDeployInputs(options: {
   );
   if (!isOpenIncident) {
     throw new InvalidDeployInputsError(
-      `${names.resolvesIncident} does not name an open issue labelled ${INCIDENT_LABEL} of the repository.`,
+      `${names.resolvesIncident} does not name an open incident of the repository: an open issue labelled ${INCIDENT_LABEL} whose author is an owner, a member, or a collaborator of the repository.`,
     );
   }
   return { type, resolvesIncident };
@@ -216,10 +228,13 @@ function readIncidentReference(
 }
 
 /**
- * Asks GitHub whether an issue of the repository is open and labelled
- * `incident`.
+ * Asks GitHub whether an issue of the repository is an open incident: open,
+ * labelled `incident`, and opened by an owner, a member, or a collaborator.
  *
  * @remarks
+ * GitHub gives the association that the author has when the issue is read. It
+ * is compared only, never stored or printed.
+ *
  * A redirect is not followed: GitHub answers `301` for an issue that was
  * transferred to another repository, which is not an issue of this one, and
  * following it would send the token to another URL.
@@ -281,6 +296,8 @@ async function readIsOpenIncident(
   return (
     issue.pull_request == null &&
     issue.state === 'open' &&
+    issue.author_association != null &&
+    INCIDENT_AUTHOR_ASSOCIATIONS.has(issue.author_association) &&
     issue.labels.some(
       (label) =>
         (typeof label === 'string' ? label : label.name) === INCIDENT_LABEL,
